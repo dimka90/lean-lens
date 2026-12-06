@@ -1467,7 +1467,7 @@ def double (n : Nat) : Nat :=
         });
       } else {
         const preview = selectedText.length > 140 ? selectedText.slice(0, 137) + '...' : selectedText;
-        ui.popInstant.innerHTML = `<div class="lsb-instant-quote">"${window.LSB_GENUI.escapeHtml(preview)}"</div>`;
+        ui.popInstant.innerHTML = `<div class="lsb-instant-quote">${window.LSB_GENUI.escapeHtml(preview)}</div>`;
       }
     }
 
@@ -2597,17 +2597,28 @@ def double (n : Nat) : Nat :=
       }
       .lsb-genui-step-counter { font-size: 11.5px; color: var(--text-3); font-family: var(--mono); }
 
+      .lsb-math-line {
+        margin: 8px 0; padding: 9px 12px; text-align: center;
+        background: #141414; border: 1px solid var(--border); border-radius: 8px;
+        font-family: var(--mono); font-size: 13.5px; color: var(--text-1); letter-spacing: 0.01em;
+      }
+
       /* Quiz */
+      .lsb-quiz-code-wrap { margin-bottom: 8px; }
+      .lsb-quiz-code-wrap .lsb-code-card { margin: 0; }
       .lsb-genui-quiz-list { display: flex; flex-direction: column; gap: 6px; }
       .lsb-genui-quiz-opt {
         text-align: left; background: var(--bg-panel); color: var(--text-1);
         border: 1px solid var(--border-hover); border-radius: 7px; padding: 8px 11px;
-        font-size: 12.5px; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease;
+        font-size: 12.8px; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease;
       }
-      .lsb-genui-quiz-opt:hover { border-color: var(--accent); background: var(--bg-hover); }
+      .lsb-genui-quiz-opt:hover { border-color: rgba(255,255,255,0.34); background: var(--bg-hover); }
+      .lsb-genui-quiz-opt.selected { border-color: var(--text-1); background: #262626; color: #ffffff; font-weight: 500; }
       .lsb-genui-quiz-opt.correct { background: rgba(34,197,94,0.14); border-color: #22c55e; color: #dcfce7; }
       .lsb-genui-quiz-opt.wrong { background: rgba(244,63,94,0.14); border-color: #f43f5e; color: #ffe4e6; }
-      .lsb-genui-quiz-feedback { margin-top: 9px; font-size: 12.3px; line-height: 1.5; }
+      .lsb-genui-quiz-actions { margin-top: 9px; display: flex; align-items: center; gap: 8px; }
+      .lsb-genui-quiz-feedback { margin-top: 9px; font-size: 12.5px; line-height: 1.55; }
+      .lsb-genui-quiz-follow { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
       .lsb-quiz-ok { color: #86efac; }
       .lsb-quiz-no { color: #fda4af; }
 
@@ -2617,15 +2628,19 @@ def double (n : Nat) : Nat :=
       .lsb-genui-nodes.horizontal { flex-direction: row; flex-wrap: wrap; align-items: center; }
       .lsb-genui-node {
         background: var(--bg-panel); border: 1px solid var(--border-hover); border-radius: 8px;
-        padding: 8px 10px; flex: 1; min-width: 110px;
+        padding: 9px 11px; flex: 1; min-width: 110px;
       }
-      .lsb-genui-node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.3px; }
+      .lsb-genui-node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-family: var(--mono); }
       .lsb-genui-node-badge {
-        font-size: 10px; background: rgba(255,255,255,0.07); color: var(--text-2);
-        padding: 1px 6px; border-radius: 4px;
+        font-size: 10.5px; font-family: var(--mono); background: rgba(255,255,255,0.08); color: var(--text-2);
+        padding: 1px 6px; border-radius: 4px; flex-shrink: 0;
       }
-      .lsb-genui-node-body { margin-top: 4px; font-size: 11.8px; color: #d4d4d8; font-family: var(--mono); }
+      .lsb-genui-node-body { margin-top: 5px; font-size: 12.3px; color: #d4d4d8; line-height: 1.45; }
       .lsb-genui-arrow { text-align: center; color: var(--text-3); font-weight: 700; font-size: 13px; }
+      .lsb-genui-diagram-caption {
+        margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border);
+        text-align: center; font-family: var(--mono); font-size: 12px; color: var(--text-2);
+      }
 
       .lsb-thinking { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12.5px; }
       .lsb-spinner {

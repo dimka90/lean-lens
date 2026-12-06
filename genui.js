@@ -161,7 +161,7 @@
     const lines = String(rawCode || '')
       .replace(/\r\n/g, '\n')
       .replace(/\t/g, '    ')
-      .replace(/\n$/, '')
+      .replace(/\n+$/, '')
       .split('\n');
 
     // Auto-detect indent step (2 or 4 spaces) from the smallest non-zero indent in this snippet
@@ -519,7 +519,7 @@
     const placeholderSrc = src
       .replace(/```([a-zA-Z0-9_ -]*)\n([\s\S]*?)```/g, (_, lang, code) => {
         const idx = codeBlocks.length;
-        codeBlocks.push({ lang: (lang || '').trim(), code: code.replace(/\n$/, '') });
+        codeBlocks.push({ lang: (lang || '').trim(), code: code.replace(/\n+$/, '') });
         return `\u0000CODEBLOCK_${idx}\u0000`;
       })
       // Convert display math \[ ... \] or $$ ... $$ into clean Unicode formula lines
