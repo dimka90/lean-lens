@@ -870,26 +870,65 @@ def double (n : Nat) : Nat :=
     }
   }
 
+  function findHighlightIdInRange(range) {
+    if (!range) return null;
+    try {
+      const sc = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+      const ec = range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement;
+      const direct = sc?.closest?.('mark.lsb-hl') || ec?.closest?.('mark.lsb-hl');
+      if (direct?.dataset?.lsbHlId) return direct.dataset.lsbHlId;
+      const marks = document.querySelectorAll('mark.lsb-hl');
+      for (const m of marks) {
+        if (range.intersectsNode(m) && m.dataset.lsbHlId) return m.dataset.lsbHlId;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   function removeHighlightById(hlId) {
-    const marks = anchorEl.querySelectorAll(`mark.lsb-hl[data-lsb-hl-id="${hlId}"]`);
+    const marks = document.querySelectorAll(`mark.lsb-hl[data-lsb-hl-id="${hlId}"]`);
     marks.forEach((mark) => {
       const parent = mark.parentNode;
+      if (!parent) return;
       while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
       parent.removeChild(mark);
       parent.normalize();
     });
     state.highlights = state.highlights.filter((h) => h.id !== hlId);
     scheduleSavePageData();
+    syncPageToSidePanel();
+  }
+
+  function clearAllHighlightsOnPage() {
+    const ids = state.highlights.map((h) => h.id);
+    for (const id of ids) {
+      const marks = document.querySelectorAll(`mark.lsb-hl[data-lsb-hl-id="${id}"]`);
+      marks.forEach((mark) => {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+        parent.removeChild(mark);
+        parent.normalize();
+      });
+    }
+    state.highlights = [];
+    if (state.popover.open) {
+      state.popover.existingHighlightId = null;
+      updatePopoverHighlightUi();
+    }
+    scheduleSavePageData();
+    syncPageToSidePanel();
   }
 
   function recolorHighlightById(hlId, color) {
     const hl = state.highlights.find((h) => h.id === hlId);
     if (!hl) return;
     hl.color = color;
-    anchorEl.querySelectorAll(`mark.lsb-hl[data-lsb-hl-id="${hlId}"]`).forEach((m) => {
+    document.querySelectorAll(`mark.lsb-hl[data-lsb-hl-id="${hlId}"]`).forEach((m) => {
       m.dataset.lsbColor = color;
     });
     scheduleSavePageData();
+    syncPageToSidePanel();
   }
 
   document.addEventListener('click', (e) => {
@@ -1131,10 +1170,10 @@ def double (n : Nat) : Nat :=
           <span class="lsb-pop-term"></span>
         </div>
         <div class="lsb-pop-head-actions">
-          <button type="button" class="lsb-hl-dot yellow" data-hl-color="yellow" title="Highlight Yellow (Key Idea)"></button>
-          <button type="button" class="lsb-hl-dot coral" data-hl-color="coral" title="Highlight Coral (Confused / Revisit)"></button>
-          <button type="button" class="lsb-hl-dot mint" data-hl-color="mint" title="Highlight Mint (Mastered)"></button>
-          <button type="button" class="lsb-icon-btn lsb-pop-del-hl" title="Remove Highlight" style="display:none">${ICONS.trash}</button>
+          <button type="button" class="lsb-hl-dot yellow" data-hl-color="yellow" title="Highlight Yellow (Key Idea) — click again to clear"></button>
+          <button type="button" class="lsb-hl-dot coral" data-hl-color="coral" title="Highlight Coral (Confused / Revisit) — click again to clear"></button>
+          <button type="button" class="lsb-hl-dot mint" data-hl-color="mint" title="Highlight Mint (Mastered) — click again to clear"></button>
+          <button type="button" class="lsb-icon-btn lsb-pop-del-hl" title="Clear highlight" style="display:none">${ICONS.trash}<span>Clear</span></button>
           <button type="button" class="lsb-icon-btn lsb-pop-save" title="Save to Vocab Deck">${ICONS.plus}<span>Deck</span></button>
           <button type="button" class="lsb-icon-btn lsb-pop-expand" title="Expand / Compact width">${ICONS.expand}</button>
           <button type="button" class="lsb-icon-btn lsb-pop-close" title="Close (Esc)">${ICONS.close}</button>
@@ -1273,13 +1312,22 @@ def double (n : Nat) : Nat :=
       btn.addEventListener('click', () => {
         const color = btn.dataset.hlColor;
         if (state.popover.existingHighlightId) {
-          recolorHighlightById(state.popover.existingHighlightId, color);
-          showToast('Highlight updated');
+          const existing = state.highlights.find((h) => h.id === state.popover.existingHighlightId);
+          if (existing && existing.color === color) {
+            removeHighlightById(existing.id);
+            state.popover.existingHighlightId = null;
+            updatePopoverHighlightUi();
+            showToast('Highlight cleared');
+          } else {
+            recolorHighlightById(state.popover.existingHighlightId, color);
+            updatePopoverHighlightUi();
+            showToast('Highlight updated');
+          }
         } else if (state.popover.range) {
           const hl = applyHighlightToRange(state.popover.range, color);
           if (hl) {
             state.popover.existingHighlightId = hl.id;
-            ui.popDelHl.style.display = 'inline-flex';
+            updatePopoverHighlightUi();
             window.getSelection()?.removeAllRanges();
             showToast('Text highlighted');
           }
@@ -1291,8 +1339,8 @@ def double (n : Nat) : Nat :=
       if (state.popover.existingHighlightId) {
         removeHighlightById(state.popover.existingHighlightId);
         state.popover.existingHighlightId = null;
-        ui.popDelHl.style.display = 'none';
-        showToast('Highlight removed');
+        updatePopoverHighlightUi();
+        showToast('Highlight cleared');
       }
     });
 
@@ -1339,15 +1387,26 @@ def double (n : Nat) : Nat :=
     shadow.appendChild(pop);
   }
 
+  function updatePopoverHighlightUi() {
+    if (!ui.popover || !ui.popDelHl) return;
+    const hlId = state.popover.existingHighlightId;
+    const hl = hlId ? state.highlights.find((h) => h.id === hlId) : null;
+    ui.popDelHl.style.display = hl ? 'inline-flex' : 'none';
+    ui.popover.querySelectorAll('.lsb-hl-dot').forEach((dot) => {
+      dot.classList.toggle('active', Boolean(hl && dot.dataset.hlColor === hl.color));
+    });
+  }
+
   function openHighlightPopover(selectedText, surroundingText, range, rect, existingHighlightId = null) {
     abortPopoverStream();
+    const resolvedHlId = existingHighlightId || findHighlightIdInRange(range);
     state.popover = {
       open: true,
       selectedText,
       surroundingText,
       range: range ? range.cloneRange() : null,
       anchorRect: rect,
-      existingHighlightId,
+      existingHighlightId: resolvedHlId,
       messages: [],
       streaming: false,
       port: null,
@@ -1356,7 +1415,7 @@ def double (n : Nat) : Nat :=
     };
 
     ui.popTerm.textContent = selectedText.length > 44 ? selectedText.slice(0, 41) + '...' : selectedText;
-    ui.popDelHl.style.display = existingHighlightId ? 'inline-flex' : 'none';
+    updatePopoverHighlightUi();
     ui.popChat.textContent = '';
     ui.popInput.value = '';
     ui.popSendBtn.innerHTML = ICONS.send;
@@ -2015,6 +2074,12 @@ def double (n : Nat) : Nat :=
       sendResponse({ ok: true });
       return;
     }
+    if (msg.type === "LSB_CLEAR_ALL_HL") {
+      clearAllHighlightsOnPage();
+      showToast("Cleared all highlights on this page");
+      sendResponse({ ok: true });
+      return;
+    }
   });
 
   // ---------------- Boot ----------------
@@ -2169,6 +2234,7 @@ def double (n : Nat) : Nat :=
       .lsb-hl-dot.coral { background: #fb7185; }
       .lsb-hl-dot.mint { background: #4ade80; }
       .lsb-hl-dot:hover { transform: scale(1.2); }
+      .lsb-hl-dot.active { outline: 1.5px solid #ffffff; outline-offset: 2px; }
 
       .lsb-icon-btn {
         background: transparent; color: var(--text-2);

@@ -124,6 +124,7 @@ def double (n : Nat) : Nat :=
     vocabSearch: document.querySelector('.lsb-vocab-search'),
     notesPageTitle: document.querySelector('.lsb-notes-page-title'),
     notesList: document.querySelector('.lsb-notes-list'),
+    clearAllHlBtn: document.querySelector('.lsb-clear-all-hl'),
     completeCb: document.querySelector('.lsb-complete-cb'),
     progressMeta: document.querySelector('.lsb-progress-meta'),
     setProvider: document.querySelector('.lsb-set-provider'),
@@ -1089,6 +1090,9 @@ def double (n : Nat) : Nat :=
 
     const pins = state.activePage.pins || [];
     const highlights = state.activePage.highlights || [];
+    if (ui.clearAllHlBtn) {
+      ui.clearAllHlBtn.style.display = highlights.length > 0 ? 'inline-flex' : 'none';
+    }
 
     if (!pins.length && !highlights.length) {
       ui.notesList.innerHTML = '<div class="lsb-empty">No sticky notes or highlights on this page yet.<br/>Press <strong>Alt + N</strong> on the page to drop a note, or highlight text to mark it.</div>';
@@ -1155,6 +1159,13 @@ def double (n : Nat) : Nat :=
     await saveGlobal('lsb_completed', state.completed);
     renderNotesTab();
   });
+
+  if (ui.clearAllHlBtn) {
+    ui.clearAllHlBtn.addEventListener('click', async () => {
+      await sendToActivePage({ type: 'LSB_CLEAR_ALL_HL' });
+      showToast('Cleared page highlights');
+    });
+  }
 
   document.querySelector('.lsb-export-notes').addEventListener('click', () => {
     const title = state.activePage.title || 'notes';
