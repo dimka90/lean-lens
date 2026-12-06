@@ -233,6 +233,15 @@ test('genui.renderMarkdownHtml escapes raw HTML/XSS while preserving formatting'
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
 });
 
+test('genui.renderMarkdownHtml renders LaTeX display/inline math as crisp Unicode', () => {
+  const html = genui.renderMarkdownHtml(
+    'In math notation:\n\\[\nsucc : Nat \\rightarrow Nat\n\\]\nAnd inline \\( \\forall n \\in \\mathbb{N}, n \\le n \\).'
+  );
+  assert.ok(html.includes('<div class="lsb-math-line">succ : Nat → Nat</div>'));
+  assert.ok(html.includes('<code class="lsb-inline-code">∀ n ∈ ℕ, n ≤ n</code>'));
+  assert.ok(!html.includes('\\rightarrow'));
+});
+
 // 5. Live Lean 4 Sandbox tests
 test('genui.buildPlaygroundUrl encodes code and respects dark/light themes', () => {
   const darkUrl = genui.buildPlaygroundUrl('def f (x : Nat) := x + 1', 'dark');

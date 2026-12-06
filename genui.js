@@ -482,20 +482,54 @@
     }
   }
 
+  function normalizeLatexSymbols(expr) {
+    return String(expr || '')
+      .replace(/\\(?:rightarrow|to)\b/g, '→')
+      .replace(/\\leftarrow\b/g, '←')
+      .replace(/\\leftrightarrow\b/g, '↔')
+      .replace(/\\mapsto\b/g, '↦')
+      .replace(/\\Rightarrow\b/g, '⇒')
+      .replace(/\\forall\b/g, '∀')
+      .replace(/\\exists\b/g, '∃')
+      .replace(/\\lambda\b/g, 'λ')
+      .replace(/\\times\b/g, '×')
+      .replace(/\\cdot\b/g, '·')
+      .replace(/\\(?:le|leq)\b/g, '≤')
+      .replace(/\\(?:ge|geq)\b/g, '≥')
+      .replace(/\\(?:ne|neq)\b/g, '≠')
+      .replace(/\\in\b/g, '∈')
+      .replace(/\\mathbb\{N\}/g, 'ℕ')
+      .replace(/\\mathbb\{Z\}/g, 'ℤ')
+      .replace(/\\mathbb\{R\}/g, 'ℝ')
+      .replace(/\\text\{([^}]*)\}/g, '$1')
+      .replace(/\\mathrm\{([^}]*)\}/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
   /**
    * XSS-safe Markdown-to-HTML renderer (used for inline cards & unit tests).
    * Handles headings, horizontal rules (---), blockquotes, lists, bold, italic,
-   * inline code, <br/> normalization, and syntax-highlighted fenced code blocks.
+   * inline code, LaTeX-to-Unicode math blocks, <br/> normalization, and syntax-highlighted code blocks.
    */
   function renderMarkdownHtml(md) {
     const src = String(md || '').replace(/\r\n/g, '\n');
     const codeBlocks = [];
+    const mathBlocks = [];
     const placeholderSrc = src
       .replace(/```([a-zA-Z0-9_ -]*)\n([\s\S]*?)```/g, (_, lang, code) => {
         const idx = codeBlocks.length;
         codeBlocks.push({ lang: (lang || '').trim(), code: code.replace(/\n$/, '') });
         return `\u0000CODEBLOCK_${idx}\u0000`;
       })
+      // Convert display math \[ ... \] or $$ ... $$ into clean Unicode formula lines
+      .replace(/(?:\\\[([\s\S]*?)\\\]|\$\$([\s\S]*?)\$\$)/g, (_, a, b) => {
+        const idx = mathBlocks.length;
+        mathBlocks.push(normalizeLatexSymbols(a !== undefined ? a : b));
+        return `\n\u0000MATHBLOCK_${idx}\u0000\n`;
+      })
+      // Convert inline math \( ... \) into clean inline code with Unicode symbols
+      .replace(/\\\(([^)\n]+)\\\)/g, (_, expr) => `\`${normalizeLatexSymbols(expr)}\``)
       // Normalize accidental <br/> tags emitted by models into real paragraph breaks
       .replace(/(?:<br\s*\/?>\s*)+/gi, '\n\n');
 
@@ -519,6 +553,16 @@
 
     for (const rawLine of lines) {
       const trimmed = rawLine.trim();
+
+      const mathMatch = trimmed.match(/^\u0000MATHBLOCK_(\d+)\u0000$/);
+      if (mathMatch) {
+        closeLists();
+        const expr = mathBlocks[Number(mathMatch[1])] || '';
+        if (expr) {
+          out.push(`<div class="lsb-math-line">${escapeHtml(expr)}</div>`);
+        }
+        continue;
+      }
 
       const cbMatch = trimmed.match(/^\u0000CODEBLOCK_(\d+)\u0000$/);
       if (cbMatch) {
@@ -968,54 +1012,105 @@
     header.innerHTML = `<span class="lsb-genui-tag">Check</span><span class="lsb-genui-title">${escapeHtml(spec.question || 'Quick check')}</span>`;
     card.appendChild(header);
 
+    if (spec.code) {
+      const codeWrap = document.createElement('div');
+      codeWrap.className = 'lsb-quiz-code-wrap';
+      codeWrap.appendChild(createCodeCardEl(spec.code, spec.lang || 'lean', callbacks.onCopy, callbacks.onRunLean));
+      card.appendChild(codeWrap);
+    }
+
     const list = document.createElement('div');
     list.className = 'lsb-genui-quiz-list';
+
+    const actionRow = document.createElement('div');
+    actionRow.className = 'lsb-genui-quiz-actions';
+
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'lsb-genui-primary-btn';
+    checkBtn.textContent = spec.submitLabel || 'Check my answer';
+    checkBtn.disabled = true;
+    actionRow.appendChild(checkBtn);
 
     const feedback = document.createElement('div');
     feedback.className = 'lsb-genui-quiz-feedback';
     feedback.style.display = 'none';
 
     const correctIdx = typeof spec.answerIndex === 'number' ? spec.answerIndex : 0;
+    let selectedIdx = -1;
     let answered = false;
 
-    options.forEach((opt, i) => {
+    const optBtns = options.map((opt, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'lsb-genui-quiz-opt';
       btn.textContent = String(opt);
       btn.addEventListener('click', () => {
         if (answered) return;
-        answered = true;
-        const isCorrect = i === correctIdx;
-        btn.classList.add(isCorrect ? 'correct' : 'wrong');
-        if (!isCorrect && list.children[correctIdx]) {
-          list.children[correctIdx].classList.add('correct');
-        }
-        feedback.style.display = 'block';
-        feedback.textContent = '';
-
-        const msg = document.createElement('div');
-        msg.className = isCorrect ? 'lsb-quiz-ok' : 'lsb-quiz-no';
-        msg.textContent = (isCorrect ? 'Correct — ' : 'Not quite — ') + (spec.explanation || '');
-        feedback.appendChild(msg);
-
-        if (!isCorrect && typeof callbacks.onUserSubmit === 'function') {
-          const whyBtn = document.createElement('button');
-          whyBtn.type = 'button';
-          whyBtn.className = 'lsb-genui-mini-btn';
-          whyBtn.style.marginTop = '8px';
-          whyBtn.textContent = 'Explain why step by step →';
-          whyBtn.addEventListener('click', () => {
-            callbacks.onUserSubmit(`I chose "${opt}" for "${spec.question}" instead of "${options[correctIdx]}". Please explain why clearly with a concrete example.`);
-            whyBtn.disabled = true;
-          });
-          feedback.appendChild(whyBtn);
-        }
+        selectedIdx = i;
+        optBtns.forEach((b, idx) => b.classList.toggle('selected', idx === i));
+        checkBtn.disabled = false;
       });
       list.appendChild(btn);
+      return btn;
     });
 
-    card.append(list, feedback);
+    checkBtn.addEventListener('click', () => {
+      if (answered || selectedIdx < 0) return;
+      answered = true;
+      checkBtn.style.display = 'none';
+
+      const chosenBtn = optBtns[selectedIdx];
+      const chosenOpt = options[selectedIdx];
+      const isCorrect = selectedIdx === correctIdx;
+
+      optBtns.forEach((b) => b.classList.remove('selected'));
+      chosenBtn.classList.add(isCorrect ? 'correct' : 'wrong');
+      if (!isCorrect && optBtns[correctIdx]) {
+        optBtns[correctIdx].classList.add('correct');
+      }
+
+      feedback.style.display = 'block';
+      feedback.textContent = '';
+
+      const msg = document.createElement('div');
+      msg.className = isCorrect ? 'lsb-quiz-ok' : 'lsb-quiz-no';
+      msg.textContent = (isCorrect ? 'Correct. ' : 'Not quite. ') + (spec.explanation || '');
+      feedback.appendChild(msg);
+
+      const followBtns = document.createElement('div');
+      followBtns.className = 'lsb-genui-quiz-follow';
+
+      if (!isCorrect && typeof callbacks.onUserSubmit === 'function') {
+        const whyBtn = document.createElement('button');
+        whyBtn.type = 'button';
+        whyBtn.className = 'lsb-genui-mini-btn';
+        whyBtn.textContent = 'Explain why step by step →';
+        whyBtn.addEventListener('click', () => {
+          callbacks.onUserSubmit(`I chose "${chosenOpt}" for "${spec.question}" instead of "${options[correctIdx]}". Please explain why clearly with a concrete example.`);
+          whyBtn.disabled = true;
+        });
+        followBtns.appendChild(whyBtn);
+      }
+
+      if (spec.nextPrompt && typeof callbacks.onUserSubmit === 'function') {
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = isCorrect ? 'lsb-genui-primary-btn' : 'lsb-genui-mini-btn';
+        nextBtn.textContent = `${String(spec.nextPrompt).trim()} →`;
+        nextBtn.addEventListener('click', () => {
+          callbacks.onUserSubmit(String(spec.nextPrompt).trim());
+          nextBtn.disabled = true;
+        });
+        followBtns.appendChild(nextBtn);
+      }
+
+      if (followBtns.childElementCount > 0) {
+        feedback.appendChild(followBtns);
+      }
+    });
+
+    card.append(list, actionRow, feedback);
     return card;
   }
 
@@ -1047,7 +1142,7 @@
       if (n.body) {
         const body = document.createElement('div');
         body.className = 'lsb-genui-node-body';
-        body.textContent = n.body;
+        body.innerHTML = escapeHtml(n.body).replace(/`([^`]+)`/g, '<code class="lsb-inline-code">$1</code>');
         box.appendChild(body);
       }
 
@@ -1061,6 +1156,14 @@
     });
 
     card.appendChild(track);
+
+    if (spec.caption) {
+      const cap = document.createElement('div');
+      cap.className = 'lsb-genui-diagram-caption';
+      cap.textContent = String(spec.caption);
+      card.appendChild(cap);
+    }
+
     return card;
   }
 
