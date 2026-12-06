@@ -51,38 +51,15 @@ html, body {
   color: var(--text-1);
 }
 
-/* Header */
-.lsb-drawer-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 11px 14px; background: var(--bg-panel);
-  border-bottom: 1px solid var(--border); flex-shrink: 0;
-}
-.lsb-drawer-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.lsb-brand-glyph {
-  width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
-  background: var(--bg-surface); border: 1px solid var(--border-hover);
-  color: var(--text-1); font-size: 15px; font-weight: 700;
-  display: flex; align-items: center; justify-content: center;
-}
-.lsb-brand-title { font-weight: 600; font-size: 13.8px; color: var(--text-1); letter-spacing: -0.01em; }
-.lsb-brand-sub { font-size: 11px; color: var(--text-3); }
-.lsb-drawer-head-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.lsb-live-pill {
-  font-size: 10.5px; font-weight: 500; color: var(--text-2);
-  background: var(--bg-surface); border: 1px solid var(--border);
-  border-radius: 999px; padding: 2px 9px; max-width: 140px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-
-/* Top Navigation Tabs */
+/* Top Navigation Tabs (compact single strip — Chrome Side Panel already provides titlebar) */
 .lsb-drawer-tabs {
   display: grid; grid-template-columns: repeat(5, 1fr);
-  padding: 6px 8px 0 8px; gap: 2px;
+  padding: 2px 6px 0 6px; gap: 2px;
   background: var(--bg-panel); border-bottom: 1px solid var(--border); flex-shrink: 0;
 }
 .lsb-dtab {
   background: transparent; border: none; color: var(--text-3);
-  padding: 8px 2px 9px 2px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+  padding: 7px 2px 7px 2px; font-size: 11.5px; font-weight: 500; cursor: pointer;
   border-bottom: 2px solid transparent;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px;
   transition: color 0.12s ease;
@@ -276,62 +253,67 @@ html, body {
 }
 .lsb-send-btn:hover { opacity: 0.88; transform: scale(1.03); }
 
-/* Live Lean 4 Sandbox Tab */
+/* Live Lean 4 Sandbox Tab (single unified 32px file-tabs + actions bar) */
 .lsb-pane[data-pane="sandbox"] { padding: 0; gap: 0; overflow: hidden; }
 .lsb-sandbox-tabs-bar {
-  display: flex; align-items: flex-end; gap: 4px;
-  padding: 6px 10px 0 10px; background: #000000;
+  display: flex; align-items: center; gap: 4px;
+  padding: 3px 6px; background: #0d0d0d;
   border-bottom: 1px solid var(--border); flex-shrink: 0;
+  height: 32px;
 }
 .lsb-sandbox-tabs {
-  display: flex; align-items: flex-end; gap: 2px; flex: 1; min-width: 0; overflow-x: auto;
+  display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
 }
+.lsb-sandbox-tabs::-webkit-scrollbar { display: none; }
 .lsb-sandbox-tab {
-  display: inline-flex; align-items: center; gap: 2px;
+  display: inline-flex; align-items: center; gap: 1px;
   background: transparent; color: var(--text-3);
-  border: 1px solid transparent; border-bottom: none;
-  border-radius: 6px 6px 0 0; padding: 0 4px 0 0;
+  border: 1px solid transparent;
+  border-radius: 5px; padding: 0 2px 0 0; height: 24px;
   transition: background 0.12s ease, color 0.12s ease;
 }
-.lsb-sandbox-tab:hover { background: #111111; color: var(--text-2); }
+.lsb-sandbox-tab:hover { background: #181818; color: var(--text-2); }
 .lsb-sandbox-tab.active {
-  background: #141414; color: var(--text-1);
+  background: #1f1f1f; color: var(--text-1);
   border-color: var(--border);
-  margin-bottom: -1px; padding-bottom: 1px;
 }
 .lsb-sandbox-tab-label {
   background: none; border: none; color: inherit; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 9px; font-size: 11.5px; font-weight: 500;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 0 7px; height: 100%; font-size: 11px; font-weight: 500;
   font-family: var(--mono); white-space: nowrap;
 }
 .lsb-sandbox-tab-ico { display: inline-flex; align-items: center; color: var(--text-3); flex-shrink: 0; }
 .lsb-sandbox-tab.active .lsb-sandbox-tab-ico { color: var(--text-2); }
 .lsb-sandbox-tab-close {
   background: none; border: none; color: var(--text-3); cursor: pointer;
-  width: 19px; height: 19px; border-radius: 4px;
+  width: 18px; height: 18px; border-radius: 4px;
   display: inline-flex; align-items: center; justify-content: center;
 }
 .lsb-sandbox-tab-close:hover { background: rgba(255, 255, 255, 0.1); color: var(--text-1); }
 .lsb-sandbox-add-tab {
-  background: transparent; border: 1px solid var(--border); color: var(--text-2);
-  width: 26px; height: 26px; border-radius: 6px; margin-bottom: 4px; cursor: pointer;
+  background: transparent; border: 1px solid transparent; color: var(--text-3);
+  width: 22px; height: 22px; border-radius: 5px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  transition: background 0.12s ease, color 0.12s ease;
 }
-.lsb-sandbox-add-tab:hover:not(:disabled) { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-hover); }
-.lsb-sandbox-add-tab:disabled { opacity: 0.35; cursor: not-allowed; }
+.lsb-sandbox-add-tab:hover:not(:disabled) { background: #1f1f1f; color: var(--text-1); }
+.lsb-sandbox-add-tab:disabled { opacity: 0.3; cursor: not-allowed; }
 
-.lsb-sandbox-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 7px 12px; background: #141414;
-  border-bottom: 1px solid var(--border); flex-shrink: 0;
+.lsb-sandbox-actions {
+  display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+  padding-left: 4px; border-left: 1px solid var(--border);
 }
-.lsb-sandbox-status {
-  font-size: 11.5px; color: var(--text-2);
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.lsb-sbx-btn {
+  background: transparent; color: var(--text-2);
+  border: 1px solid transparent; border-radius: 5px;
+  padding: 0 6px; height: 22px; font-size: 11px; font-weight: 500;
+  cursor: pointer; text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  transition: background 0.12s ease, color 0.12s ease;
 }
-.lsb-sandbox-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.lsb-sbx-btn:hover { background: #1f1f1f; color: var(--text-1); }
 .lsb-sandbox-stage { flex: 1; position: relative; min-height: 0; background: #1e1e1e; }
 .lsb-sandbox-iframe {
   position: absolute; inset: 0; width: 100%; height: 100%; border: none;

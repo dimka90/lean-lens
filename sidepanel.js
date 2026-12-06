@@ -167,7 +167,7 @@ def double (n : Nat) : Nat :=
     connStatus: document.querySelector('.lsb-conn-status')
   };
 
-  ui.sandboxExtLink.innerHTML = `Full tab ${ICONS.extLink}`;
+  ui.sandboxExtLink.innerHTML = ICONS.extLink;
 
   // ---------------- Helpers ----------------
   function uid(prefix = 'id') {
@@ -376,9 +376,10 @@ def double (n : Nat) : Nat :=
   }
 
   function updateSandboxThemeBtn() {
+    if (!ui.sandboxThemeBtn) return;
     const isDark = state.sandbox.theme !== 'light';
-    ui.sandboxThemeBtn.innerHTML = `${isDark ? ICONS.moonSm : ICONS.sunSm}<span>${isDark ? 'Dark' : 'Light'}</span>`;
-    ui.sandboxThemeBtn.title = isDark ? 'Switch Sandbox to Light Modern theme' : 'Switch Sandbox to VS Code Dark Modern theme';
+    ui.sandboxThemeBtn.innerHTML = isDark ? ICONS.moonSm : ICONS.sunSm;
+    ui.sandboxThemeBtn.title = isDark ? 'Theme: VS Code Dark Modern (click for Light)' : 'Theme: VS Code Light Modern (click for Dark)';
   }
 
   function getActiveSandboxTab() {
@@ -387,10 +388,14 @@ def double (n : Nat) : Nat :=
 
   function updateSandboxBarMeta(tab) {
     if (!tab) return;
-    ui.sandboxExtLink.href = tab.url || 'https://live.lean-lang.org/?theme=dark&wordWrap=true';
-    const trimmed = (tab.code || '').trim();
-    const lines = trimmed ? trimmed.split('\n').length : 0;
-    ui.sandboxStatus.textContent = `${tab.name} · ${lines} ${lines === 1 ? 'line' : 'lines'} · live.lean-lang.org`;
+    if (ui.sandboxExtLink) {
+      ui.sandboxExtLink.href = tab.url || 'https://live.lean-lang.org/?theme=dark&wordWrap=true';
+    }
+    if (ui.sandboxStatus) {
+      const trimmed = (tab.code || '').trim();
+      const lines = trimmed ? trimmed.split('\n').length : 0;
+      ui.sandboxStatus.textContent = `${tab.name} · ${lines} ${lines === 1 ? 'line' : 'lines'} · live.lean-lang.org`;
+    }
   }
 
   function loadTabIframe(tab, rawCode, opts = {}) {

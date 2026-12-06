@@ -106,17 +106,43 @@
       style = document.createElement('style');
       style.id = 'lsb-sandbox-polish';
       style.textContent = `
+        /* Compact the live.lean-lang.org top navbar inside the Side Panel to maximize editor height */
+        nav {
+          min-height: 26px !important;
+          flex-wrap: nowrap !important;
+          padding-top: 0 !important;
+          padding-bottom: 0 !important;
+          font-size: 12px !important;
+        }
+        nav .logo, nav svg.logo, nav img[alt*="Lean" i] {
+          height: 14px !important;
+          max-height: 14px !important;
+          padding: 3px 6px !important;
+        }
+        nav .nav-link, nav select, nav button {
+          padding: 4px 6px !important;
+          font-size: 12px !important;
+          line-height: 1.2 !important;
+        }
+        nav .nav-link svg {
+          width: 13px !important;
+          height: 13px !important;
+        }
+        nav .dropdown-content .nav-link {
+          padding: 6px 10px !important;
+        }
         html.lsb-dark-modern nav img[alt*="Lean" i],
         html.lsb-dark-modern nav .logo,
         html.lsb-dark-modern nav svg.logo {
           filter: invert(0.88);
-          opacity: 0.88;
+          opacity: 0.85;
         }
       `;
       (document.head || document.documentElement).appendChild(style);
     }
     document.documentElement.classList.toggle('lsb-dark-modern', mode !== 'light');
   }
+  ensurePolishStyle(desiredMode);
 
   function applyModernVSCodeTheme(leanMonaco, mode) {
     if (!leanMonaco) return false;
