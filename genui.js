@@ -755,9 +755,38 @@
     card.className = 'lsb-genui-card lsb-genui-stepper';
 
     const header = document.createElement('div');
-    header.className = 'lsb-genui-head';
-    header.innerHTML = `<span class="lsb-genui-tag">Trace</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Step-by-Step Trace')}</span>`;
+    header.className = 'lsb-genui-head lsb-stepper-head';
+
+    const headLeft = document.createElement('div');
+    headLeft.className = 'lsb-stepper-head-left';
+    headLeft.innerHTML = `<span class="lsb-genui-tag">Trace</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Step-by-Step Trace')}</span>`;
+
+    const viewToggleBtn = document.createElement('button');
+    viewToggleBtn.type = 'button';
+    viewToggleBtn.className = 'lsb-step-view-btn';
+    viewToggleBtn.textContent = 'View all';
+
+    header.append(headLeft, viewToggleBtn);
     card.appendChild(header);
+
+    // Clickable step progress pills (jump directly to any step!)
+    const pillBar = document.createElement('div');
+    pillBar.className = 'lsb-step-pills';
+    const pillBtns = steps.map((st, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lsb-step-pill';
+      b.textContent = String(i + 1);
+      b.title = st.label || st.title || `Step ${i + 1}`;
+      b.addEventListener('click', () => {
+        idx = i;
+        viewAll = false;
+        render();
+      });
+      pillBar.appendChild(b);
+      return b;
+    });
+    card.appendChild(pillBar);
 
     const stage = document.createElement('div');
     stage.className = 'lsb-genui-step-stage';
@@ -783,19 +812,21 @@
     card.appendChild(controls);
 
     let idx = 0;
+    let viewAll = false;
 
-    function renderStep() {
-      const st = steps[idx];
-      stage.textContent = '';
+    function buildStepBlock(st, stepIndex) {
+      const wrap = document.createElement('div');
+      wrap.className = 'lsb-step-item';
 
-      const stepTitle = st.label || st.title || '';
+      const rawTitle = (st.label || st.title || '').trim();
+      const cleanTitle = rawTitle.replace(/^(?:step\s*)?\d+[.):\s-]+/i, '').trim() || rawTitle;
       const lbl = document.createElement('div');
       lbl.className = 'lsb-genui-step-label';
-      lbl.textContent = /^\d+[.)]/.test(stepTitle.trim()) ? stepTitle : `Step ${idx + 1}: ${stepTitle}`;
-      stage.appendChild(lbl);
+      lbl.innerHTML = `<span class="lsb-step-num">${stepIndex + 1}</span><span>${escapeHtml(cleanTitle || `Step ${stepIndex + 1}`)}</span>`;
+      wrap.appendChild(lbl);
 
       if (st.code) {
-        stage.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy));
+        wrap.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy));
       }
 
       const stepExplain = st.explain || st.content || '';
@@ -815,23 +846,52 @@
             }, 1400);
           });
         });
-        stage.appendChild(exp);
+        wrap.appendChild(exp);
       }
 
-      counter.textContent = `${idx + 1} / ${steps.length}`;
+      return wrap;
+    }
+
+    function render() {
+      stage.textContent = '';
+      viewToggleBtn.textContent = viewAll ? 'Step view' : 'View all';
+      pillBar.style.display = viewAll ? 'none' : 'flex';
+      controls.style.display = viewAll ? 'none' : 'flex';
+
+      if (viewAll) {
+        steps.forEach((st, i) => {
+          const item = buildStepBlock(st, i);
+          item.classList.add('lsb-step-all-item');
+          stage.appendChild(item);
+        });
+        return;
+      }
+
+      stage.appendChild(buildStepBlock(steps[idx], idx));
+
+      pillBtns.forEach((b, i) => {
+        b.classList.toggle('active', i === idx);
+        b.classList.toggle('done', i < idx);
+      });
+
+      counter.textContent = `Step ${idx + 1} of ${steps.length}`;
       prevBtn.disabled = idx === 0;
       nextBtn.disabled = idx === steps.length - 1;
       nextBtn.textContent = idx === steps.length - 1 ? 'Done' : 'Next →';
     }
 
+    viewToggleBtn.addEventListener('click', () => {
+      viewAll = !viewAll;
+      render();
+    });
     prevBtn.addEventListener('click', () => {
-      if (idx > 0) { idx--; renderStep(); }
+      if (idx > 0) { idx--; render(); }
     });
     nextBtn.addEventListener('click', () => {
-      if (idx < steps.length - 1) { idx++; renderStep(); }
+      if (idx < steps.length - 1) { idx++; render(); }
     });
 
-    renderStep();
+    render();
     return card;
   }
 

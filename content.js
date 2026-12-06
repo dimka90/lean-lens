@@ -2677,9 +2677,9 @@
       }
       .lsb-inline-code {
         font-family: var(--mono);
-        background: rgba(255,255,255,0.07); color: #e2e8f0;
-        border: 1px solid rgba(255,255,255,0.08);
-        padding: 1px 5px; border-radius: 5px; font-size: 0.88em;
+        background: rgba(255,255,255,0.055); color: #9cdcfe;
+        border: 1px solid rgba(255,255,255,0.06);
+        padding: 1px 5px; border-radius: 4px; font-size: 0.89em;
       }
 
       /* Pro Code Editor Card (Syntax Highlighted + Line Numbers + Copy) */
@@ -2802,9 +2802,53 @@
       .lsb-genui-note { font-size: 12px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
 
       /* Stepper */
-      .lsb-genui-step-label { font-weight: 600; color: var(--accent); font-size: 12.5px; margin-bottom: 4px; }
-      .lsb-genui-step-explain { font-size: 12.5px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
-      .lsb-genui-step-controls { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+      .lsb-stepper-head { justify-content: space-between; gap: 8px; }
+      .lsb-stepper-head-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+      .lsb-step-view-btn {
+        background: transparent; color: var(--text-2); border: 1px solid var(--border);
+        border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 500; cursor: pointer;
+        flex-shrink: 0; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      }
+      .lsb-step-view-btn:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-hover); }
+
+      .lsb-step-pills {
+        display: flex; gap: 5px; margin: 2px 0 12px 0; flex-wrap: wrap;
+      }
+      .lsb-step-pill {
+        min-width: 26px; height: 24px; padding: 0 7px; border-radius: 6px;
+        background: var(--bg-panel); color: var(--text-3);
+        border: 1px solid var(--border); font-size: 11.5px; font-weight: 600;
+        font-family: var(--mono); cursor: pointer;
+        transition: all 0.12s ease;
+      }
+      .lsb-step-pill:hover { color: var(--text-1); border-color: var(--border-hover); background: var(--bg-hover); }
+      .lsb-step-pill.done { color: var(--text-2); border-color: rgba(255,255,255,0.14); }
+      .lsb-step-pill.active {
+        background: var(--text-1); color: #09090b; border-color: var(--text-1);
+      }
+
+      .lsb-genui-step-label {
+        display: flex; align-items: center; gap: 8px;
+        font-weight: 600; color: var(--text-1); font-size: 13.8px; margin-bottom: 8px;
+      }
+      .lsb-step-num {
+        width: 20px; height: 20px; border-radius: 5px;
+        background: rgba(56, 189, 248, 0.14); color: var(--accent);
+        font-family: var(--mono); font-size: 11px; font-weight: 700;
+        display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+      }
+      .lsb-genui-step-explain {
+        font-size: 13.5px; color: #e4e4e7; margin-top: 8px; line-height: 1.68;
+      }
+      .lsb-step-all-item {
+        padding: 12px 0; border-bottom: 1px solid var(--border);
+      }
+      .lsb-step-all-item:first-child { padding-top: 2px; }
+      .lsb-step-all-item:last-child { border-bottom: none; padding-bottom: 2px; }
+      .lsb-genui-step-controls {
+        display: flex; align-items: center; justify-content: space-between;
+        margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border);
+      }
       .lsb-genui-step-counter { font-size: 11.5px; color: var(--text-3); font-family: var(--mono); }
 
       /* Quiz */

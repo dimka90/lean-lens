@@ -66,14 +66,24 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
 }
 \`\`\`
 
-3. **Step-by-Step Evaluation Tracer (\`stepper\`)** (use when tracing how Lean evaluates an expression or pattern match):
+3. **Step-by-Step Evaluation Tracer (\`stepper\`)** (use 3–5 crisp steps):
+   - **Keep each step scannable:** Use 2–4 short bullet points in \`"explain"\` (never a dense paragraph crammed with inline code pills).
+   - **Always keep code visible on trace steps:** Whenever a step explains or traces code, put that exact Lean 4 snippet in the step's \`"code"\` field (plain text, NO triple backticks inside JSON strings) so the learner never has to flip back a step to see what code you mean.
 \`\`\`genui
 {
   "type": "stepper",
   "title": "Trace: pred 5",
   "steps": [
-    { "label": "Expand 5", "code": "pred (Nat.succ 4)", "explain": "5 is Nat.succ wrapped around 4" },
-    { "label": "Match branch", "code": "| Nat.succ k => k", "explain": "k binds to 4" }
+    {
+      "label": "Expand 5",
+      "code": "pred (Nat.succ 4)",
+      "explain": "- \`5\` is shorthand for \`Nat.succ 4\` (4 + 1).\n- \`match\` checks which constructor built the input."
+    },
+    {
+      "label": "Match branch",
+      "code": "match Nat.succ 4 with\n| Nat.zero => 0\n| Nat.succ k => k",
+      "explain": "- Skips \`Nat.zero\` because the outer tag is \`Nat.succ\`.\n- Binds \`k\` to \`4\` and returns \`4\`."
+    }
   ]
 }
 \`\`\`
