@@ -55,7 +55,7 @@ No build step required!
 3. Create an API key in `console.openserv.ai` → **API Keys** and paste it into the **API Key** field *(stored locally in Chrome's `chrome.storage.local` only — never sent anywhere except your selected provider)*.
 4. Click **Save Settings** → **Test Connection**.
 
-Also works out of the box with **LM Studio** (`http://localhost:1234/v1`), **Ollama** (`http://localhost:11434/v1`), **OpenAI**, **OpenRouter**, or any OpenAI-compatible endpoint.
+Also works out of the box with **Claude (Anthropic)** (`sk-ant-...`), **OpenAI (ChatGPT)**, **Google Gemini (free tier)**, **Groq (free tier)**, **OpenRouter**, **LM Studio** (`http://localhost:1234/v1`), **Ollama** (`http://localhost:11434/v1`), or any OpenAI-compatible endpoint.
 
 ---
 

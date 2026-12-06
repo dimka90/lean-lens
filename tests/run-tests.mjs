@@ -38,6 +38,9 @@ test('manifest.json is valid MV3 and all referenced assets exist', () => {
   assert.equal(bridge.all_frames, true);
   assert.equal(bridge.world, 'MAIN');
   assert.ok(manifest.permissions.includes('sidePanel'), 'Expected sidePanel permission in manifest');
+  assert.ok(manifest.host_permissions.includes('https://api.anthropic.com/*'), 'Expected Anthropic host permission');
+  assert.ok(manifest.host_permissions.includes('https://generativelanguage.googleapis.com/*'), 'Expected Gemini host permission');
+  assert.ok(manifest.host_permissions.includes('https://api.groq.com/*'), 'Expected Groq host permission');
   assert.equal(manifest.side_panel?.default_path, 'sidepanel.html');
   assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.html')));
   assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.css')));
