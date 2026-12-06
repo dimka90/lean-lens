@@ -1,0 +1,417 @@
+/* ==========================================================================
+   Lean Lens — Native Dark & Warm Sepia Themes for lean-lang.org (Verso)
+   plus graceful fallback for arbitrary technical documentation sites.
+   ========================================================================== */
+
+/* ---------- 1. Midnight Dark Theme ---------- */
+html[data-lsb-theme="dark"] {
+  color-scheme: dark;
+
+  /* Native Verso CSS variables (verso-vars.css & book.css) */
+  --verso-background-color: #0f141e;
+  --verso-text-color: #dce4f2;
+  --verso-code-color: #d6e0f0;
+  --verso-structure-color: #f1f5f9;
+  --verso-muted-color: #8b9bb4;
+  --verso-selected-color: #1f2d47;
+  --selected-color: #1f2d47;
+
+  /* Verso ToC & Header */
+  --verso-toc-background-color: #131926;
+  --verso-toc-text-color: #cbd5e1;
+  --verso-toc-border-color: #243045;
+  --verso-toc-resize-handle-color: #60a5fa;
+  --verso-burger-toc-visible-color: #e2e8f0;
+  --verso-burger-toc-visible-shadow-color: #0f141e;
+  --verso-burger-toc-hidden-color: #e2e8f0;
+  --verso-burger-toc-hidden-shadow-color: #0f141e;
+
+  /* Verso Tooltips & Hover States */
+  --verso-tooltip-color: #e2e8f0;
+  --verso-tooltip-bg-color: #1a2234;
+  --verso-tooltip-border-color: #334155;
+  --verso-tooltip-separator-color: #2b374d;
+  --verso-code-hover-bg-color: rgba(122, 162, 247, 0.18);
+
+  /* Verso Lean Feedback / Messages */
+  --verso-code-info-hover-bg-color: rgba(71, 119, 255, 0.3);
+  --verso-info-indicator-color: #60a5fa;
+  --verso-tooltip-info-border-color: #60a5fa;
+  --verso-code-warning-hover-bg-color: rgba(250, 204, 21, 0.22);
+  --verso-warning-indicator-color: #facc15;
+  --verso-tooltip-warning-border-color: #facc15;
+  --verso-code-error-hover-bg-color: rgba(248, 113, 113, 0.25);
+  --verso-error-indicator-color: #f87171;
+  --verso-message-error-color: #fca5a5;
+  --verso-tooltip-error-border-color: #f87171;
+
+  /* Verso Tactic / Proof States */
+  --verso-tactic-state-color: #dce4f2;
+  --verso-tactic-state-bg-color: #161e2e;
+  --verso-tactic-state-border-color: #334155;
+  --verso-tactic-toggle-color: #475569;
+  --verso-tactic-toggle-checked-color: #64748b;
+
+  /* Verso Lean Syntax Highlighting (Tokyo Midnight) */
+  --verso-code-keyword-color: #c099ff;
+  --verso-code-const-color: #7dcfff;
+  --verso-code-var-color: #ffc777;
+
+  /* Lean Lens internal theme tokens */
+  --lsb-bg: #0f141e;
+  --lsb-surface: #151c2b;
+  --lsb-surface-2: #1c2538;
+  --lsb-border: #263248;
+  --lsb-text: #dce4f2;
+  --lsb-heading: #f8fafc;
+  --lsb-link: #7aa2f7;
+  --lsb-link-visited: #bb9af7;
+  --lsb-code-bg: #141b29;
+  --lsb-inline-code-bg: rgba(122, 162, 247, 0.12);
+}
+
+/* ---------- 2. Warm Sepia Dark Theme ---------- */
+html[data-lsb-theme="sepia"] {
+  color-scheme: dark;
+
+  --verso-background-color: #1b1815;
+  --verso-text-color: #e6dccf;
+  --verso-code-color: #e3d8ca;
+  --verso-structure-color: #f5ede2;
+  --verso-muted-color: #a89984;
+  --verso-selected-color: #322a22;
+  --selected-color: #322a22;
+
+  --verso-toc-background-color: #211d19;
+  --verso-toc-text-color: #d8ccb8;
+  --verso-toc-border-color: #352e26;
+  --verso-toc-resize-handle-color: #d8a657;
+  --verso-burger-toc-visible-color: #e6dccf;
+  --verso-burger-toc-visible-shadow-color: #1b1815;
+  --verso-burger-toc-hidden-color: #e6dccf;
+  --verso-burger-toc-hidden-shadow-color: #1b1815;
+
+  --verso-tooltip-color: #e6dccf;
+  --verso-tooltip-bg-color: #28231e;
+  --verso-tooltip-border-color: #463c32;
+  --verso-tooltip-separator-color: #3a3229;
+  --verso-code-hover-bg-color: rgba(216, 166, 87, 0.18);
+
+  --verso-code-info-hover-bg-color: rgba(125, 174, 163, 0.28);
+  --verso-info-indicator-color: #7daea3;
+  --verso-tooltip-info-border-color: #7daea3;
+  --verso-code-warning-hover-bg-color: rgba(216, 166, 87, 0.25);
+  --verso-warning-indicator-color: #d8a657;
+  --verso-tooltip-warning-border-color: #d8a657;
+  --verso-code-error-hover-bg-color: rgba(234, 105, 98, 0.25);
+  --verso-error-indicator-color: #ea6962;
+  --verso-message-error-color: #f28b82;
+  --verso-tooltip-error-border-color: #ea6962;
+
+  --verso-tactic-state-color: #e6dccf;
+  --verso-tactic-state-bg-color: #25201b;
+  --verso-tactic-state-border-color: #463c32;
+  --verso-tactic-toggle-color: #5c5043;
+  --verso-tactic-toggle-checked-color: #7c6f64;
+
+  /* Gruvbox-inspired warm Lean syntax */
+  --verso-code-keyword-color: #d3869b;
+  --verso-code-const-color: #89b482;
+  --verso-code-var-color: #d8a657;
+
+  --lsb-bg: #1b1815;
+  --lsb-surface: #221e1a;
+  --lsb-surface-2: #2b2520;
+  --lsb-border: #3a3229;
+  --lsb-text: #e6dccf;
+  --lsb-heading: #f5ede2;
+  --lsb-link: #7daea3;
+  --lsb-link-visited: #d3869b;
+  --lsb-code-bg: #231f1b;
+  --lsb-inline-code-bg: rgba(216, 166, 87, 0.12);
+}
+
+/* ---------- 3. Shared Element Styling for Dark / Sepia ---------- */
+html[data-lsb-theme="dark"],
+html[data-lsb-theme="sepia"] {
+  background-color: var(--lsb-bg) !important;
+  color: var(--lsb-text) !important;
+}
+
+html[data-lsb-theme="dark"] body,
+html[data-lsb-theme="sepia"] body {
+  background-color: var(--lsb-bg) !important;
+  color: var(--lsb-text) !important;
+}
+
+html[data-lsb-theme="dark"] main,
+html[data-lsb-theme="sepia"] main,
+html[data-lsb-theme="dark"] article,
+html[data-lsb-theme="sepia"] article,
+html[data-lsb-theme="dark"] .content-wrapper,
+html[data-lsb-theme="sepia"] .content-wrapper {
+  background-color: transparent !important;
+  color: var(--lsb-text) !important;
+}
+
+/* Verso Header & Logo */
+html[data-lsb-theme="dark"] header,
+html[data-lsb-theme="sepia"] header {
+  background-color: var(--lsb-surface) !important;
+  color: var(--lsb-heading) !important;
+  box-shadow: 0 1px 0 var(--lsb-border), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+  border-bottom: 1px solid var(--lsb-border) !important;
+}
+
+html[data-lsb-theme="dark"] .header-title,
+html[data-lsb-theme="sepia"] .header-title,
+html[data-lsb-theme="dark"] .header-title h1,
+html[data-lsb-theme="sepia"] .header-title h1 {
+  color: var(--lsb-heading) !important;
+}
+
+html[data-lsb-theme="dark"] .header-logo-wrapper svg,
+html[data-lsb-theme="sepia"] .header-logo-wrapper svg,
+html[data-lsb-theme="dark"] .header-logo-wrapper img,
+html[data-lsb-theme="sepia"] .header-logo-wrapper img {
+  filter: invert(0.92) hue-rotate(180deg);
+}
+
+/* Headings & Prose */
+html[data-lsb-theme="dark"] h1,
+html[data-lsb-theme="dark"] h2,
+html[data-lsb-theme="dark"] h3,
+html[data-lsb-theme="dark"] h4,
+html[data-lsb-theme="dark"] h5,
+html[data-lsb-theme="dark"] h6,
+html[data-lsb-theme="sepia"] h1,
+html[data-lsb-theme="sepia"] h2,
+html[data-lsb-theme="sepia"] h3,
+html[data-lsb-theme="sepia"] h4,
+html[data-lsb-theme="sepia"] h5,
+html[data-lsb-theme="sepia"] h6 {
+  color: var(--lsb-heading) !important;
+}
+
+html[data-lsb-theme="dark"] p,
+html[data-lsb-theme="dark"] li,
+html[data-lsb-theme="dark"] dt,
+html[data-lsb-theme="dark"] dd,
+html[data-lsb-theme="sepia"] p,
+html[data-lsb-theme="sepia"] li,
+html[data-lsb-theme="sepia"] dt,
+html[data-lsb-theme="sepia"] dd {
+  color: var(--lsb-text);
+}
+
+/* Links */
+html[data-lsb-theme="dark"] a,
+html[data-lsb-theme="sepia"] a {
+  color: var(--lsb-link);
+}
+
+html[data-lsb-theme="dark"] a:visited,
+html[data-lsb-theme="sepia"] a:visited {
+  color: var(--lsb-link-visited);
+}
+
+html[data-lsb-theme="dark"] #toc a,
+html[data-lsb-theme="sepia"] #toc a,
+html[data-lsb-theme="dark"] .prev-next-buttons a,
+html[data-lsb-theme="sepia"] .prev-next-buttons a {
+  color: var(--lsb-text);
+}
+
+html[data-lsb-theme="dark"] #toc a:hover,
+html[data-lsb-theme="sepia"] #toc a:hover,
+html[data-lsb-theme="dark"] .prev-next-buttons a:hover,
+html[data-lsb-theme="sepia"] .prev-next-buttons a:hover {
+  color: var(--lsb-link);
+}
+
+/* Verso ToC Sidebar */
+html[data-lsb-theme="dark"] #toc,
+html[data-lsb-theme="sepia"] #toc {
+  background-color: var(--verso-toc-background-color) !important;
+  color: var(--verso-toc-text-color) !important;
+  border-right: 1px solid var(--verso-toc-border-color) !important;
+}
+
+/* Verso Search Box & Dropdown */
+html[data-lsb-theme="dark"] #search-wrapper,
+html[data-lsb-theme="sepia"] #search-wrapper {
+  background-color: var(--lsb-surface) !important;
+}
+
+html[data-lsb-theme="dark"] #search-wrapper input,
+html[data-lsb-theme="sepia"] #search-wrapper input,
+html[data-lsb-theme="dark"] input[type="search"],
+html[data-lsb-theme="sepia"] input[type="search"],
+html[data-lsb-theme="dark"] input[type="text"],
+html[data-lsb-theme="sepia"] input[type="text"] {
+  background-color: var(--lsb-surface-2) !important;
+  color: var(--lsb-heading) !important;
+  border-color: var(--lsb-border) !important;
+  border-radius: 6px;
+}
+
+html[data-lsb-theme="dark"] #search-wrapper [role="listbox"],
+html[data-lsb-theme="sepia"] #search-wrapper [role="listbox"],
+html[data-lsb-theme="dark"] .verso-search-results,
+html[data-lsb-theme="sepia"] .verso-search-results {
+  background-color: var(--lsb-surface) !important;
+  color: var(--lsb-text) !important;
+  border-color: var(--lsb-border) !important;
+}
+
+/* Code Blocks & Inline Code */
+html[data-lsb-theme="dark"] pre,
+html[data-lsb-theme="sepia"] pre,
+html[data-lsb-theme="dark"] .hl.lean.block,
+html[data-lsb-theme="sepia"] .hl.lean.block {
+  background-color: var(--lsb-code-bg) !important;
+  color: var(--verso-code-color) !important;
+  border: 1px solid var(--lsb-border) !important;
+  border-radius: 8px !important;
+  padding: 0.85rem 1rem !important;
+}
+
+html[data-lsb-theme="dark"] :not(pre) > code,
+html[data-lsb-theme="sepia"] :not(pre) > code,
+html[data-lsb-theme="dark"] .hl.lean.inline,
+html[data-lsb-theme="sepia"] .hl.lean.inline {
+  background-color: var(--lsb-inline-code-bg);
+  border-radius: 4px;
+  padding: 0.08em 0.3em;
+}
+
+html[data-lsb-theme="dark"] pre code,
+html[data-lsb-theme="sepia"] pre code {
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* Verso Tippy Tooltips */
+html[data-lsb-theme="dark"] .tippy-box,
+html[data-lsb-theme="sepia"] .tippy-box {
+  background-color: var(--verso-tooltip-bg-color) !important;
+  color: var(--verso-tooltip-color) !important;
+  border: 1px solid var(--verso-tooltip-border-color) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Tables, Blockquotes, Callout Boxes */
+html[data-lsb-theme="dark"] blockquote,
+html[data-lsb-theme="sepia"] blockquote,
+html[data-lsb-theme="dark"] .example,
+html[data-lsb-theme="sepia"] .example,
+html[data-lsb-theme="dark"] .definition,
+html[data-lsb-theme="sepia"] .definition {
+  background-color: var(--lsb-surface) !important;
+  border-color: var(--lsb-border) !important;
+  color: var(--lsb-text) !important;
+}
+
+html[data-lsb-theme="dark"] table,
+html[data-lsb-theme="sepia"] table,
+html[data-lsb-theme="dark"] th,
+html[data-lsb-theme="sepia"] th,
+html[data-lsb-theme="dark"] td,
+html[data-lsb-theme="sepia"] td {
+  border-color: var(--lsb-border) !important;
+}
+
+html[data-lsb-theme="dark"] th,
+html[data-lsb-theme="sepia"] th {
+  background-color: var(--lsb-surface-2) !important;
+  color: var(--lsb-heading) !important;
+}
+
+html[data-lsb-theme="dark"] hr,
+html[data-lsb-theme="sepia"] hr {
+  border-color: var(--lsb-border) !important;
+}
+
+/* ==========================================================================
+   Persistent Text Highlights (works cleanly in Light, Dark, and Sepia)
+   ========================================================================== */
+mark.lsb-hl {
+  border-radius: 3px;
+  padding: 0.05em 0.15em;
+  color: inherit;
+  cursor: pointer;
+  transition: filter 0.15s ease, outline 0.15s ease;
+}
+
+mark.lsb-hl:hover {
+  outline: 1.5px solid rgba(125, 211, 252, 0.75);
+}
+
+/* Light mode highlight tints */
+mark.lsb-hl[data-lsb-color="yellow"] {
+  background: rgba(250, 204, 21, 0.35);
+}
+mark.lsb-hl[data-lsb-color="coral"] {
+  background: rgba(251, 113, 133, 0.30);
+}
+mark.lsb-hl[data-lsb-color="mint"] {
+  background: rgba(74, 222, 128, 0.28);
+}
+
+/* Dark / Sepia highlight tints */
+html[data-lsb-theme="dark"] mark.lsb-hl[data-lsb-color="yellow"],
+html[data-lsb-theme="sepia"] mark.lsb-hl[data-lsb-color="yellow"] {
+  background: rgba(250, 204, 21, 0.26);
+  border-bottom: 1.5px solid rgba(250, 204, 21, 0.75);
+}
+html[data-lsb-theme="dark"] mark.lsb-hl[data-lsb-color="coral"],
+html[data-lsb-theme="sepia"] mark.lsb-hl[data-lsb-color="coral"] {
+  background: rgba(251, 113, 133, 0.25);
+  border-bottom: 1.5px solid rgba(251, 113, 133, 0.8);
+}
+html[data-lsb-theme="dark"] mark.lsb-hl[data-lsb-color="mint"],
+html[data-lsb-theme="sepia"] mark.lsb-hl[data-lsb-color="mint"] {
+  background: rgba(74, 222, 128, 0.22);
+  border-bottom: 1.5px solid rgba(74, 222, 128, 0.75);
+}
+
+/* ==========================================================================
+   Reading Progress Bar & Drawing Surface Helpers
+   ========================================================================== */
+#lsb-reading-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  width: 0%;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa, #34d399);
+  z-index: 2147483640;
+  pointer-events: none;
+  transition: width 80ms linear;
+}
+
+#lsb-svg-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 45;
+}
+
+#lsb-svg-layer.lsb-hidden,
+#lsb-pins-layer.lsb-hidden {
+  display: none !important;
+}
+
+#lsb-pins-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 48;
+}
