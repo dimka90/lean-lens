@@ -227,18 +227,22 @@
   function scheduleSavePageData() {
     clearTimeout(savePageTimer);
     savePageTimer = setTimeout(() => {
-      chrome.storage.local.set({
-        [PAGE_STORAGE_KEY]: {
-          strokes: state.strokes,
-          pins: state.pins,
-          highlights: state.highlights
-        }
-      });
+      try {
+        chrome.storage.local.set({
+          [PAGE_STORAGE_KEY]: {
+            strokes: state.strokes,
+            pins: state.pins,
+            highlights: state.highlights
+          }
+        }).catch?.(() => {});
+      } catch (_) {}
     }, 220);
   }
 
   async function saveGlobal(key, value) {
-    await chrome.storage.local.set({ [key]: value });
+    try {
+      await chrome.storage.local.set({ [key]: value });
+    } catch (_) {}
   }
 
   async function loadAllState() {
@@ -1510,6 +1514,11 @@
 
   function sendPopoverAiMessage(promptText, displayLabel) {
     abortPopoverStream();
+    // Clean up any previous unfinished empty turn so stacked "Thinking..." bubbles never appear
+    const msgs = state.popover.messages;
+    if (msgs.length >= 2 && msgs[msgs.length - 1].role === 'assistant' && !msgs[msgs.length - 1].content.trim()) {
+      msgs.splice(-2, 2);
+    }
 
     state.popover.messages.push({ role: 'user', content: promptText, display: displayLabel || promptText });
     const assistantMsg = { role: 'assistant', content: '' };
@@ -2150,6 +2159,10 @@
   function sendDrawerAiMessage(promptText, displayLabel) {
     abortDrawerStream();
     if (ui.drawerStarters) ui.drawerStarters.style.display = 'none';
+    const msgs = state.drawerChat.messages;
+    if (msgs.length >= 2 && msgs[msgs.length - 1].role === 'assistant' && !msgs[msgs.length - 1].content.trim()) {
+      msgs.splice(-2, 2);
+    }
 
     state.drawerChat.messages.push({ role: 'user', content: promptText, display: displayLabel || promptText });
     const assistantMsg = { role: 'assistant', content: '' };
