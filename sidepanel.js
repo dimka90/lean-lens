@@ -39,15 +39,43 @@ def double (n : Nat) : Nat :=
       model: 'gpt-5.4-mini',
       quickModels: ['gpt-5.4-mini', 'claude-fable-5', 'gemini-3.1-pro-preview', 'gpt-5.6-sol']
     },
-    lmstudio: { label: 'LM Studio (Local)', baseUrl: 'http://localhost:1234/v1', model: 'local-model', quickModels: [] },
+    anthropic: {
+      label: 'Claude (Anthropic API)',
+      baseUrl: 'https://api.anthropic.com/v1',
+      model: 'claude-sonnet-4-6',
+      quickModels: ['claude-sonnet-4-6', 'claude-haiku-4-5', 'claude-sonnet-4-5', 'claude-sonnet-5-5']
+    },
+    openai: {
+      label: 'OpenAI (ChatGPT API)',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      quickModels: ['gpt-4o-mini', 'gpt-4o', 'gpt-5-mini']
+    },
+    gemini: {
+      label: 'Google Gemini (Free Tier)',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      model: 'gemini-2.5-flash',
+      quickModels: ['gemini-2.5-flash', 'gemini-2.5-pro']
+    },
+    groq: {
+      label: 'Groq (Free Tier)',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      model: 'llama-3.3-70b-versatile',
+      quickModels: ['llama-3.3-70b-versatile', 'qwen/qwen3-32b']
+    },
+    openrouter: {
+      label: 'OpenRouter',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'anthropic/claude-sonnet-4-6',
+      quickModels: ['anthropic/claude-sonnet-4-6', 'openai/gpt-4o-mini', 'google/gemini-2.5-flash']
+    },
     ollama: {
       label: 'Ollama (Local)',
       baseUrl: 'http://localhost:11434/v1',
       model: 'qwen2.5-coder:7b',
       quickModels: ['qwen2.5-coder:7b', 'llama3.2', 'deepseek-r1:8b']
     },
-    openai: { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', quickModels: ['gpt-4o-mini', 'gpt-4o'] },
-    openrouter: { label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', quickModels: [] },
+    lmstudio: { label: 'LM Studio (Local)', baseUrl: 'http://localhost:1234/v1', model: 'local-model', quickModels: [] },
     custom: { label: 'Custom OpenAI-Compatible', baseUrl: '', model: '', quickModels: [] }
   };
 

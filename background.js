@@ -15,11 +15,47 @@ const DEFAULT_SETTINGS = {
   customInstructions: ''
 };
 
+function isAnthropicProvider(settings) {
+  return (
+    settings?.provider === 'anthropic' ||
+    /api\.anthropic\.com/i.test(settings?.baseUrl || '') ||
+    /^sk-ant-/i.test(String(settings?.apiKey || '').trim())
+  );
+}
+
 function normalizeChatUrl(baseUrl) {
   const trimmed = String(baseUrl || '').trim().replace(/\/+$/, '');
   if (!trimmed) return 'https://inference-api.openserv.ai/v1/chat/completions';
   if (trimmed.endsWith('/chat/completions')) return trimmed;
   return `${trimmed}/chat/completions`;
+}
+
+function normalizeAnthropicUrl(baseUrl) {
+  const trimmed = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!trimmed || !/anthropic/i.test(trimmed)) return 'https://api.anthropic.com/v1/messages';
+  if (trimmed.endsWith('/messages')) return trimmed;
+  if (trimmed.endsWith('/v1')) return `${trimmed}/messages`;
+  return `${trimmed}/v1/messages`;
+}
+
+function toAnthropicMessages(rawMessages) {
+  const out = [];
+  for (const m of Array.isArray(rawMessages) ? rawMessages : []) {
+    const role = m.role === 'assistant' ? 'assistant' : 'user';
+    const text = String(m.content || '').trim();
+    if (!text) continue;
+    if (out.length && out[out.length - 1].role === role) {
+      out[out.length - 1].content += `\n\n${text}`;
+    } else {
+      out.push({ role, content: text });
+    }
+  }
+  if (!out.length) {
+    out.push({ role: 'user', content: 'Hello' });
+  } else if (out[0].role !== 'user') {
+    out.unshift({ role: 'user', content: 'Continue.' });
+  }
+  return out;
 }
 
 function buildSystemPrompt(settings, pageContext) {
@@ -192,27 +228,47 @@ chrome.runtime.onConnect.addListener((port) => {
 
       const systemPrompt = buildSystemPrompt(settings, msg.pageContext || {});
       const userMessages = Array.isArray(msg.messages) ? msg.messages : [];
-      const fullMessages = [
-        { role: 'system', content: systemPrompt },
-        ...userMessages.map((m) => ({ role: m.role, content: String(m.content || '') }))
-      ];
+      const useAnthropic = isAnthropicProvider(settings);
 
-      const endpoint = normalizeChatUrl(settings.baseUrl);
-      const headers = { 'Content-Type': 'application/json' };
-      if (settings.apiKey) {
-        headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
-      }
+      let endpoint;
+      let headers;
+      let body;
 
-      const modelId = settings.model || 'gpt-5.4-mini';
-      const isReasoningFamily = /^(gpt-5|o1|o3|o4)/i.test(modelId);
-
-      const body = {
-        model: modelId,
-        messages: fullMessages,
-        stream: true
-      };
-      if (!isReasoningFamily) {
-        body.temperature = 0.35;
+      if (useAnthropic) {
+        endpoint = normalizeAnthropicUrl(settings.baseUrl);
+        headers = {
+          'Content-Type': 'application/json',
+          'x-api-key': settings.apiKey.trim(),
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        };
+        body = {
+          model: settings.model || 'claude-sonnet-4-6',
+          max_tokens: 4096,
+          system: systemPrompt,
+          messages: toAnthropicMessages(userMessages),
+          stream: true
+        };
+      } else {
+        const fullMessages = [
+          { role: 'system', content: systemPrompt },
+          ...userMessages.map((m) => ({ role: m.role, content: String(m.content || '') }))
+        ];
+        endpoint = normalizeChatUrl(settings.baseUrl);
+        headers = { 'Content-Type': 'application/json' };
+        if (settings.apiKey) {
+          headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
+        }
+        const modelId = settings.model || 'gpt-5.4-mini';
+        const isReasoningFamily = /^(gpt-5|o1|o3|o4)/i.test(modelId);
+        body = {
+          model: modelId,
+          messages: fullMessages,
+          stream: true
+        };
+        if (!isReasoningFamily) {
+          body.temperature = 0.35;
+        }
       }
 
       let resp = await fetch(endpoint, {
@@ -223,7 +279,7 @@ chrome.runtime.onConnect.addListener((port) => {
       });
 
       // Auto-retry once without temperature if a provider/model rejects custom temperature
-      if (!resp.ok && resp.status === 400 && 'temperature' in body) {
+      if (!useAnthropic && !resp.ok && resp.status === 400 && 'temperature' in body) {
         const probeText = await resp.clone().text().catch(() => '');
         if (/temperature/i.test(probeText)) {
           delete body.temperature;
@@ -267,13 +323,17 @@ chrome.runtime.onConnect.addListener((port) => {
           });
           return;
         }
-        const text = json?.choices?.[0]?.message?.content || '';
+        const text = useAnthropic
+          ? (Array.isArray(json?.content)
+              ? json.content.filter((b) => b.type === 'text').map((b) => b.text).join('')
+              : '')
+          : (json?.choices?.[0]?.message?.content || '');
         if (text) port.postMessage({ type: 'delta', text });
         port.postMessage({ type: 'done', hasContent: Boolean(text) });
         return;
       }
 
-      // Standard OpenAI-compatible Server-Sent Events (SSE) streaming
+      // Standard SSE streaming (supports both OpenAI-compatible and Anthropic Messages SSE)
       const reader = resp.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
@@ -303,7 +363,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
           for (const rawLine of lines) {
             const line = rawLine.trim();
-            if (!line || line.startsWith(':')) continue;
+            if (!line || line.startsWith(':') || line.startsWith('event:')) continue;
             if (!line.startsWith('data:')) continue;
 
             const dataStr = line.slice(5).trim();
@@ -320,12 +380,24 @@ chrome.runtime.onConnect.addListener((port) => {
                 });
                 return;
               }
-              const choice = parsed?.choices?.[0];
-              if (choice?.finish_reason) finishReason = choice.finish_reason;
-              const delta = choice?.delta?.content ?? choice?.message?.content ?? '';
-              if (delta) {
-                receivedAnyText = true;
-                port.postMessage({ type: 'delta', text: delta });
+              if (useAnthropic) {
+                if (parsed.type === 'content_block_delta' && parsed.delta?.type === 'text_delta' && parsed.delta.text) {
+                  receivedAnyText = true;
+                  port.postMessage({ type: 'delta', text: parsed.delta.text });
+                } else if (parsed.type === 'message_delta' && parsed.delta?.stop_reason) {
+                  finishReason = parsed.delta.stop_reason;
+                } else if (parsed.type === 'message_stop') {
+                  port.postMessage({ type: 'done', hasContent: receivedAnyText, finishReason });
+                  return;
+                }
+              } else {
+                const choice = parsed?.choices?.[0];
+                if (choice?.finish_reason) finishReason = choice.finish_reason;
+                const delta = choice?.delta?.content ?? choice?.message?.content ?? '';
+                if (delta) {
+                  receivedAnyText = true;
+                  port.postMessage({ type: 'delta', text: delta });
+                }
               }
             } catch (_) {
               // Ignore partial/keepalive frames
@@ -576,6 +648,47 @@ async function lookupWeb(rawTerm) {
 
 async function testConnection(overrideSettings) {
   const settings = { ...(await getSettings()), ...(overrideSettings || {}) };
+  const useAnthropic = isAnthropicProvider(settings);
+
+  if (useAnthropic) {
+    const endpoint = normalizeAnthropicUrl(settings.baseUrl);
+    const model = settings.model || 'claude-sonnet-4-6';
+    const resp = await fetchWithTimeout(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': String(settings.apiKey || '').trim(),
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 32,
+          system: 'You are a connection check. Reply with exactly: OK',
+          messages: [{ role: 'user', content: 'ping' }],
+          stream: false
+        })
+      },
+      15000
+    );
+
+    if (!resp.ok) {
+      const txt = await resp.text().catch(() => '');
+      let msg = txt;
+      try {
+        const j = JSON.parse(txt);
+        msg = j.error?.message || j.message || txt;
+      } catch (_) {}
+      return { ok: false, message: `HTTP ${resp.status}: ${msg.slice(0, 220) || resp.statusText}` };
+    }
+
+    const data = await resp.json().catch(() => null);
+    const reply = data?.content?.find?.((b) => b.type === 'text')?.text?.trim() || 'Connected';
+    return { ok: true, message: `Connected (${model}) — reply: "${reply.slice(0, 40)}"` };
+  }
+
   const endpoint = normalizeChatUrl(settings.baseUrl);
   const headers = { 'Content-Type': 'application/json' };
   if (settings.apiKey) headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
