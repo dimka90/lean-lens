@@ -1,0 +1,1309 @@
+/* ==========================================================================
+   Lean Lens — Native Chrome Side Panel Controller
+   Persists seamlessly across chapters and tabs with zero overlap and zero
+   reloads of your Tutor chat or live Lean 4 Monaco sandbox.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  function svgIcon(paths, size = 14) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  }
+
+  const ICONS = {
+    send: svgIcon('<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>', 16),
+    stop: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg>',
+    close: svgIcon('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 13),
+    pin: svgIcon('<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>', 13),
+    copy: svgIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', 13),
+    fileSm: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12),
+    moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
+    sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
+    extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12)
+  };
+
+  const DEFAULT_SANDBOX_CODE = `-- Lean 4 Live Sandbox (powered by live.lean-lang.org)
+-- Edit any line below and watch the Infoview update live!
+
+def double (n : Nat) : Nat :=
+    n + n
+
+#eval double 21
+#check (double)
+`;
+
+  const PROVIDER_PRESETS = {
+    openserv: {
+      label: 'SERV Reasoning (openserv.ai)',
+      baseUrl: 'https://inference-api.openserv.ai/v1',
+      model: 'gpt-5.4-mini',
+      quickModels: ['gpt-5.4-mini', 'claude-fable-5', 'gemini-3.1-pro-preview', 'gpt-5.6-sol']
+    },
+    lmstudio: { label: 'LM Studio (Local)', baseUrl: 'http://localhost:1234/v1', model: 'local-model', quickModels: [] },
+    ollama: {
+      label: 'Ollama (Local)',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5-coder:7b',
+      quickModels: ['qwen2.5-coder:7b', 'llama3.2', 'deepseek-r1:8b']
+    },
+    openai: { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini', quickModels: ['gpt-4o-mini', 'gpt-4o'] },
+    openrouter: { label: 'OpenRouter', baseUrl: 'https://openrouter.ai/api/v1', model: 'openai/gpt-4o-mini', quickModels: [] },
+    custom: { label: 'Custom OpenAI-Compatible', baseUrl: '', model: '', quickModels: [] }
+  };
+
+  const DEFAULT_SETTINGS = {
+    provider: 'openserv',
+    baseUrl: 'https://inference-api.openserv.ai/v1',
+    model: 'gpt-5.4-mini',
+    apiKey: '',
+    analogyLanguages: 'Rust, Go, TypeScript',
+    enableGenUI: true,
+    autoExplainOnSelect: false,
+    customInstructions: ''
+  };
+
+  const MAX_SANDBOX_TABS = 3;
+  const SANDBOX_BRIDGE_CHANNEL = 'lean-lens-sandbox';
+
+  const state = {
+    activeTab: 'ai',
+    settings: { ...DEFAULT_SETTINGS },
+    vocab: [],
+    completed: {},
+    chatHistory: [],
+    activePage: {
+      tabId: null,
+      title: 'Lean 4 Study',
+      url: '',
+      pageKey: '',
+      excerpt: '',
+      pins: [],
+      highlights: [],
+      strokesCount: 0
+    },
+    chat: {
+      id: null,
+      messages: [],
+      streaming: false,
+      port: null,
+      historyOpen: false
+    },
+    sandbox: {
+      theme: 'dark',
+      tabs: [],
+      activeTabId: null,
+      nextCustomNum: 2
+    }
+  };
+
+  // ---------------- DOM References ----------------
+  const ui = {
+    livePageBadge: document.getElementById('livePageBadge'),
+    toast: document.getElementById('toast'),
+    aiPane: document.querySelector('.lsb-pane[data-pane="ai"]'),
+    ctxTitle: document.querySelector('.lsb-ctx-title'),
+    heroCtx: document.querySelector('.lsb-hero-ctx'),
+    historyBtn: document.querySelector('.lsb-drawer-history-btn'),
+    historyBadge: document.querySelector('.lsb-hist-badge'),
+    historyPanel: document.querySelector('.lsb-history-panel'),
+    historyList: document.querySelector('.lsb-history-list'),
+    historyClearAll: document.querySelector('.lsb-history-clear-all'),
+    drawerChat: document.querySelector('.lsb-drawer-chat'),
+    drawerForm: document.querySelector('.lsb-drawer-form'),
+    drawerInput: document.querySelector('.lsb-drawer-input'),
+    drawerSendBtn: document.querySelector('.lsb-drawer-send'),
+    sandboxTabs: document.querySelector('.lsb-sandbox-tabs'),
+    sandboxAddTabBtn: document.querySelector('.lsb-sandbox-add-tab'),
+    sandboxStatus: document.querySelector('.lsb-sandbox-status'),
+    sandboxThemeBtn: document.querySelector('.lsb-sandbox-theme'),
+    sandboxClearBtn: document.querySelector('.lsb-sandbox-clear'),
+    sandboxStarterBtn: document.querySelector('.lsb-sandbox-starter'),
+    sandboxExtLink: document.querySelector('.lsb-sandbox-ext'),
+    sandboxStage: document.querySelector('.lsb-sandbox-stage'),
+    vocabList: document.querySelector('.lsb-vocab-list'),
+    vocabSearch: document.querySelector('.lsb-vocab-search'),
+    notesPageTitle: document.querySelector('.lsb-notes-page-title'),
+    notesList: document.querySelector('.lsb-notes-list'),
+    completeCb: document.querySelector('.lsb-complete-cb'),
+    progressMeta: document.querySelector('.lsb-progress-meta'),
+    setProvider: document.querySelector('.lsb-set-provider'),
+    quickModels: document.querySelector('.lsb-quick-models'),
+    setUrl: document.querySelector('.lsb-set-url'),
+    setModel: document.querySelector('.lsb-set-model'),
+    setKey: document.querySelector('.lsb-set-key'),
+    setLangs: document.querySelector('.lsb-set-langs'),
+    setGenui: document.querySelector('.lsb-set-genui'),
+    setAuto: document.querySelector('.lsb-set-auto'),
+    setCustom: document.querySelector('.lsb-set-custom'),
+    connStatus: document.querySelector('.lsb-conn-status')
+  };
+
+  ui.sandboxExtLink.innerHTML = `Full tab ${ICONS.extLink}`;
+
+  // ---------------- Helpers ----------------
+  function uid(prefix = 'id') {
+    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function copyToClipboard(text) {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+  }
+
+  function showToast(msg) {
+    if (!ui.toast) return;
+    ui.toast.textContent = msg;
+    ui.toast.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => ui.toast.classList.remove('show'), 2200);
+  }
+
+  function downloadMarkdown(filename, content) {
+    const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function saveGlobal(key, value) {
+    try {
+      await chrome.storage.local.set({ [key]: value });
+    } catch (_) {}
+  }
+
+  function formatRelativeTime(ts) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - (ts || Date.now())) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 7) return `${diffDay}d ago`;
+    return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  function sendToActivePage(payload) {
+    return new Promise((resolve) => {
+      chrome.runtime.sendMessage(
+        { type: 'LSB_TO_PAGE', tabId: state.activePage.tabId, payload },
+        (res) => resolve(res || { ok: false })
+      );
+    });
+  }
+
+  // ---------------- Active Page Context Sync ----------------
+  function applyActivePageSync(page) {
+    if (!page || typeof page !== 'object') return;
+    state.activePage = {
+      tabId: page.tabId ?? state.activePage.tabId,
+      title: (page.title || 'Lean 4 Study').trim(),
+      url: page.url || '',
+      pageKey: page.pageKey || '',
+      excerpt: page.excerpt || '',
+      pins: Array.isArray(page.pins) ? page.pins : [],
+      highlights: Array.isArray(page.highlights) ? page.highlights : [],
+      strokesCount: Number(page.strokesCount) || 0
+    };
+
+    const shortTitle = state.activePage.title.slice(0, 44);
+    ui.ctxTitle.textContent = shortTitle;
+    ui.heroCtx.textContent = shortTitle;
+    ui.notesPageTitle.textContent = shortTitle;
+    if (ui.livePageBadge) {
+      ui.livePageBadge.textContent = shortTitle;
+      ui.livePageBadge.title = state.activePage.url || shortTitle;
+    }
+    if (state.activeTab === 'notes') {
+      renderNotesTab();
+    }
+  }
+
+  // ---------------- Background Port & Command Dispatch ----------------
+  const seenCmdIds = new Set();
+  let bgPort = null;
+  let initDone = false;
+  const earlyCommands = [];
+
+  function handleIncomingCommand(msg) {
+    if (!msg) return;
+    if (!initDone) {
+      earlyCommands.push(msg);
+      return;
+    }
+    if (msg.type === 'LSB_PAGE_SYNC') {
+      applyActivePageSync(msg.page);
+      return;
+    }
+    if (msg.type === 'LSB_PANEL_CMD') {
+      if (msg.cmdId) {
+        if (seenCmdIds.has(msg.cmdId)) return;
+        seenCmdIds.add(msg.cmdId);
+        if (seenCmdIds.size > 60) {
+          const first = seenCmdIds.values().next().value;
+          seenCmdIds.delete(first);
+        }
+      }
+      if (msg.page) applyActivePageSync(msg.page);
+      if (msg.action === 'run' && msg.code) {
+        runInSandbox(msg.code);
+      } else {
+        switchTab(msg.tab || 'ai');
+      }
+    }
+  }
+
+  function connectBackgroundPort() {
+    try {
+      bgPort = chrome.runtime.connect({ name: 'lsb-sidepanel' });
+      bgPort.onMessage.addListener(handleIncomingCommand);
+      bgPort.onDisconnect.addListener(() => {
+        bgPort = null;
+        setTimeout(connectBackgroundPort, 400);
+      });
+    } catch (_) {
+      setTimeout(connectBackgroundPort, 800);
+    }
+  }
+
+  chrome.runtime.onMessage.addListener((msg) => {
+    if (msg?.type === 'LSB_PANEL_CMD' || msg?.type === 'LSB_PAGE_SYNC') {
+      handleIncomingCommand(msg);
+    }
+  });
+
+  // ---------------- Tabs Navigation ----------------
+  function switchTab(tab) {
+    state.activeTab = tab;
+    document.querySelectorAll('.lsb-dtab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.lsb-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
+    if (tab === 'sandbox') {
+      if (!state.sandbox.tabs.length) {
+        const scratch = createSandboxTab({
+          kind: 'scratch',
+          name: 'Scratch.lean',
+          code: DEFAULT_SANDBOX_CODE
+        });
+        activateSandboxTab(scratch.id);
+      }
+    } else if (tab === 'vocab') {
+      renderVocabTab();
+    } else if (tab === 'notes') {
+      renderNotesTab();
+    } else if (tab === 'settings') {
+      populateSettingsForm();
+    } else if (tab === 'ai' && !state.chat.historyOpen) {
+      setTimeout(() => ui.drawerInput?.focus({ preventScroll: true }), 40);
+    }
+  }
+
+  document.querySelectorAll('.lsb-dtab').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // ---------------- Zero-Reload Sandbox Bridge Client ----------------
+  const sandboxBridgePending = new Map();
+
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== 'https://live.lean-lang.org') return;
+    const data = ev.data;
+    if (!data || data.channel !== SANDBOX_BRIDGE_CHANNEL || !data.reqId) return;
+    const pending = sandboxBridgePending.get(data.reqId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    sandboxBridgePending.delete(data.reqId);
+    pending.resolve(data);
+  });
+
+  function sendSandboxBridgeCommand(tab, payload, timeoutMs = 450) {
+    return new Promise((resolve) => {
+      if (!tab?.iframeEl?.contentWindow) {
+        resolve({ ok: false, reason: 'no_window' });
+        return;
+      }
+      const reqId = uid('sbxreq');
+      const timer = setTimeout(() => {
+        sandboxBridgePending.delete(reqId);
+        resolve({ ok: false, reason: 'timeout' });
+      }, timeoutMs);
+      sandboxBridgePending.set(reqId, { resolve, timer });
+      try {
+        tab.iframeEl.contentWindow.postMessage(
+          { channel: SANDBOX_BRIDGE_CHANNEL, reqId, ...payload },
+          'https://live.lean-lang.org'
+        );
+      } catch (_) {
+        clearTimeout(timer);
+        sandboxBridgePending.delete(reqId);
+        resolve({ ok: false, reason: 'post_failed' });
+      }
+    });
+  }
+
+  function updateSandboxThemeBtn() {
+    const isDark = state.sandbox.theme !== 'light';
+    ui.sandboxThemeBtn.innerHTML = `${isDark ? ICONS.moonSm : ICONS.sunSm}<span>${isDark ? 'Dark' : 'Light'}</span>`;
+    ui.sandboxThemeBtn.title = isDark ? 'Switch Sandbox to Light Modern theme' : 'Switch Sandbox to VS Code Dark Modern theme';
+  }
+
+  function getActiveSandboxTab() {
+    return state.sandbox.tabs.find((t) => t.id === state.sandbox.activeTabId) || null;
+  }
+
+  function updateSandboxBarMeta(tab) {
+    if (!tab) return;
+    ui.sandboxExtLink.href = tab.url || 'https://live.lean-lang.org/?theme=dark&wordWrap=true';
+    const trimmed = (tab.code || '').trim();
+    const lines = trimmed ? trimmed.split('\n').length : 0;
+    ui.sandboxStatus.textContent = `${tab.name} · ${lines} ${lines === 1 ? 'line' : 'lines'} · live.lean-lang.org`;
+  }
+
+  function loadTabIframe(tab, rawCode, opts = {}) {
+    const normalized = String(rawCode || '').replace(/\r\n/g, '\n');
+    const code = opts.allowEmpty ? normalized : (normalized.trim() || DEFAULT_SANDBOX_CODE);
+    const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.sandbox.theme || 'dark');
+    tab.code = code;
+    tab.url = url;
+    tab.loadSeq = (tab.loadSeq || 0) + 1;
+    const seq = tab.loadSeq;
+
+    if (!tab.iframeEl) return;
+    const currentSrc = tab.iframeEl.getAttribute('src') || '';
+    if (!currentSrc || currentSrc === 'about:blank') {
+      tab.iframeEl.src = url;
+    } else {
+      tab.iframeEl.src = 'about:blank';
+      setTimeout(() => {
+        if (tab.loadSeq === seq && tab.iframeEl && tab.iframeEl.isConnected) {
+          tab.iframeEl.src = url;
+        }
+      }, 45);
+    }
+  }
+
+  async function replaceSandboxTabContent(tab, nextCode) {
+    const res = await sendSandboxBridgeCommand(tab, { action: 'replace', code: nextCode });
+    if (res?.ok) {
+      tab.code = res.code;
+      tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
+      updateSandboxBarMeta(tab);
+      return true;
+    }
+    loadTabIframe(tab, nextCode, { allowEmpty: true });
+    updateSandboxBarMeta(tab);
+    return false;
+  }
+
+  function renderSandboxTabsBar() {
+    ui.sandboxTabs.textContent = '';
+
+    for (const tab of state.sandbox.tabs) {
+      const wrap = document.createElement('div');
+      wrap.className = `lsb-sandbox-tab${tab.id === state.sandbox.activeTabId ? ' active' : ''}`;
+      wrap.title = tab.kind === 'scratch'
+        ? 'Your personal scratchpad (never overwritten by Run)'
+        : tab.kind === 'preview'
+          ? 'Preview tab for docs & AI examples'
+          : tab.name;
+
+      const labelBtn = document.createElement('button');
+      labelBtn.type = 'button';
+      labelBtn.className = 'lsb-sandbox-tab-label';
+      const iconSpan = document.createElement('span');
+      iconSpan.className = 'lsb-sandbox-tab-ico';
+      iconSpan.innerHTML = ICONS.fileSm;
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = tab.name;
+      labelBtn.append(iconSpan, nameSpan);
+      labelBtn.addEventListener('click', () => activateSandboxTab(tab.id));
+      wrap.appendChild(labelBtn);
+
+      if (state.sandbox.tabs.length > 1) {
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'lsb-sandbox-tab-close';
+        closeBtn.title = `Close ${tab.name} and free RAM`;
+        closeBtn.innerHTML = ICONS.close;
+        closeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeSandboxTab(tab.id);
+        });
+        wrap.appendChild(closeBtn);
+      }
+
+      ui.sandboxTabs.appendChild(wrap);
+    }
+
+    const atMax = state.sandbox.tabs.length >= MAX_SANDBOX_TABS;
+    ui.sandboxAddTabBtn.disabled = atMax;
+    ui.sandboxAddTabBtn.title = atMax
+      ? `Max ${MAX_SANDBOX_TABS} live tabs open — close one (×) to free RAM`
+      : `New Lean file tab (${state.sandbox.tabs.length}/${MAX_SANDBOX_TABS})`;
+  }
+
+  function createSandboxTab({ kind, name, code }) {
+    const iframe = document.createElement('iframe');
+    iframe.className = 'lsb-sandbox-iframe';
+    iframe.title = `Lean 4 Live Sandbox — ${name}`;
+    iframe.allow = 'clipboard-read; clipboard-write';
+    ui.sandboxStage.appendChild(iframe);
+
+    const tab = {
+      id: uid('sbx'),
+      kind,
+      name,
+      code: '',
+      url: '',
+      iframeEl: iframe,
+      loadSeq: 0
+    };
+    state.sandbox.tabs.push(tab);
+    loadTabIframe(tab, code);
+    renderSandboxTabsBar();
+    return tab;
+  }
+
+  function activateSandboxTab(tabId) {
+    state.sandbox.activeTabId = tabId;
+    let activeTab = null;
+    for (const tab of state.sandbox.tabs) {
+      const isActive = tab.id === tabId;
+      if (tab.iframeEl) tab.iframeEl.classList.toggle('active', isActive);
+      if (isActive) activeTab = tab;
+    }
+    renderSandboxTabsBar();
+    if (activeTab) updateSandboxBarMeta(activeTab);
+  }
+
+  function closeSandboxTab(tabId) {
+    const idx = state.sandbox.tabs.findIndex((t) => t.id === tabId);
+    if (idx === -1) return;
+    const [removed] = state.sandbox.tabs.splice(idx, 1);
+    if (removed.iframeEl) {
+      try { removed.iframeEl.src = 'about:blank'; } catch (_) {}
+      removed.iframeEl.remove();
+    }
+
+    if (!state.sandbox.tabs.length) {
+      const fresh = createSandboxTab({ kind: 'scratch', name: 'Scratch.lean', code: DEFAULT_SANDBOX_CODE });
+      activateSandboxTab(fresh.id);
+    } else if (state.sandbox.activeTabId === tabId) {
+      const nextTab = state.sandbox.tabs[Math.max(0, idx - 1)];
+      activateSandboxTab(nextTab.id);
+    } else {
+      renderSandboxTabsBar();
+    }
+    showToast(`Closed ${removed.name} (RAM freed)`);
+  }
+
+  function getOrCreatePreviewTab(initialCode) {
+    let preview = state.sandbox.tabs.find((t) => t.kind === 'preview');
+    if (preview) return { tab: preview, created: false };
+
+    if (state.sandbox.tabs.length >= MAX_SANDBOX_TABS) {
+      const victim = [...state.sandbox.tabs].reverse().find((t) => t.kind !== 'scratch');
+      if (victim) {
+        victim.kind = 'preview';
+        victim.name = 'Preview.lean';
+        return { tab: victim, created: false };
+      }
+    }
+
+    preview = createSandboxTab({
+      kind: 'preview',
+      name: 'Preview.lean',
+      code: initialCode
+    });
+    return { tab: preview, created: true };
+  }
+
+  async function runInSandbox(rawCode) {
+    const snippet = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
+    updateSandboxThemeBtn();
+
+    const { tab, created } = getOrCreatePreviewTab(snippet);
+    activateSandboxTab(tab.id);
+    switchTab('sandbox');
+
+    if (created) {
+      showToast(`Running in ${tab.name}`);
+      return;
+    }
+
+    const res = await sendSandboxBridgeCommand(tab, {
+      action: 'append',
+      code: snippet,
+      divider: '---'
+    });
+
+    if (res?.ok) {
+      tab.code = res.code;
+      tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
+      updateSandboxBarMeta(tab);
+      if (res.skipped) {
+        showToast(`Already at end of ${tab.name}`);
+      } else {
+        const lines = res.lineCount || (res.code.trim() ? res.code.trim().split('\n').length : 0);
+        showToast(`Appended to ${tab.name} (${lines} lines)`);
+      }
+      return;
+    }
+
+    const base = (tab.code || '').trim();
+    const combined = !base
+      ? snippet
+      : base.endsWith(snippet)
+        ? base
+        : `${base}\n\n-- ---\n${snippet}`;
+    loadTabIframe(tab, combined);
+    updateSandboxBarMeta(tab);
+    showToast(`Appended to ${tab.name} (${combined.split('\n').length} lines)`);
+  }
+
+  ui.sandboxAddTabBtn.addEventListener('click', () => {
+    if (state.sandbox.tabs.length >= MAX_SANDBOX_TABS) {
+      showToast(`Max ${MAX_SANDBOX_TABS} live tabs open — close one (×) to free RAM`);
+      return;
+    }
+    const hasScratch = state.sandbox.tabs.some((t) => t.kind === 'scratch');
+    const tab = hasScratch
+      ? createSandboxTab({
+          kind: 'custom',
+          name: `File${state.sandbox.nextCustomNum++}.lean`,
+          code: `-- New Lean 4 scratch file\n\n#eval 1 + 1\n`
+        })
+      : createSandboxTab({
+          kind: 'scratch',
+          name: 'Scratch.lean',
+          code: DEFAULT_SANDBOX_CODE
+        });
+    activateSandboxTab(tab.id);
+    showToast(`Opened ${tab.name}`);
+  });
+
+  ui.sandboxThemeBtn.addEventListener('click', async () => {
+    state.sandbox.theme = state.sandbox.theme === 'dark' ? 'light' : 'dark';
+    saveGlobal('lsb_sandbox_theme', state.sandbox.theme);
+    updateSandboxThemeBtn();
+    for (const tab of state.sandbox.tabs) {
+      const swapped = await sendSandboxBridgeCommand(tab, { action: 'setTheme', theme: state.sandbox.theme });
+      if (swapped?.ok) {
+        tab.url = window.LSB_GENUI.buildPlaygroundUrl(tab.code || '', state.sandbox.theme);
+      } else {
+        const live = await sendSandboxBridgeCommand(tab, { action: 'get' });
+        const latestCode = live?.ok ? live.code : tab.code;
+        loadTabIframe(tab, latestCode, { allowEmpty: true });
+      }
+    }
+    const active = getActiveSandboxTab();
+    if (active) updateSandboxBarMeta(active);
+    showToast(`Sandbox theme: ${state.sandbox.theme === 'dark' ? 'VS Code Dark Modern' : 'VS Code Light Modern'}`);
+  });
+
+  ui.sandboxClearBtn.addEventListener('click', async () => {
+    const active = getActiveSandboxTab();
+    if (!active) return;
+    await replaceSandboxTabContent(active, '');
+    showToast(`Cleared ${active.name}`);
+  });
+
+  ui.sandboxStarterBtn.addEventListener('click', async () => {
+    const active = getActiveSandboxTab();
+    if (active) {
+      await replaceSandboxTabContent(active, DEFAULT_SANDBOX_CODE);
+      showToast(`Loaded starter into ${active.name}`);
+    } else {
+      switchTab('sandbox');
+    }
+  });
+
+  // ---------------- Tutor Streaming Chat & Saved History ----------------
+  function updateTutorEmptyState() {
+    ui.aiPane.classList.toggle('is-empty', state.chat.messages.length === 0);
+  }
+
+  function abortChatStream() {
+    if (state.chat.port) {
+      try { state.chat.port.postMessage({ type: 'abort' }); } catch (_) {}
+      try { state.chat.port.disconnect(); } catch (_) {}
+      state.chat.port = null;
+    }
+    state.chat.streaming = false;
+    ui.drawerSendBtn.innerHTML = ICONS.send;
+    ui.drawerSendBtn.title = 'Send';
+  }
+
+  function startNewChat(notify = false) {
+    abortChatStream();
+    state.chat.id = null;
+    state.chat.messages = [];
+    ui.drawerChat.textContent = '';
+    if (state.chat.historyOpen) toggleChatHistoryPanel(false);
+    updateTutorEmptyState();
+    renderChatHistoryList();
+    if (notify) showToast('Started a fresh chat');
+  }
+
+  function toggleChatHistoryPanel(force) {
+    const next = typeof force === 'boolean' ? force : !state.chat.historyOpen;
+    state.chat.historyOpen = next;
+    ui.historyPanel.style.display = next ? 'flex' : 'none';
+    ui.historyBtn.classList.toggle('active', next);
+    if (next) renderChatHistoryList();
+  }
+
+  function persistCurrentChat() {
+    const cleanMsgs = state.chat.messages
+      .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.content.trim().length > 0))
+      .map((m) => ({
+        role: m.role,
+        content: m.content.slice(0, 16000),
+        display: (m.display || m.content).slice(0, 400)
+      }));
+    if (!cleanMsgs.length) return;
+
+    if (!state.chat.id) state.chat.id = uid('chat');
+
+    const firstUser = cleanMsgs.find((m) => m.role === 'user');
+    const rawTitle = (firstUser?.display || firstUser?.content || state.activePage.title).replace(/\s+/g, ' ').trim();
+    const title = rawTitle.length > 64 ? rawTitle.slice(0, 61) + '...' : rawTitle;
+
+    const entry = {
+      id: state.chat.id,
+      title,
+      pageTitle: (state.activePage.title || 'Lean Lens').slice(0, 48),
+      pageUrl: state.activePage.url || '',
+      updatedAt: Date.now(),
+      messages: cleanMsgs
+    };
+
+    state.chatHistory = [entry, ...state.chatHistory.filter((c) => c.id !== entry.id)].slice(0, 30);
+    saveGlobal('lsb_chat_history', state.chatHistory);
+    renderChatHistoryList();
+  }
+
+  function renderChatHistoryList() {
+    const count = state.chatHistory.length;
+    ui.historyBadge.textContent = String(count);
+    ui.historyBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+    ui.historyClearAll.style.display = count > 0 ? 'inline-flex' : 'none';
+    ui.historyList.textContent = '';
+
+    if (!count) {
+      ui.historyList.innerHTML = '<div class="lsb-history-empty">No saved chats yet. Your Tutor conversations appear here automatically.</div>';
+      return;
+    }
+
+    for (const chat of state.chatHistory) {
+      const item = document.createElement('div');
+      item.className = `lsb-history-item${chat.id === state.chat.id ? ' active' : ''}`;
+
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'lsb-history-main';
+
+      const title = document.createElement('div');
+      title.className = 'lsb-history-title';
+      title.textContent = chat.title || 'Untitled chat';
+
+      const meta = document.createElement('div');
+      meta.className = 'lsb-history-meta';
+      const turns = Math.ceil((chat.messages?.length || 0) / 2);
+      meta.textContent = `${chat.pageTitle || 'Lean Lens'} · ${turns} ${turns === 1 ? 'turn' : 'turns'} · ${formatRelativeTime(chat.updatedAt)}`;
+
+      main.append(title, meta);
+      main.addEventListener('click', () => openSavedChat(chat.id));
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'lsb-history-del';
+      del.title = 'Delete chat';
+      del.innerHTML = ICONS.close;
+      del.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        state.chatHistory = state.chatHistory.filter((c) => c.id !== chat.id);
+        await saveGlobal('lsb_chat_history', state.chatHistory);
+        if (state.chat.id === chat.id) state.chat.id = null;
+        renderChatHistoryList();
+      });
+
+      item.append(main, del);
+      ui.historyList.appendChild(item);
+    }
+  }
+
+  function renderChatError(el, message, opts = {}) {
+    el.textContent = '';
+    const box = document.createElement('div');
+    box.className = 'lsb-err-box';
+    const textDiv = document.createElement('div');
+    textDiv.textContent = message;
+    box.appendChild(textDiv);
+
+    if (opts.showSettingsBtn || opts.onRetry) {
+      const btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;';
+      if (typeof opts.onRetry === 'function') {
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'lsb-genui-primary-btn';
+        retryBtn.textContent = 'Retry';
+        retryBtn.addEventListener('click', () => opts.onRetry());
+        btnRow.appendChild(retryBtn);
+      }
+      if (opts.showSettingsBtn) {
+        const setBtn = document.createElement('button');
+        setBtn.type = 'button';
+        setBtn.className = 'lsb-genui-mini-btn';
+        setBtn.textContent = 'Open AI Settings';
+        setBtn.addEventListener('click', () => switchTab('settings'));
+        btnRow.appendChild(setBtn);
+      }
+      box.appendChild(btnRow);
+    }
+    el.appendChild(box);
+  }
+
+  function renderChatThread(container, messages) {
+    container.textContent = '';
+    const nodes = [];
+
+    for (const m of messages) {
+      const row = document.createElement('div');
+      row.className = `lsb-msg lsb-msg-${m.role}`;
+
+      if (m.role === 'user') {
+        const bubble = document.createElement('div');
+        bubble.className = 'lsb-user-bubble';
+        bubble.textContent = m.display || m.content;
+        row.appendChild(bubble);
+        container.appendChild(row);
+        nodes.push({ row, contentEl: bubble });
+      } else {
+        const bubble = document.createElement('div');
+        bubble.className = 'lsb-ai-bubble';
+
+        const contentEl = document.createElement('div');
+        contentEl.className = 'lsb-ai-content';
+
+        const callbacks = {
+          onUserSubmit: (val) => sendAiMessage(val, val),
+          onCopy: (txt) => {
+            copyToClipboard(txt);
+            showToast('Code copied');
+          },
+          onRunLean: (code) => runInSandbox(code)
+        };
+
+        if (m.content) {
+          window.LSB_GENUI.renderMessageInto(contentEl, m.content, callbacks);
+        } else {
+          contentEl.innerHTML = '<div class="lsb-thinking"><span class="lsb-spinner"></span><span>Thinking...</span></div>';
+        }
+
+        const actionsEl = document.createElement('div');
+        actionsEl.className = 'lsb-ai-actions';
+        actionsEl.style.display = m.content ? 'flex' : 'none';
+
+        const pinBtn = document.createElement('button');
+        pinBtn.type = 'button';
+        pinBtn.className = 'lsb-mini-act';
+        pinBtn.innerHTML = `${ICONS.pin}<span>Pin to page</span>`;
+        pinBtn.addEventListener('click', async () => {
+          const clean = m.content.replace(/```genui[\s\S]*?```/g, '').trim();
+          const res = await sendToActivePage({ type: 'LSB_PIN_ANSWER', text: clean });
+          showToast(res?.ok ? 'Pinned answer to page' : 'Open a Lean docs page to pin');
+        });
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'lsb-mini-act';
+        copyBtn.innerHTML = `${ICONS.copy}<span>Copy</span>`;
+        copyBtn.addEventListener('click', () => {
+          copyToClipboard(m.content.replace(/```genui[\s\S]*?```/g, '').trim());
+          showToast('Answer copied');
+        });
+
+        actionsEl.append(pinBtn, copyBtn);
+        bubble.append(contentEl, actionsEl);
+        row.appendChild(bubble);
+        container.appendChild(row);
+        nodes.push({ row, contentEl, actionsEl, callbacks });
+      }
+    }
+
+    container.scrollTop = container.scrollHeight;
+    return nodes;
+  }
+
+  function openSavedChat(chatId) {
+    const found = state.chatHistory.find((c) => c.id === chatId);
+    if (!found) return;
+    abortChatStream();
+    state.chat.id = found.id;
+    state.chat.messages = (found.messages || []).map((m) => ({
+      role: m.role,
+      content: m.content || '',
+      display: m.display || m.content || ''
+    }));
+    toggleChatHistoryPanel(false);
+    updateTutorEmptyState();
+    renderChatThread(ui.drawerChat, state.chat.messages);
+    renderChatHistoryList();
+  }
+
+  function sendAiMessage(promptText, displayLabel) {
+    abortChatStream();
+    if (state.chat.historyOpen) toggleChatHistoryPanel(false);
+
+    const msgs = state.chat.messages;
+    if (msgs.length >= 2 && msgs[msgs.length - 1].role === 'assistant' && !msgs[msgs.length - 1].content.trim()) {
+      msgs.splice(-2, 2);
+    }
+
+    state.chat.messages.push({ role: 'user', content: promptText, display: displayLabel || promptText });
+    const assistantMsg = { role: 'assistant', content: '' };
+    state.chat.messages.push(assistantMsg);
+    updateTutorEmptyState();
+    persistCurrentChat();
+
+    const nodes = renderChatThread(ui.drawerChat, state.chat.messages);
+    const activeBubble = nodes[nodes.length - 1];
+    state.chat.streaming = true;
+    ui.drawerSendBtn.innerHTML = ICONS.stop;
+    ui.drawerSendBtn.title = 'Stop generating';
+
+    const retryFn = () => {
+      state.chat.messages.splice(-2, 2);
+      sendAiMessage(promptText, displayLabel);
+    };
+
+    function resetSendBtn() {
+      state.chat.streaming = false;
+      ui.drawerSendBtn.innerHTML = ICONS.send;
+      ui.drawerSendBtn.title = 'Send';
+    }
+
+    let port;
+    try {
+      port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+    } catch (_) {
+      resetSendBtn();
+      renderChatError(activeBubble.contentEl, 'Could not reach the Lean Lens service worker. Try again.', { onRetry: retryFn });
+      return;
+    }
+
+    state.chat.port = port;
+    let settled = false;
+
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      settled = true;
+      state.chat.port = null;
+      resetSendBtn();
+      if (!assistantMsg.content.trim()) {
+        renderChatError(activeBubble.contentEl, 'Connection closed before a reply arrived.', { onRetry: retryFn });
+      } else {
+        activeBubble.actionsEl.style.display = 'flex';
+        persistCurrentChat();
+      }
+    });
+
+    port.onMessage.addListener((ev) => {
+      if (ev.type === 'delta') {
+        assistantMsg.content += ev.text;
+        window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
+        ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
+      } else if (ev.type === 'done') {
+        settled = true;
+        resetSendBtn();
+        if (!assistantMsg.content.trim()) {
+          const reason = ev.finishReason === 'content_filter'
+            ? 'The provider filtered this response.'
+            : 'The model returned an empty response.';
+          renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
+        } else {
+          activeBubble.actionsEl.style.display = 'flex';
+          persistCurrentChat();
+        }
+        try { port.disconnect(); } catch (_) {}
+        state.chat.port = null;
+      } else if (ev.type === 'aborted') {
+        settled = true;
+        resetSendBtn();
+        if (!assistantMsg.content.trim()) {
+          activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
+        } else {
+          activeBubble.actionsEl.style.display = 'flex';
+          persistCurrentChat();
+        }
+        try { port.disconnect(); } catch (_) {}
+        state.chat.port = null;
+      } else if (ev.type === 'error') {
+        settled = true;
+        resetSendBtn();
+        renderChatError(activeBubble.contentEl, ev.message, {
+          showSettingsBtn: ev.code === 'NO_API_KEY',
+          onRetry: ev.code === 'NO_API_KEY' ? null : retryFn
+        });
+        try { port.disconnect(); } catch (_) {}
+        state.chat.port = null;
+      }
+    });
+
+    port.postMessage({
+      type: 'chat',
+      messages: state.chat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
+      pageContext: {
+        title: state.activePage.title,
+        url: state.activePage.url,
+        surroundingText: state.activePage.excerpt
+      }
+    });
+  }
+
+  ui.historyBtn.addEventListener('click', () => toggleChatHistoryPanel());
+  ui.historyClearAll.addEventListener('click', async () => {
+    state.chatHistory = [];
+    await saveGlobal('lsb_chat_history', []);
+    renderChatHistoryList();
+    showToast('Cleared chat history');
+  });
+  document.querySelector('.lsb-drawer-clear-chat').addEventListener('click', () => startNewChat(true));
+
+  document.querySelectorAll('.lsb-starter-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      const k = pill.dataset.starter;
+      const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
+      const title = state.activePage.title || 'this chapter';
+      const prompts = {
+        summary: `Break down "${title}" slowly and clearly in plain English. Teach ONE concept at a time: show a small Lean 4 code block and finish explaining it completely before moving to the next concept. Explain unfamiliar symbols and include a small math example if math is involved.`,
+        compare: `Take the main Lean 4 concept on "${title}" and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference clearly.`,
+        quiz: `Give me 1 practical \`quiz\` GenUI widget checking whether I understood "${title}".`
+      };
+      sendAiMessage(prompts[k], pill.textContent.trim());
+    });
+  });
+
+  ui.drawerForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (state.chat.streaming) {
+      abortChatStream();
+      return;
+    }
+    const q = ui.drawerInput.value.trim();
+    if (!q) return;
+    ui.drawerInput.value = '';
+    sendAiMessage(q, q);
+  });
+
+  // ---------------- Vocab Deck Tab ----------------
+  function renderVocabTab() {
+    const q = (ui.vocabSearch.value || '').trim().toLowerCase();
+    const list = state.vocab.filter(
+      (v) => !q || v.term.toLowerCase().includes(q) || (v.summary || '').toLowerCase().includes(q)
+    );
+    ui.vocabList.textContent = '';
+
+    if (!list.length) {
+      ui.vocabList.innerHTML = '<div class="lsb-empty">No saved terms yet.<br/>Highlight any word or symbol on the page and click <strong>+ Deck</strong>.</div>';
+      return;
+    }
+
+    for (const v of list) {
+      const card = document.createElement('div');
+      card.className = 'lsb-item-card';
+
+      const head = document.createElement('div');
+      head.className = 'lsb-item-head';
+      const title = document.createElement('strong');
+      title.textContent = v.term;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'lsb-icon-btn';
+      del.innerHTML = ICONS.close;
+      del.title = 'Remove';
+      del.addEventListener('click', async () => {
+        state.vocab = state.vocab.filter((x) => x.id !== v.id);
+        await saveGlobal('lsb_vocab', state.vocab);
+        renderVocabTab();
+      });
+      head.append(title, del);
+
+      const body = document.createElement('div');
+      body.className = 'lsb-item-body';
+      body.textContent = v.summary || '—';
+      card.append(head, body);
+
+      if (v.analogy) {
+        const an = document.createElement('div');
+        an.className = 'lsb-item-analogy';
+        an.textContent = `Analogy: ${v.analogy}`;
+        card.appendChild(an);
+      }
+
+      if (v.pageUrl) {
+        const link = document.createElement('a');
+        link.className = 'lsb-item-link';
+        link.href = v.pageUrl;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = `From: ${v.pageTitle || v.pageUrl}`;
+        card.appendChild(link);
+      }
+
+      ui.vocabList.appendChild(card);
+    }
+  }
+
+  ui.vocabSearch.addEventListener('input', renderVocabTab);
+  document.querySelector('.lsb-export-vocab').addEventListener('click', () => {
+    if (!state.vocab.length) { showToast('Vocab Deck is empty'); return; }
+    const lines = ['# Lean Lens — Personal Vocab Deck', ''];
+    for (const v of state.vocab) {
+      lines.push(`## ${v.term}`);
+      if (v.summary) lines.push(v.summary);
+      if (v.analogy) lines.push(`- **Analogy:** ${v.analogy}`);
+      if (v.pageUrl) lines.push(`- **Source:** [${v.pageTitle || v.pageUrl}](${v.pageUrl})`);
+      lines.push('');
+    }
+    downloadMarkdown('lean-lens-vocab.md', lines.join('\n'));
+    showToast('Exported vocab deck (.md)');
+  });
+
+  // ---------------- Notes & Highlights Tab (Live Synced to Active Page) ----------------
+  function renderNotesTab() {
+    const totalDone = Object.keys(state.completed).length;
+    const pk = state.activePage.pageKey;
+    ui.completeCb.disabled = !pk;
+    ui.completeCb.checked = Boolean(pk && state.completed[pk]);
+    ui.progressMeta.textContent = `${totalDone} chapter${totalDone === 1 ? '' : 's'} completed · ${state.activePage.strokesCount} ink strokes on this page`;
+
+    ui.notesList.textContent = '';
+
+    const pins = state.activePage.pins || [];
+    const highlights = state.activePage.highlights || [];
+
+    if (!pins.length && !highlights.length) {
+      ui.notesList.innerHTML = '<div class="lsb-empty">No sticky notes or highlights on this page yet.<br/>Press <strong>Alt + N</strong> on the page to drop a note, or highlight text to mark it.</div>';
+      return;
+    }
+
+    for (const pin of pins) {
+      const card = document.createElement('div');
+      card.className = 'lsb-item-card clickable';
+      card.style.borderLeft = `2.5px solid ${pin.color || '#facc15'}`;
+      card.innerHTML = '<div class="lsb-item-head"><strong>Sticky Note</strong></div>';
+      const body = document.createElement('div');
+      body.className = 'lsb-item-body';
+      body.textContent = pin.text || '(Empty note)';
+      card.appendChild(body);
+      card.addEventListener('click', () => {
+        sendToActivePage({ type: 'LSB_SCROLL_TO_PIN', pinId: pin.id });
+      });
+      ui.notesList.appendChild(card);
+    }
+
+    const hlColors = { yellow: '#facc15', coral: '#fb7185', mint: '#4ade80' };
+    const hlLabels = { yellow: 'Key Idea', coral: 'Revisit', mint: 'Mastered' };
+    for (const hl of highlights) {
+      const card = document.createElement('div');
+      card.className = 'lsb-item-card clickable';
+      card.style.borderLeft = `2.5px solid ${hlColors[hl.color] || '#facc15'}`;
+
+      const head = document.createElement('div');
+      head.className = 'lsb-item-head';
+      const lbl = document.createElement('strong');
+      lbl.textContent = hlLabels[hl.color] || 'Highlight';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'lsb-icon-btn';
+      del.innerHTML = ICONS.close;
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sendToActivePage({ type: 'LSB_REMOVE_HL', hlId: hl.id });
+      });
+      head.append(lbl, del);
+
+      const body = document.createElement('div');
+      body.className = 'lsb-item-body';
+      body.textContent = `"${hl.quote}"`;
+      card.append(head, body);
+
+      card.addEventListener('click', () => {
+        sendToActivePage({ type: 'LSB_SCROLL_TO_HL', hlId: hl.id });
+      });
+      ui.notesList.appendChild(card);
+    }
+  }
+
+  ui.completeCb.addEventListener('change', async () => {
+    const pk = state.activePage.pageKey;
+    if (!pk) return;
+    if (ui.completeCb.checked) {
+      state.completed[pk] = { title: state.activePage.title, url: state.activePage.url, completedAt: Date.now() };
+      showToast('Chapter marked complete');
+    } else {
+      delete state.completed[pk];
+    }
+    await saveGlobal('lsb_completed', state.completed);
+    renderNotesTab();
+  });
+
+  document.querySelector('.lsb-export-notes').addEventListener('click', () => {
+    const title = state.activePage.title || 'notes';
+    const lines = [`# ${title}`, `Source: ${state.activePage.url || ''}`, ''];
+    if (state.activePage.highlights.length) {
+      lines.push('## Highlights', '');
+      for (const h of state.activePage.highlights) lines.push(`- [${h.color}] "${h.quote}"`);
+      lines.push('');
+    }
+    if (state.activePage.pins.length) {
+      lines.push('## Sticky Notes', '');
+      for (const p of state.activePage.pins) lines.push(`- ${(p.text || '').replace(/\n/g, '\n  ')}`);
+      lines.push('');
+    }
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'notes';
+    downloadMarkdown(`lean-lens-${slug}.md`, lines.join('\n'));
+    showToast('Exported page notes (.md)');
+  });
+
+  // ---------------- Settings Tab ----------------
+  function readSettingsForm() {
+    return {
+      provider: ui.setProvider.value,
+      baseUrl: ui.setUrl.value.trim(),
+      model: ui.setModel.value.trim(),
+      apiKey: ui.setKey.value.trim(),
+      analogyLanguages: ui.setLangs.value.trim() || 'Rust, Go, TypeScript',
+      enableGenUI: ui.setGenui.checked,
+      autoExplainOnSelect: ui.setAuto.checked,
+      customInstructions: ui.setCustom.value
+    };
+  }
+
+  function renderQuickModelChips(providerId) {
+    const preset = PROVIDER_PRESETS[providerId];
+    ui.quickModels.textContent = '';
+    if (!preset?.quickModels?.length) return;
+    const lbl = document.createElement('span');
+    lbl.className = 'lsb-qm-label';
+    lbl.textContent = 'Models:';
+    ui.quickModels.appendChild(lbl);
+    for (const m of preset.quickModels) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lsb-qm-chip';
+      b.textContent = m;
+      b.addEventListener('click', () => { ui.setModel.value = m; });
+      ui.quickModels.appendChild(b);
+    }
+  }
+
+  function populateSettingsForm() {
+    ui.setProvider.value = state.settings.provider || 'openserv';
+    ui.setUrl.value = state.settings.baseUrl || '';
+    ui.setModel.value = state.settings.model || '';
+    ui.setKey.value = state.settings.apiKey || '';
+    ui.setLangs.value = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
+    ui.setGenui.checked = state.settings.enableGenUI !== false;
+    ui.setAuto.checked = Boolean(state.settings.autoExplainOnSelect);
+    ui.setCustom.value = state.settings.customInstructions || '';
+    renderQuickModelChips(ui.setProvider.value);
+  }
+
+  ui.setProvider.addEventListener('change', () => {
+    const preset = PROVIDER_PRESETS[ui.setProvider.value];
+    if (preset) {
+      if (preset.baseUrl) ui.setUrl.value = preset.baseUrl;
+      if (preset.model) ui.setModel.value = preset.model;
+      renderQuickModelChips(ui.setProvider.value);
+    }
+  });
+
+  document.querySelector('.lsb-toggle-key').addEventListener('click', (e) => {
+    const isPw = ui.setKey.type === 'password';
+    ui.setKey.type = isPw ? 'text' : 'password';
+    e.target.textContent = isPw ? 'Hide' : 'Show';
+  });
+
+  document.querySelector('.lsb-settings-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    state.settings = readSettingsForm();
+    await saveGlobal('lsb_settings', state.settings);
+    showToast('Settings saved locally');
+    ui.connStatus.textContent = 'Saved locally in Chrome storage.';
+    ui.connStatus.className = 'lsb-conn-status ok';
+  });
+
+  document.querySelector('.lsb-test-conn').addEventListener('click', async () => {
+    const tempSettings = readSettingsForm();
+    state.settings = tempSettings;
+    await saveGlobal('lsb_settings', state.settings);
+    ui.connStatus.textContent = 'Testing connection...';
+    ui.connStatus.className = 'lsb-conn-status';
+    chrome.runtime.sendMessage({ type: 'TEST_AI_CONNECTION', settings: tempSettings }, (res) => {
+      if (res?.ok) {
+        ui.connStatus.textContent = `✓ ${res.message}`;
+        ui.connStatus.className = 'lsb-conn-status ok';
+      } else {
+        ui.connStatus.textContent = `✗ ${res?.message || 'Failed to connect'}`;
+        ui.connStatus.className = 'lsb-conn-status err';
+      }
+    });
+  });
+
+  // ---------------- Live Storage Sync (e.g. "+ Deck" in Highlight Popover) ----------------
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.lsb_vocab) {
+      state.vocab = Array.isArray(changes.lsb_vocab.newValue) ? changes.lsb_vocab.newValue : [];
+      if (state.activeTab === 'vocab') renderVocabTab();
+    }
+    if (changes.lsb_completed) {
+      state.completed = changes.lsb_completed.newValue || {};
+      if (state.activeTab === 'notes') renderNotesTab();
+    }
+    if (changes.lsb_settings) {
+      state.settings = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
+      if (state.activeTab === 'settings') populateSettingsForm();
+    }
+  });
+
+  // ---------------- Boot ----------------
+  (async function init() {
+    const data = await chrome.storage.local.get([
+      'lsb_settings',
+      'lsb_vocab',
+      'lsb_completed',
+      'lsb_chat_history',
+      'lsb_sandbox_theme'
+    ]);
+    state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
+    state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
+    state.completed = data.lsb_completed && typeof data.lsb_completed === 'object' ? data.lsb_completed : {};
+    state.chatHistory = Array.isArray(data.lsb_chat_history) ? data.lsb_chat_history : [];
+    state.sandbox.theme = data.lsb_sandbox_theme === 'light' ? 'light' : 'dark';
+
+    updateSandboxThemeBtn();
+    updateTutorEmptyState();
+    renderChatHistoryList();
+    populateSettingsForm();
+    initDone = true;
+    while (earlyCommands.length) {
+      handleIncomingCommand(earlyCommands.shift());
+    }
+    connectBackgroundPort();
+
+    // Ask background for current active page immediately
+    chrome.runtime.sendMessage({ type: 'LSB_GET_ACTIVE_PAGE' }, (res) => {
+      if (res?.ok && res.page) applyActivePageSync(res.page);
+    });
+  })();
+})();

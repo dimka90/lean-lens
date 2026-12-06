@@ -366,9 +366,128 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 
 // ==========================================================================
-// 2. One-Shot Messages: Dictionary/Wikipedia Lookup, Connection Test, Inject
+// 2. Chrome Native Side Panel Hub & Active-Page Sync
 // ==========================================================================
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+const sidePanelPorts = new Set();
+let pendingPanelCommands = [];
+let activePageState = null;
+
+function deliverToSidePanel(cmd) {
+  let delivered = false;
+  for (const port of sidePanelPorts) {
+    try {
+      port.postMessage(cmd);
+      delivered = true;
+    } catch (_) {
+      sidePanelPorts.delete(port);
+    }
+  }
+  if (!delivered) {
+    pendingPanelCommands.push(cmd);
+    if (pendingPanelCommands.length > 10) {
+      pendingPanelCommands = pendingPanelCommands.slice(-10);
+    }
+    // Also broadcast via runtime.sendMessage in case sidepanel is already open
+    // while the service worker just woke from idle.
+    chrome.runtime.sendMessage(cmd).catch(() => {});
+  }
+}
+
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'lsb-sidepanel') return;
+  sidePanelPorts.add(port);
+
+  if (activePageState) {
+    try {
+      port.postMessage({ type: 'LSB_PAGE_SYNC', page: activePageState });
+    } catch (_) {}
+  }
+
+  if (pendingPanelCommands.length) {
+    const queued = pendingPanelCommands.slice();
+    pendingPanelCommands = [];
+    for (const cmd of queued) {
+      try {
+        port.postMessage(cmd);
+      } catch (_) {}
+    }
+  }
+
+  port.onDisconnect.addListener(() => {
+    sidePanelPorts.delete(port);
+  });
+});
+
+if (chrome.tabs?.onActivated) {
+  chrome.tabs.onActivated.addListener((activeInfo) => {
+    if (!activeInfo?.tabId) return;
+    chrome.tabs.sendMessage(activeInfo.tabId, { type: 'LSB_REQUEST_SYNC' }).catch(() => {});
+  });
+}
+
+// ==========================================================================
+// 3. One-Shot Messages: Side Panel, Page Sync, Lookup, Test, Inject
+// ==========================================================================
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg.type === 'LSB_OPEN_SIDEPANEL') {
+    const windowId = msg.windowId || sender.tab?.windowId;
+    // CRITICAL: Must call chrome.sidePanel.open() synchronously before any async work
+    // so Chrome preserves the user gesture token from content scripts / popup!
+    if (windowId && chrome.sidePanel?.open && !msg.alreadyOpened) {
+      chrome.sidePanel.open({ windowId }).catch(() => {});
+    }
+
+    if (msg.page && sender.tab?.id) {
+      activePageState = { ...msg.page, tabId: sender.tab.id, windowId };
+    }
+
+    const cmd = {
+      type: 'LSB_PANEL_CMD',
+      cmdId: `cmd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      tab: msg.tab || 'ai',
+      action: msg.action || 'focus',
+      code: msg.code || '',
+      page: activePageState
+    };
+    deliverToSidePanel(cmd);
+    sendResponse({ ok: true });
+    return;
+  }
+
+  if (msg.type === 'LSB_PAGE_SYNC') {
+    if (msg.page && sender.tab?.id) {
+      activePageState = {
+        ...msg.page,
+        tabId: sender.tab.id,
+        windowId: sender.tab.windowId
+      };
+      const syncMsg = { type: 'LSB_PAGE_SYNC', page: activePageState };
+      for (const port of sidePanelPorts) {
+        try { port.postMessage(syncMsg); } catch (_) { sidePanelPorts.delete(port); }
+      }
+      chrome.runtime.sendMessage(syncMsg).catch(() => {});
+    }
+    sendResponse({ ok: true });
+    return;
+  }
+
+  if (msg.type === 'LSB_GET_ACTIVE_PAGE') {
+    sendResponse({ ok: true, page: activePageState });
+    return;
+  }
+
+  if (msg.type === 'LSB_TO_PAGE') {
+    const targetTabId = msg.tabId || activePageState?.tabId;
+    if (!targetTabId) {
+      sendResponse({ ok: false, message: 'No active study page connected.' });
+      return;
+    }
+    chrome.tabs.sendMessage(targetTabId, msg.payload)
+      .then((res) => sendResponse(res || { ok: true }))
+      .catch(() => sendResponse({ ok: false, message: 'Page not ready.' }));
+    return true;
+  }
+
   if (msg.type === 'LOOKUP_WEB') {
     lookupWeb(msg.term)
       .then((res) => sendResponse({ ok: true, result: res }))

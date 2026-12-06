@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lean Lens — Side Panel</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <div class="lsb-panel-root">
+    <header class="lsb-drawer-head">
+      <div class="lsb-drawer-brand">
+        <span class="lsb-brand-glyph">∀</span>
+        <div>
+          <div class="lsb-brand-title">Lean Lens</div>
+          <div class="lsb-brand-sub">Study Board &amp; Live Lean 4</div>
+        </div>
+      </div>
+      <div class="lsb-drawer-head-btns">
+        <span class="lsb-live-pill" id="livePageBadge" title="Synced with active chapter">Ready</span>
+      </div>
+    </header>
+
+    <nav class="lsb-drawer-tabs" role="tablist">
+      <button type="button" class="lsb-dtab active" data-tab="ai">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+        <span>Tutor</span>
+      </button>
+      <button type="button" class="lsb-dtab" data-tab="sandbox">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+        <span>Run</span>
+      </button>
+      <button type="button" class="lsb-dtab" data-tab="vocab">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span>Vocab</span>
+      </button>
+      <button type="button" class="lsb-dtab" data-tab="notes">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <span>Notes</span>
+      </button>
+      <button type="button" class="lsb-dtab" data-tab="settings">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Setup</span>
+      </button>
+    </nav>
+
+    <main class="lsb-drawer-body">
+      <!-- Tab 1: Page AI Tutor -->
+      <section class="lsb-pane active is-empty" data-pane="ai">
+        <div class="lsb-pane-toolbar lsb-ai-toolbar">
+          <span class="lsb-pane-hint"><strong class="lsb-ctx-title">Lean 4 Study</strong></span>
+          <div class="lsb-ai-toolbar-actions">
+            <button type="button" class="lsb-mini-act lsb-drawer-history-btn" title="Saved chats">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+              <span>History</span>
+              <span class="lsb-hist-badge" style="display:none"></span>
+            </button>
+            <button type="button" class="lsb-mini-act lsb-drawer-clear-chat" title="Start a new chat">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>New</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lsb-history-panel" style="display:none">
+          <div class="lsb-history-head">
+            <span>Recent Chats</span>
+            <button type="button" class="lsb-history-clear-all" style="display:none">Clear all</button>
+          </div>
+          <div class="lsb-history-list"></div>
+        </div>
+
+        <div class="lsb-ai-stage">
+          <div class="lsb-ai-hero">
+            <span class="lsb-hero-ctx">Lean 4 Study</span>
+            <h2 class="lsb-hero-title">Ready when you are.</h2>
+          </div>
+
+          <div class="lsb-drawer-chat"></div>
+
+          <form class="lsb-drawer-form">
+            <div class="lsb-composer-pill">
+              <input type="text" class="lsb-drawer-input" placeholder="Ask Lean Lens..." />
+              <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+              </button>
+            </div>
+          </form>
+
+          <div class="lsb-drawer-starters">
+            <button type="button" class="lsb-starter-pill" data-starter="summary">Break down chapter</button>
+            <button type="button" class="lsb-starter-pill" data-starter="compare">Compare Rust, Go &amp; TS</button>
+            <button type="button" class="lsb-starter-pill" data-starter="quiz">Quick quiz</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Live Lean 4 Sandbox (Persists across chapters!) -->
+      <section class="lsb-pane" data-pane="sandbox">
+        <div class="lsb-sandbox-tabs-bar">
+          <div class="lsb-sandbox-tabs"></div>
+          <button type="button" class="lsb-sandbox-add-tab" title="New Lean file tab (max 3 live tabs)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+        <div class="lsb-sandbox-bar">
+          <span class="lsb-sandbox-status">Lean 4 Live Sandbox · live.lean-lang.org</span>
+          <div class="lsb-sandbox-actions">
+            <button type="button" class="lsb-mini-act lsb-sandbox-theme" title="Toggle Sandbox Dark / Light theme">Dark</button>
+            <button type="button" class="lsb-mini-act lsb-sandbox-clear" title="Clear active file without reloading">Clear</button>
+            <button type="button" class="lsb-mini-act lsb-sandbox-starter" title="Reset active file to starter Lean 4 example">Starter</button>
+            <a class="lsb-mini-act lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark&wordWrap=true" target="_blank" rel="noopener" title="Open active tab in full browser tab">Full tab</a>
+          </div>
+        </div>
+        <div class="lsb-sandbox-stage"></div>
+      </section>
+
+      <!-- Tab 3: Vocab Deck -->
+      <section class="lsb-pane" data-pane="vocab">
+        <div class="lsb-pane-toolbar">
+          <input type="search" class="lsb-search-input lsb-vocab-search" placeholder="Filter saved terms..." />
+          <button type="button" class="lsb-mini-act lsb-export-vocab">Export .md</button>
+        </div>
+        <div class="lsb-vocab-list"></div>
+      </section>
+
+      <!-- Tab 4: Page Notes, Highlights & Progress -->
+      <section class="lsb-pane" data-pane="notes">
+        <div class="lsb-progress-card">
+          <label class="lsb-check-row">
+            <input type="checkbox" class="lsb-complete-cb" />
+            <span>Mark this chapter complete</span>
+          </label>
+          <div class="lsb-progress-meta"></div>
+        </div>
+        <div class="lsb-pane-toolbar">
+          <span class="lsb-pane-hint">Notes &amp; Highlights on <strong class="lsb-notes-page-title">current page</strong></span>
+          <button type="button" class="lsb-mini-act lsb-export-notes">Export .md</button>
+        </div>
+        <div class="lsb-notes-list"></div>
+      </section>
+
+      <!-- Tab 5: AI & Study Settings -->
+      <section class="lsb-pane" data-pane="settings">
+        <form class="lsb-settings-form">
+          <label class="lsb-field">
+            <span>AI Provider Preset</span>
+            <select class="lsb-set-provider">
+              <option value="openserv">SERV Reasoning (openserv.ai)</option>
+              <option value="lmstudio">LM Studio (Local — Free)</option>
+              <option value="ollama">Ollama (Local — Free)</option>
+              <option value="openai">OpenAI</option>
+              <option value="openrouter">OpenRouter</option>
+              <option value="custom">Custom OpenAI-Compatible</option>
+            </select>
+          </label>
+
+          <div class="lsb-quick-models"></div>
+
+          <label class="lsb-field">
+            <span>API Base URL</span>
+            <input type="url" class="lsb-set-url" placeholder="https://inference-api.openserv.ai/v1" />
+          </label>
+
+          <label class="lsb-field">
+            <span>Model ID</span>
+            <input type="text" class="lsb-set-model" placeholder="gpt-5.4-mini" />
+          </label>
+
+          <label class="lsb-field">
+            <span>API Key <small>(stored locally in Chrome only)</small></span>
+            <div class="lsb-key-row">
+              <input type="password" class="lsb-set-key" placeholder="Paste your SERV / API key..." />
+              <button type="button" class="lsb-mini-act lsb-toggle-key">Show</button>
+            </div>
+          </label>
+
+          <label class="lsb-field">
+            <span>Preferred Analogy Languages</span>
+            <input type="text" class="lsb-set-langs" placeholder="Rust, Go, TypeScript" />
+          </label>
+
+          <label class="lsb-check-row">
+            <input type="checkbox" class="lsb-set-genui" />
+            <span>Enable GenUI interactive cards (compare, steppers, quizzes, guided prompts)</span>
+          </label>
+
+          <label class="lsb-check-row">
+            <input type="checkbox" class="lsb-set-auto" />
+            <span>Auto-explain immediately when highlighting text</span>
+          </label>
+
+          <label class="lsb-field">
+            <span>Extra Tutor Instructions <small>(optional)</small></span>
+            <textarea class="lsb-set-custom" rows="3" placeholder="e.g. Always show a Rust example first, include math notation explanations..."></textarea>
+          </label>
+
+          <div class="lsb-settings-actions">
+            <button type="submit" class="lsb-genui-primary-btn">Save Settings</button>
+            <button type="button" class="lsb-genui-mini-btn lsb-test-conn">Test Connection</button>
+          </div>
+          <div class="lsb-conn-status"></div>
+        </form>
+      </section>
+    </main>
+
+    <div class="lsb-toast" id="toast"></div>
+  </div>
+
+  <script src="genui.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

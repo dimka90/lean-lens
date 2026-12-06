@@ -98,8 +98,21 @@
 
   document.querySelectorAll('[data-open]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!activeTab?.id) return;
-      chrome.tabs.sendMessage(activeTab.id, { type: 'LSB_OPEN_DRAWER', tab: btn.dataset.open });
+      const tab = btn.dataset.open || 'ai';
+      const windowId = activeTab?.windowId;
+      // Open native Chrome Side Panel synchronously inside the user click gesture!
+      if (windowId && chrome.sidePanel?.open) {
+        chrome.sidePanel.open({ windowId }).catch(() => {});
+      }
+      chrome.runtime.sendMessage({
+        type: 'LSB_OPEN_SIDEPANEL',
+        tab,
+        windowId,
+        alreadyOpened: true
+      });
+      if (activeTab?.id) {
+        chrome.tabs.sendMessage(activeTab.id, { type: 'LSB_REQUEST_SYNC' }).catch?.(() => {});
+      }
       window.close();
     });
   });
