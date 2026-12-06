@@ -33,6 +33,10 @@ test('manifest.json is valid MV3 and all referenced assets exist', () => {
       assert.ok(fs.existsSync(path.join(ROOT, f)), `Missing content script file: ${f}`);
     }
   }
+  const bridge = manifest.content_scripts.find((cs) => (cs.js || []).includes('sandbox-bridge.js'));
+  assert.ok(bridge, 'Expected sandbox-bridge.js content script in manifest');
+  assert.equal(bridge.all_frames, true);
+  assert.equal(bridge.world, 'MAIN');
 });
 
 // 2. Offline Glossary tests
@@ -235,7 +239,7 @@ test('genui.buildPlaygroundUrl encodes code and respects dark/light themes', () 
   assert.ok(lightUrl.startsWith('https://live.lean-lang.org/?theme=light&wordWrap=true#code='));
 });
 
-test('genui adds Run and Append buttons only to Lean 4 code blocks and not Rust/Go/TS blocks', () => {
+test('genui adds Run button only to Lean 4 code blocks and not Rust/Go/TS blocks', () => {
   assert.equal(genui.isLeanLang('lean'), true);
   assert.equal(genui.isLeanLang('Lean 4'), true);
   assert.equal(genui.isLeanLang('lean4'), true);
@@ -246,11 +250,8 @@ test('genui adds Run and Append buttons only to Lean 4 code blocks and not Rust/
   const md = '```lean\n#eval 1 + 2\n```\n\n```rust\nfn main() {}\n```\n\n```go\npackage main\n```';
   const html = genui.renderMarkdownHtml(md);
   const runMatches = html.match(/data-lsb-run="/g) || [];
-  const appendMatches = html.match(/data-lsb-append="/g) || [];
   assert.equal(runMatches.length, 1, 'Expected exactly 1 Run button (only on the Lean block)');
-  assert.equal(appendMatches.length, 1, 'Expected exactly 1 Append button (only on the Lean block)');
   assert.ok(html.includes('lsb-code-run-btn'));
-  assert.ok(html.includes('lsb-code-append-btn'));
 });
 
 console.log(`\nAll ${passed} tests passed!`);
