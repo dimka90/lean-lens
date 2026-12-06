@@ -37,6 +37,11 @@ test('manifest.json is valid MV3 and all referenced assets exist', () => {
   assert.ok(bridge, 'Expected sandbox-bridge.js content script in manifest');
   assert.equal(bridge.all_frames, true);
   assert.equal(bridge.world, 'MAIN');
+  assert.ok(manifest.permissions.includes('sidePanel'), 'Expected sidePanel permission in manifest');
+  assert.equal(manifest.side_panel?.default_path, 'sidepanel.html');
+  assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.html')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.css')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.js')));
 });
 
 // 2. Offline Glossary tests
