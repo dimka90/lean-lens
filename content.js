@@ -2048,14 +2048,19 @@ def double (n : Nat) : Nat :=
       state.sandbox.theme = state.sandbox.theme === 'dark' ? 'light' : 'dark';
       saveGlobal('lsb_sandbox_theme', state.sandbox.theme);
       updateSandboxThemeBtn();
-      const active = getActiveSandboxTab();
-      if (active) {
-        const live = await sendSandboxBridgeCommand(active, { action: 'get' });
-        const latestCode = live?.ok ? live.code : active.code;
-        loadTabIframe(active, latestCode, { allowEmpty: true });
-        updateSandboxBarMeta(active);
+      for (const tab of state.sandbox.tabs) {
+        const swapped = await sendSandboxBridgeCommand(tab, { action: 'setTheme', theme: state.sandbox.theme });
+        if (swapped?.ok) {
+          tab.url = window.LSB_GENUI.buildPlaygroundUrl(tab.code || '', state.sandbox.theme);
+        } else {
+          const live = await sendSandboxBridgeCommand(tab, { action: 'get' });
+          const latestCode = live?.ok ? live.code : tab.code;
+          loadTabIframe(tab, latestCode, { allowEmpty: true });
+        }
       }
-      showToast(`Sandbox theme: ${state.sandbox.theme === 'dark' ? 'VS Code Dark' : 'Light'}`);
+      const active = getActiveSandboxTab();
+      if (active) updateSandboxBarMeta(active);
+      showToast(`Sandbox theme: ${state.sandbox.theme === 'dark' ? 'VS Code Dark Modern' : 'VS Code Light Modern'}`);
     });
 
     drawer.querySelector('.lsb-sandbox-clear').addEventListener('click', async () => {

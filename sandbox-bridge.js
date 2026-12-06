@@ -1,7 +1,10 @@
 /* ==========================================================================
    Lean Lens — Live Sandbox Bridge (injected into live.lean-lang.org iframes)
-   Enables instant zero-reload append, clear, and replace in Monaco without
-   restarting the Lean 4 server or losing manual edits.
+   1. Upgrades Monaco from stripped-down "Visual Studio Dark" to full VS Code
+      "Default Dark Modern" / "Default Light Modern" (warm yellow declarations,
+      sky-blue variables/fields, sharp DejaVu Sans Mono + JuliaMono Unicode).
+   2. Enables instant zero-reload append, clear, replace, and theme switching
+      without restarting the Lean 4 server or losing manual edits.
    ========================================================================== */
 (function () {
   'use strict';
@@ -12,6 +15,8 @@
   window.__LSB_SANDBOX_BRIDGE__ = true;
 
   const CHANNEL = 'lean-lens-sandbox';
+  const styledInstances = new WeakSet();
+  let desiredMode = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
 
   function isMonacoEditor(obj) {
     return Boolean(
@@ -21,6 +26,15 @@
       typeof obj.getValue === 'function' &&
       typeof obj.executeEdits === 'function' &&
       typeof obj.setPosition === 'function'
+    );
+  }
+
+  function isLeanMonaco(obj) {
+    return Boolean(
+      obj &&
+      typeof obj === 'object' &&
+      typeof obj.updateVSCodeOptions === 'function' &&
+      typeof obj.restart === 'function'
     );
   }
 
@@ -35,27 +49,29 @@
     return null;
   }
 
-  function scanFiberHooksForEditor(fiber) {
+  function scanFiberHooks(fiber, out) {
     let hook = fiber?.memoizedState;
     let guard = 0;
-    while (hook && guard < 40) {
-      if (isMonacoEditor(hook.memoizedState)) {
-        return hook.memoizedState;
-      }
+    while (hook && guard < 45) {
+      const val = hook.memoizedState;
+      if (!out.editor && isMonacoEditor(val)) out.editor = val;
+      if (!out.leanMonaco && isLeanMonaco(val)) out.leanMonaco = val;
+      if (out.editor && out.leanMonaco) return;
       hook = hook.next;
       guard++;
     }
-    return null;
   }
 
-  function findMonacoEditor() {
+  function findLeanHandles() {
+    const out = { editor: null, leanMonaco: null };
+
     // 1. Walk up from the Monaco mount container (.codeview) to the App component fiber
     const codeview = document.querySelector('.codeview, .monaco-editor');
     let f = getReactFiber(codeview);
     let up = 0;
     while (f && up < 30) {
-      const ed = scanFiberHooksForEditor(f);
-      if (ed) return ed;
+      scanFiberHooks(f, out);
+      if (out.editor && out.leanMonaco) return out;
       f = f.return;
       up++;
     }
@@ -63,7 +79,7 @@
     // 2. Fallback: BFS from #root fiber
     const rootEl = document.getElementById('root');
     const rootFiber = getReactFiber(rootEl) || getReactFiber(rootEl?.firstElementChild);
-    if (!rootFiber) return null;
+    if (!rootFiber) return out;
 
     const queue = [rootFiber];
     const visited = new Set();
@@ -74,15 +90,70 @@
       visited.add(cur);
       steps++;
 
-      const ed = scanFiberHooksForEditor(cur);
-      if (ed) return ed;
+      scanFiberHooks(cur, out);
+      if (out.editor && out.leanMonaco) return out;
 
       if (cur.child) queue.push(cur.child);
       if (cur.sibling) queue.push(cur.sibling);
     }
 
-    return null;
+    return out;
   }
+
+  function ensurePolishStyle(mode) {
+    let style = document.getElementById('lsb-sandbox-polish');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'lsb-sandbox-polish';
+      style.textContent = `
+        html.lsb-dark-modern nav img[alt*="Lean" i],
+        html.lsb-dark-modern nav .logo,
+        html.lsb-dark-modern nav svg.logo {
+          filter: invert(0.88);
+          opacity: 0.88;
+        }
+      `;
+      (document.head || document.documentElement).appendChild(style);
+    }
+    document.documentElement.classList.toggle('lsb-dark-modern', mode !== 'light');
+  }
+
+  function applyModernVSCodeTheme(leanMonaco, mode) {
+    if (!leanMonaco) return false;
+    const isLight = mode === 'light';
+    try {
+      leanMonaco.updateVSCodeOptions({
+        'workbench.colorTheme': isLight ? 'Default Light Modern' : 'Default Dark Modern',
+        'editor.fontFamily': "'DejaVu Sans Mono', 'JuliaMono', 'Noto Color Emoji', monospace",
+        'editor.fontLigatures': false,
+        'editor.semanticHighlighting.enabled': true
+      });
+      ensurePolishStyle(mode);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // Upgrade live.lean-lang.org's default "Visual Studio Dark" to full VS Code "Default Dark Modern"
+  // automatically as soon as LeanMonaco finishes mounting.
+  function watchForInitialThemeUpgrade() {
+    let attempts = 0;
+    const timer = setInterval(() => {
+      attempts++;
+      const { leanMonaco } = findLeanHandles();
+      if (leanMonaco && !styledInstances.has(leanMonaco)) {
+        styledInstances.add(leanMonaco);
+        applyModernVSCodeTheme(leanMonaco, desiredMode);
+        clearInterval(timer);
+        return;
+      }
+      if (attempts >= 80) {
+        clearInterval(timer);
+      }
+    }, 250);
+  }
+  watchForInitialThemeUpgrade();
 
   function applyBufferText(editor, nextText, focusEnd) {
     const model = editor.getModel();
@@ -134,10 +205,28 @@
       } catch (_) {}
     };
 
-    const editor = findMonacoEditor();
+    const { editor, leanMonaco } = findLeanHandles();
+
+    if (msg.action === 'setTheme') {
+      desiredMode = msg.theme === 'light' ? 'light' : 'dark';
+      if (leanMonaco) {
+        styledInstances.add(leanMonaco);
+        const ok = applyModernVSCodeTheme(leanMonaco, desiredMode);
+        reply({ ok });
+      } else {
+        reply({ ok: false, reason: 'leanmonaco_not_ready' });
+      }
+      return;
+    }
+
     if (!editor || !editor.getModel()) {
       reply({ ok: false, reason: 'editor_not_ready' });
       return;
+    }
+
+    if (leanMonaco && !styledInstances.has(leanMonaco)) {
+      styledInstances.add(leanMonaco);
+      applyModernVSCodeTheme(leanMonaco, desiredMode);
     }
 
     if (msg.action === 'ping') {
@@ -166,7 +255,6 @@
       if (!trimmedCurrent) {
         nextText = `${snippet}\n`;
       } else if (trimmedCurrent.endsWith(snippet)) {
-        // Avoid accidental duplicate appends on double-click
         nextText = current;
         skipped = true;
       } else {
