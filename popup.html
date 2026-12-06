@@ -5,62 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lean Lens</title>
   <style>
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif; }
+    * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
-      margin: 0; width: 320px; background: #0f1523; color: #e2e8f0;
+      margin: 0; width: 324px; background: #0e1015; color: #f4f4f5;
       padding: 14px; font-size: 13px;
     }
     .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .brand { display: flex; align-items: center; gap: 9px; }
     .glyph {
-      width: 30px; height: 30px; border-radius: 8px;
-      background: linear-gradient(135deg, #0ea5e9, #6366f1);
-      color: #fff; font-size: 17px; font-weight: 800;
+      width: 28px; height: 28px; border-radius: 7px;
+      background: #171a22; border: 1px solid rgba(255,255,255,0.16);
+      color: #f4f4f5; font-size: 15px; font-weight: 700;
       display: flex; align-items: center; justify-content: center;
     }
-    .title { font-weight: 700; font-size: 14.5px; color: #f8fafc; }
-    .sub { font-size: 11px; color: #94a3b8; }
+    .title { font-weight: 600; font-size: 14px; color: #f4f4f5; letter-spacing: -0.01em; }
+    .sub { font-size: 11px; color: #71717a; }
     .status {
-      font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
-      background: rgba(148,163,184,0.16); color: #94a3b8;
+      font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); color: #a1a1aa; border: 1px solid rgba(255,255,255,0.08);
     }
-    .status.on { background: rgba(74,222,128,0.18); color: #4ade80; }
+    .status.on { background: rgba(34,197,94,0.14); color: #4ade80; border-color: rgba(34,197,94,0.3); }
 
     .card {
-      background: #161f33; border: 1px solid #26334a; border-radius: 10px;
+      background: #14171f; border: 1px solid rgba(255,255,255,0.085); border-radius: 10px;
       padding: 10px; margin-bottom: 10px;
     }
-    .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8; margin-bottom: 7px; }
+    .card-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #71717a; margin-bottom: 8px; }
 
     .primary-btn {
-      width: 100%; background: linear-gradient(135deg, #38bdf8, #818cf8);
-      color: #0b1120; font-weight: 700; border: none; border-radius: 8px;
-      padding: 9px 12px; font-size: 13px; cursor: pointer;
+      width: 100%; background: #f4f4f5; color: #09090b;
+      font-weight: 600; border: none; border-radius: 7px;
+      padding: 8px 12px; font-size: 12.5px; cursor: pointer;
     }
-    .primary-btn:hover { filter: brightness(1.08); }
-    .primary-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .primary-btn:hover { opacity: 0.9; }
+    .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    .theme-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .theme-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
     .pill-btn {
-      background: #0e1422; color: #cbd5e1; border: 1px solid #2d3c56;
-      border-radius: 8px; padding: 7px 6px; font-size: 12px; cursor: pointer;
+      background: #0e1015; color: #a1a1aa; border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 7px; padding: 7px 6px; font-size: 12px; font-weight: 500; cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
     }
-    .pill-btn:hover { border-color: #38bdf8; color: #fff; }
-    .pill-btn.active { background: rgba(56,189,248,0.2); border-color: #38bdf8; color: #fff; font-weight: 600; }
+    .pill-btn:hover { border-color: rgba(255,255,255,0.2); color: #f4f4f5; background: #1a1e28; }
+    .pill-btn.active { background: #1e2330; border-color: rgba(56,189,248,0.5); color: #f4f4f5; font-weight: 600; }
 
     .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
-    .stat-box { background: #101829; border: 1px solid #243047; border-radius: 8px; padding: 7px 4px; }
-    .stat-num { font-size: 16px; font-weight: 700; color: #7dd3fc; }
-    .stat-lbl { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+    .stat-box { background: #0e1015; border: 1px solid rgba(255,255,255,0.07); border-radius: 7px; padding: 7px 4px; }
+    .stat-num { font-size: 16px; font-weight: 600; color: #f4f4f5; font-variant-numeric: tabular-nums; }
+    .stat-lbl { font-size: 10.5px; color: #71717a; margin-top: 2px; }
 
-    .shortcuts { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: #cbd5e1; }
+    .shortcuts { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #a1a1aa; }
     .sc-row { display: flex; justify-content: space-between; align-items: center; }
     kbd {
-      background: #0b111e; border: 1px solid #334155; border-radius: 5px;
-      padding: 1px 6px; font-size: 10.5px; font-family: ui-monospace, monospace; color: #7dd3fc;
+      background: #0b0d12; border: 1px solid rgba(255,255,255,0.12); border-radius: 5px;
+      padding: 1px 6px; font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; color: #e4e4e7;
     }
-    .msg { font-size: 11.5px; color: #94a3b8; margin-top: 6px; min-height: 15px; }
+    .msg { font-size: 11.5px; color: #a1a1aa; margin-top: 6px; min-height: 15px; }
     .msg.err { color: #fb7185; }
   </style>
 </head>
@@ -70,7 +71,7 @@
       <div class="glyph">∀</div>
       <div>
         <div class="title">Lean Lens</div>
-        <div class="sub">Study Board &amp; GenUI Tutor</div>
+        <div class="sub">Study Board &amp; Tutor</div>
       </div>
     </div>
     <span id="statusBadge" class="status">Inactive</span>
@@ -86,19 +87,19 @@
     <div class="card">
       <div class="card-title">Reading Theme</div>
       <div class="theme-row">
-        <button class="pill-btn" data-theme="dark">🌙 Dark</button>
-        <button class="pill-btn" data-theme="sepia">📜 Sepia</button>
-        <button class="pill-btn" data-theme="light">☀️ Light</button>
+        <button class="pill-btn" data-theme="dark">Dark</button>
+        <button class="pill-btn" data-theme="sepia">Sepia</button>
+        <button class="pill-btn" data-theme="light">Light</button>
       </div>
     </div>
 
     <div class="card">
       <div class="card-title">Quick Open</div>
       <div class="action-grid">
-        <button class="pill-btn" data-open="ai">✨ AI Tutor</button>
-        <button class="pill-btn" data-open="settings">⚙️ SERV / AI Key</button>
-        <button class="pill-btn" data-open="vocab">📚 Vocab Deck</button>
-        <button class="pill-btn" data-open="notes">📝 Page Notes</button>
+        <button class="pill-btn" data-open="ai">AI Tutor</button>
+        <button class="pill-btn" data-open="settings">AI Settings</button>
+        <button class="pill-btn" data-open="vocab">Vocab Deck</button>
+        <button class="pill-btn" data-open="notes">Page Notes</button>
       </div>
     </div>
   </div>
@@ -124,10 +125,10 @@
   <div class="card" style="margin-bottom:0">
     <div class="card-title">Shortcuts</div>
     <div class="shortcuts">
-      <div class="sc-row"><span>Toggle Color Pen Board</span><kbd>Alt + D</kbd></div>
-      <div class="sc-row"><span>Drop Sticky Note Pin</span><kbd>Alt + N</kbd></div>
-      <div class="sc-row"><span>Hide / Show Ink &amp; Pins</span><kbd>Alt + H</kbd></div>
-      <div class="sc-row"><span>Open GenUI AI Tutor</span><kbd>Alt + A</kbd></div>
+      <div class="sc-row"><span>Toggle Pen Board</span><kbd>Alt + D</kbd></div>
+      <div class="sc-row"><span>Drop Sticky Note</span><kbd>Alt + N</kbd></div>
+      <div class="sc-row"><span>Hide / Show Marks</span><kbd>Alt + H</kbd></div>
+      <div class="sc-row"><span>Open AI Tutor</span><kbd>Alt + A</kbd></div>
       <div class="sc-row"><span>Toggle Study Drawer</span><kbd>Alt + S</kbd></div>
     </div>
   </div>
