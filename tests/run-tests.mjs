@@ -52,6 +52,39 @@ test('glossary entries include Go/TS/Solidity analogies', () => {
   assert.ok(withGo.length >= 25, `Expected at least 25 Go analogies, got ${withGo.length}`);
 });
 
+test('glossary resolves Lean 4 syntax symbols without stripping punctuation', () => {
+  assert.equal(glossary.lookup('|')?.term, '|');
+  assert.equal(glossary.lookup(':=')?.term, ':=');
+  assert.equal(glossary.lookup(':')?.term, ':');
+  assert.equal(glossary.lookup('→')?.term, '→');
+  assert.equal(glossary.lookup('=>')?.term, '=>');
+  assert.equal(glossary.lookup('∀')?.term, '∀');
+  assert.equal(glossary.lookup('::')?.term, '::');
+});
+
+test('genui syntax highlighter tokenizes Lean 4, Go, and TypeScript safely', () => {
+  const lean = genui.buildHighlightedCodeHtml('inductive Bool where\n  | true : Bool\n  | false : Bool', 'lean');
+  assert.equal(lean.lineCount, 3);
+  assert.ok(lean.html.includes('tok-keyword'));
+  assert.ok(lean.html.includes('tok-builtin'));
+  assert.ok(lean.html.includes('tok-symbol'));
+  assert.ok(lean.html.includes('lsb-ln'));
+
+  const go = genui.buildHighlightedCodeHtml('type Point struct {\n  X float64\n}', 'go');
+  assert.ok(go.html.includes('tok-keyword'));
+  assert.ok(go.html.includes('tok-builtin'));
+
+  const xss = genui.highlightLineHtml('const x = "<img onerror=alert(1)>"', 'ts');
+  assert.ok(!xss.includes('<img'));
+  assert.ok(xss.includes('&lt;img'));
+});
+
+test('genui renders markdown horizontal rules (---) as <hr> instead of raw dashes', () => {
+  const html = genui.renderMarkdownHtml('Intro\n\n---\n\nNext section');
+  assert.ok(html.includes('<hr class="lsb-md-hr" />'));
+  assert.ok(!html.includes('<p class="lsb-md-p">---</p>'));
+});
+
 // 3. GenUI Parser tests
 test('genui.parseSegments separates markdown and typed widget blocks', () => {
   const sample = `Here is how it works:
