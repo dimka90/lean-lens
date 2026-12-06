@@ -85,6 +85,41 @@ test('genui renders markdown horizontal rules (---) as <hr> instead of raw dashe
   assert.ok(!html.includes('<p class="lsb-md-p">---</p>'));
 });
 
+test('genui auto-converts hallucinated XML <stepper> and strips <br/> cleanly', () => {
+  const xmlReply = `Here is a stepper:
+<stepper>
+<step title="1) Big idea">
+First paragraph.<br/><br/>Second paragraph.
+\`\`\`lean
+def id (x : Nat) : Nat := x
+\`\`\`
+</step>
+<step title="2) Next">
+Done!
+</step>
+</stepper>`;
+  const segs = genui.parseSegments(xmlReply);
+  const stepper = segs.find((s) => s.type === 'genui');
+  assert.ok(stepper, 'Expected XML <stepper> to convert to genui stepper');
+  assert.equal(stepper.spec.type, 'stepper');
+  assert.equal(stepper.spec.steps.length, 2);
+  assert.equal(stepper.spec.steps[0].label, '1) Big idea');
+  assert.ok(stepper.spec.steps[0].code.includes('def id'));
+  assert.ok(!stepper.spec.steps[0].explain.includes('<br'));
+
+  const mdBr = genui.renderMarkdownHtml('Line one<br/><br/>Line two');
+  assert.ok(!mdBr.includes('&lt;br'));
+  assert.ok(mdBr.includes('Line one') && mdBr.includes('Line two'));
+});
+
+test('genui auto-upgrades ```json blocks with known GenUI types while preserving plain JSON', () => {
+  const sample = '```json\n{"type":"quiz","question":"Q?","options":["A","B"],"answerIndex":0}\n```\n\n```json\n{"foo": 123}\n```';
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.type, 'quiz');
+  assert.equal(segs[1].type, 'markdown');
+});
+
 // 3. GenUI Parser tests
 test('genui.parseSegments separates markdown and typed widget blocks', () => {
   const sample = `Here is how it works:

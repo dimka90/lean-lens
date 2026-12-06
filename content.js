@@ -117,6 +117,7 @@
     drawerTab: 'ai',
     drawerWidth: 460,
     prevDrawerWidth: 460,
+    popoverWidth: 480,
     settings: { ...DEFAULT_SETTINGS },
     strokes: [],
     undoStack: [],
@@ -247,6 +248,7 @@
       'lsb_vocab',
       'lsb_completed',
       'lsb_drawer_width',
+      'lsb_popover_width',
       PAGE_STORAGE_KEY
     ]);
     state.theme = data.lsb_theme || 'dark';
@@ -255,6 +257,9 @@
     state.completed = data.lsb_completed && typeof data.lsb_completed === 'object' ? data.lsb_completed : {};
     if (typeof data.lsb_drawer_width === 'number' && Number.isFinite(data.lsb_drawer_width)) {
       state.drawerWidth = clampDrawerWidth(data.lsb_drawer_width);
+    }
+    if (typeof data.lsb_popover_width === 'number' && Number.isFinite(data.lsb_popover_width)) {
+      state.popoverWidth = Math.max(360, Math.min(860, Math.round(data.lsb_popover_width)));
     }
 
     const pageData = data[PAGE_STORAGE_KEY] || {};
@@ -1157,13 +1162,14 @@
           <button type="button" class="lsb-hl-dot mint" data-hl-color="mint" title="Highlight Mint (Mastered)"></button>
           <button type="button" class="lsb-icon-btn lsb-pop-del-hl" title="Remove Highlight" style="display:none">${ICONS.trash}</button>
           <button type="button" class="lsb-icon-btn lsb-pop-save" title="Save to Vocab Deck">${ICONS.plus}<span>Deck</span></button>
+          <button type="button" class="lsb-icon-btn lsb-pop-expand" title="Expand / Compact width">${ICONS.expand}</button>
           <button type="button" class="lsb-icon-btn lsb-pop-close" title="Close (Esc)">${ICONS.close}</button>
         </div>
       </div>
       <div class="lsb-pop-body">
         <div class="lsb-pop-instant"></div>
         <div class="lsb-pop-chips">
-          <button type="button" class="lsb-chip" data-prompt="explain">Explain clearly</button>
+          <button type="button" class="lsb-chip" data-prompt="explain">Explain + Lean 4 example</button>
           <button type="button" class="lsb-chip" data-prompt="symbols">Symbols &amp; Math</button>
           <button type="button" class="lsb-chip" data-prompt="analogy">Go / TS / Sol</button>
           <button type="button" class="lsb-chip" data-prompt="trace">Step-by-step</button>
@@ -1181,7 +1187,10 @@
         </div>
         <button type="button" class="lsb-ext-btn lsb-pop-open-settings">${ICONS.settings}<span>Settings</span></button>
       </div>
-      <div class="lsb-pop-resizer" title="Drag to resize"></div>
+      <div class="lsb-pop-edge-l" data-resize="l" title="Drag left edge to resize"></div>
+      <div class="lsb-pop-edge-r" data-resize="r" title="Drag right edge to resize"></div>
+      <div class="lsb-pop-edge-b" data-resize="b" title="Drag bottom edge to resize"></div>
+      <div class="lsb-pop-resizer" data-resize="rb" title="Drag corner to resize"></div>
     `;
 
     ui.popover = pop;
@@ -1193,6 +1202,7 @@
     ui.popSendBtn = pop.querySelector('.lsb-send-btn');
     ui.popDelHl = pop.querySelector('.lsb-pop-del-hl');
     ui.popSaveBtn = pop.querySelector('.lsb-pop-save');
+    ui.popExpandBtn = pop.querySelector('.lsb-pop-expand');
     ui.popLinkLean = pop.querySelector('.lsb-link-lean');
     ui.popLinkGoogle = pop.querySelector('.lsb-link-google');
 
@@ -1220,27 +1230,64 @@
       window.addEventListener('pointerup', onUp);
     });
 
-    // Resize popover from bottom-right corner
-    const popResizer = pop.querySelector('.lsb-pop-resizer');
-    popResizer.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const startX = e.clientX;
-      const startY = e.clientY;
+    // Multi-edge + corner drag resize (left, right, bottom, bottom-right)
+    pop.querySelectorAll('[data-resize]').forEach((handle) => {
+      handle.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const dir = handle.dataset.resize;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const rect = pop.getBoundingClientRect();
+        function onMove(ev) {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (dir.includes('r')) {
+            const nw = Math.max(360, Math.min(window.innerWidth - rect.left - 10, rect.width + dx));
+            state.popoverWidth = Math.round(nw);
+            pop.style.width = `${state.popoverWidth}px`;
+          }
+          if (dir.includes('l')) {
+            const maxLeft = rect.right - 360;
+            const nl = Math.max(10, Math.min(maxLeft, rect.left + dx));
+            const nw = rect.right - nl;
+            state.popoverWidth = Math.round(nw);
+            pop.style.left = `${Math.round(nl)}px`;
+            pop.style.width = `${state.popoverWidth}px`;
+          }
+          if (dir.includes('b')) {
+            const nh = Math.max(260, Math.min(window.innerHeight - rect.top - 10, rect.height + dy));
+            pop.style.height = `${Math.round(nh)}px`;
+            pop.style.maxHeight = 'none';
+          }
+          updatePopExpandIcon();
+        }
+        function onUp() {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          saveGlobal('lsb_popover_width', state.popoverWidth);
+        }
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    });
+
+    function updatePopExpandIcon() {
+      const isWide = state.popoverWidth >= 620;
+      ui.popExpandBtn.innerHTML = isWide ? ICONS.shrink : ICONS.expand;
+      ui.popExpandBtn.title = isWide ? 'Compact width' : 'Expand width';
+    }
+
+    ui.popExpandBtn.addEventListener('click', () => {
+      const targetW = state.popoverWidth >= 620 ? 480 : Math.min(720, window.innerWidth - 24);
+      state.popoverWidth = targetW;
+      pop.style.width = `${targetW}px`;
       const rect = pop.getBoundingClientRect();
-      function onMove(ev) {
-        const nw = Math.max(340, Math.min(window.innerWidth - rect.left - 12, rect.width + (ev.clientX - startX)));
-        const nh = Math.max(260, Math.min(window.innerHeight - rect.top - 12, rect.height + (ev.clientY - startY)));
-        pop.style.width = `${Math.round(nw)}px`;
-        pop.style.height = `${Math.round(nh)}px`;
-        pop.style.maxHeight = 'none';
+      if (rect.right > window.innerWidth - 10) {
+        pop.style.left = `${Math.max(10, window.innerWidth - targetW - 10)}px`;
       }
-      function onUp() {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-      }
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
+      updatePopExpandIcon();
+      saveGlobal('lsb_popover_width', targetW);
     });
 
     pop.querySelector('.lsb-pop-close').addEventListener('click', closeHighlightPopover);
@@ -1291,10 +1338,10 @@
         const term = state.popover.selectedText;
         const langs = state.settings.analogyLanguages || 'Go, TypeScript, Solidity';
         const prompts = {
-          explain: `Explain this clearly in plain English in the context of the passage. Break down any unfamiliar symbols and include a concrete example (plus a quick math example if math is involved): "${term}"`,
-          symbols: `Break down EVERY Lean symbol, operator, or notation appearing here (such as |, :=, :, →, =>, ∀, ≤) in plain English, and walk through a small concrete mathematical / numerical example if math is involved: "${term}"`,
-          analogy: `Explain "${term}" by comparing Lean 4 side-by-side with ${langs} using a \`compare\` GenUI card.`,
-          trace: `Trace "${term}" step by step using a \`stepper\` GenUI card so I can click through each step.`
+          explain: `Explain this clearly in plain English in the context of the passage. ALWAYS include a concrete, runnable Lean 4 code example with a line-by-line explanation, explain any unfamiliar symbols, and add a small math example if math is involved: "${term}"`,
+          symbols: `Break down EVERY Lean symbol, operator, or notation appearing here (such as |, :=, :, →, =>, ∀, ≤) in plain English, show a small Lean 4 example using them, and walk through a concrete mathematical / numerical example if math is involved: "${term}"`,
+          analogy: `Explain "${term}" by comparing a concrete Lean 4 example side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags).`,
+          trace: `Break down and trace "${term}" step by step using a fenced \`\`\`genui JSON block with "type": "stepper" (NEVER XML tags like <stepper> or <br/>). Include a short Lean 4 code example and clear explanation on the steps.`
         };
         sendPopoverAiMessage(prompts[kind] || prompts.explain, chip.textContent.trim());
       });
@@ -1342,11 +1389,16 @@
     ui.popLinkLean.href = `https://lean-lang.org/doc/reference/latest/?q=${encodeURIComponent(selectedText.slice(0, 120))}`;
     ui.popLinkGoogle.href = `https://www.google.com/search?q=${encodeURIComponent(`lean 4 ${selectedText.slice(0, 120)}`)}`;
 
-    const popW = Math.min(460, window.innerWidth - 20);
+    const popW = Math.min(state.popoverWidth || 480, window.innerWidth - 20);
     ui.popover.style.width = `${popW}px`;
     ui.popover.style.height = '';
     ui.popover.style.maxHeight = '76vh';
     ui.popover.style.display = 'flex';
+    if (ui.popExpandBtn) {
+      const isWide = popW >= 620;
+      ui.popExpandBtn.innerHTML = isWide ? ICONS.shrink : ICONS.expand;
+      ui.popExpandBtn.title = isWide ? 'Compact width' : 'Expand width';
+    }
 
     let left = rect.left + rect.width / 2 - popW / 2;
     left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
@@ -2482,12 +2534,24 @@
         padding: 12px; overflow-y: auto; flex: 1;
         display: flex; flex-direction: column; gap: 10px;
       }
+      .lsb-pop-edge-l, .lsb-pop-edge-r {
+        position: absolute; top: 10px; bottom: 14px; width: 6px;
+        cursor: col-resize; z-index: 34;
+      }
+      .lsb-pop-edge-l { left: -2px; }
+      .lsb-pop-edge-r { right: -2px; }
+      .lsb-pop-edge-l:hover, .lsb-pop-edge-r:hover { background: rgba(56, 189, 248, 0.35); }
+      .lsb-pop-edge-b {
+        position: absolute; left: 10px; right: 16px; bottom: -2px; height: 6px;
+        cursor: row-resize; z-index: 34;
+      }
+      .lsb-pop-edge-b:hover { background: rgba(56, 189, 248, 0.35); }
       .lsb-pop-resizer {
         position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px;
-        cursor: nwse-resize; opacity: 0.45;
+        cursor: nwse-resize; opacity: 0.55; z-index: 35;
         background: linear-gradient(135deg, transparent 50%, var(--text-3) 50%, transparent 60%, var(--text-3) 70%, transparent 80%);
       }
-      .lsb-pop-resizer:hover { opacity: 0.9; }
+      .lsb-pop-resizer:hover { opacity: 1; }
 
       .lsb-gloss-card {
         background: var(--bg-surface); border: 1px solid var(--border);

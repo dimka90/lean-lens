@@ -174,6 +174,62 @@
     return wrap;
   }
 
+  const GENUI_TYPES = new Set([
+    'prompt_input', 'input', 'choices', 'compare', 'stepper', 'trace', 'quiz', 'diagram', 'slots'
+  ]);
+
+  function cleanXmlStepBody(body) {
+    const cleaned = String(body || '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/?(?:p|div)>/gi, '\n')
+      .trim();
+    let code = '';
+    let lang = 'lean';
+    const explain = cleaned.replace(/```([a-zA-Z0-9_ -]*)\n([\s\S]*?)```/g, (_, l, c) => {
+      if (!code) {
+        lang = (l || 'lean').trim();
+        code = c.replace(/\n$/, '');
+      }
+      return '';
+    }).replace(/\n{3,}/g, '\n\n').trim();
+    return { code, lang, explain };
+  }
+
+  /**
+   * Convert hallucinated XML `<stepper><step title="...">...</step></stepper>`
+   * tags into real `genui` JSON blocks so the UI never displays raw XML.
+   */
+  function normalizeXmlWidgets(rawText) {
+    let text = String(rawText || '');
+
+    // Complete <stepper>...</stepper> blocks
+    text = text.replace(/<stepper(?:\s+title="([^"]*)")?\s*>([\s\S]*?)<\/stepper>/gi, (_, stepperTitle, inner) => {
+      const steps = [];
+      const stepRe = /<step(?:\s+(?:title|label)="([^"]*)")?\s*>([\s\S]*?)<\/step>/gi;
+      let sm;
+      while ((sm = stepRe.exec(inner)) !== null) {
+        const label = (sm[1] || `Step ${steps.length + 1}`).trim();
+        const { code, lang, explain } = cleanXmlStepBody(sm[2]);
+        steps.push({ label, code, lang, explain });
+      }
+      if (!steps.length) return inner;
+      const spec = {
+        type: 'stepper',
+        title: (stepperTitle || 'Step-by-Step Breakdown').trim(),
+        steps
+      };
+      return '\n```genui\n' + JSON.stringify(spec) + '\n```\n';
+    });
+
+    // Unclosed <stepper> currently streaming in
+    const unclosedIdx = text.search(/<stepper(?:\s[^>]*)?>/i);
+    if (unclosedIdx !== -1 && !/<\/stepper>/i.test(text.slice(unclosedIdx))) {
+      text = text.slice(0, unclosedIdx) + '\n```genui\n';
+    }
+
+    return text;
+  }
+
   /**
    * Split raw AI markdown into an ordered sequence of segments:
    * - { type: 'markdown', content }
@@ -181,20 +237,33 @@
    * - { type: 'genui_streaming', raw }
    */
   function parseSegments(rawText) {
-    const text = String(rawText || '');
+    const text = normalizeXmlWidgets(rawText);
     const segments = [];
-    const fenceRegex = /```genui\s*\n([\s\S]*?)```/g;
+    const fenceRegex = /```(genui|json)\s*\n([\s\S]*?)```/gi;
     let lastIndex = 0;
     let match;
 
     while ((match = fenceRegex.exec(text)) !== null) {
+      const fenceLang = match[1].toLowerCase();
+      const jsonStr = match[2].trim();
+      const parsed = tryParseJson(jsonStr);
+      const isGenui =
+        parsed &&
+        typeof parsed === 'object' &&
+        typeof parsed.type === 'string' &&
+        (fenceLang === 'genui' || GENUI_TYPES.has(parsed.type.toLowerCase()));
+
+      if (!isGenui && fenceLang === 'json') {
+        // Normal JSON code block — keep as markdown so it renders with syntax highlighting
+        continue;
+      }
+
       if (match.index > lastIndex) {
         const md = text.slice(lastIndex, match.index).trim();
         if (md) segments.push({ type: 'markdown', content: md });
       }
-      const jsonStr = match[1].trim();
-      const parsed = tryParseJson(jsonStr);
-      if (parsed && typeof parsed === 'object' && parsed.type) {
+
+      if (isGenui) {
         segments.push({ type: 'genui', spec: parsed, raw: jsonStr });
       } else {
         segments.push({ type: 'markdown', content: '```json\n' + jsonStr + '\n```' });
@@ -203,7 +272,7 @@
     }
 
     const tail = text.slice(lastIndex);
-    const openIdx = tail.search(/```genui(?:\s|\n|$)/);
+    const openIdx = tail.search(/```genui(?:\s|\n|$)/i);
     if (openIdx !== -1) {
       const before = tail.slice(0, openIdx).trim();
       if (before) segments.push({ type: 'markdown', content: before });
@@ -232,16 +301,19 @@
   /**
    * XSS-safe Markdown-to-HTML renderer (used for inline cards & unit tests).
    * Handles headings, horizontal rules (---), blockquotes, lists, bold, italic,
-   * inline code, and syntax-highlighted fenced code blocks.
+   * inline code, <br/> normalization, and syntax-highlighted fenced code blocks.
    */
   function renderMarkdownHtml(md) {
     const src = String(md || '').replace(/\r\n/g, '\n');
     const codeBlocks = [];
-    const placeholderSrc = src.replace(/```([a-zA-Z0-9_ -]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-      const idx = codeBlocks.length;
-      codeBlocks.push({ lang: (lang || '').trim(), code: code.replace(/\n$/, '') });
-      return `\u0000CODEBLOCK_${idx}\u0000`;
-    });
+    const placeholderSrc = src
+      .replace(/```([a-zA-Z0-9_ -]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = codeBlocks.length;
+        codeBlocks.push({ lang: (lang || '').trim(), code: code.replace(/\n$/, '') });
+        return `\u0000CODEBLOCK_${idx}\u0000`;
+      })
+      // Normalize accidental <br/> tags emitted by models into real paragraph breaks
+      .replace(/(?:<br\s*\/?>\s*)+/gi, '\n\n');
 
     const lines = placeholderSrc.split('\n');
     const out = [];
@@ -621,7 +693,7 @@
       if (st.explain) {
         const exp = document.createElement('div');
         exp.className = 'lsb-genui-step-explain';
-        exp.textContent = st.explain;
+        exp.innerHTML = renderMarkdownHtml(st.explain);
         stage.appendChild(exp);
       }
 
