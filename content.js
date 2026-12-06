@@ -1362,10 +1362,10 @@ def double (n : Nat) : Nat :=
         const term = state.popover.selectedText;
         const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
-          explain: `First translate this highlighted text into simple, everyday English and unpack any dense, technical, or math-oriented phrases so the meaning of the sentence itself is crystal clear. Only AFTER explaining the text in plain words, show a short 1–4 line Lean 4 example if it helps make the idea concrete: ${term}`,
-          symbols: `First explain any math ideas or wording in plain English, then break down every Lean symbol, operator, or notation appearing here (such as |, :=, :, →, =>, ∀, ≤) with a small concrete numerical or Lean 4 example: ${term}`,
-          analogy: `First summarize what this means in 1–2 plain English sentences, then compare a concrete Lean 4 example side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags): ${term}`,
-          trace: `First explain what this means in plain English, then break it down step by step using a fenced \`\`\`genui JSON block with "type": "stepper" (NEVER XML tags like <stepper> or <br/>): ${term}`
+          explain: `Explain the core point of this highlighted text in short, natural plain English (no essay or bullet outline). Focus on any tricky or math-oriented phrase so it clicks fast, with at most one tiny Lean 4 example if helpful: ${term}`,
+          symbols: `Explain the tricky math wording or symbols (such as |, :=, :, →, =>, ∀, ≤) in this text clearly and briefly, with one small concrete example: ${term}`,
+          analogy: `Briefly summarize what this means in 1–2 plain sentences, then compare Lean 4 side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags): ${term}`,
+          trace: `Briefly explain what this means in 1–2 plain sentences, then trace it step by step using a fenced \`\`\`genui JSON \`stepper\` card (NEVER XML tags): ${term}`
         };
         sendPopoverAiMessage(prompts[kind] || prompts.explain, chip.textContent.trim());
       });
@@ -1476,7 +1476,7 @@ def double (n : Nat) : Nat :=
       (state.settings.apiKey || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(state.settings.baseUrl))
     ) {
       sendPopoverAiMessage(
-        `First explain what this highlighted text actually means in simple, everyday English, unpacking any dense, technical, or math-oriented phrases so the sentence itself makes full sense. Only AFTER explaining it in plain words, add a short concrete Lean 4 example if it helps: ${selectedText}`,
+        `Explain the core idea of this highlighted text briefly in natural plain English (no essay or bullet list). Focus on unpacking the non-obvious or math-oriented phrase so it clicks immediately: ${selectedText}`,
         'Auto-explain'
       );
     }
@@ -1671,6 +1671,7 @@ def double (n : Nat) : Nat :=
         type: 'chat',
         messages: state.popover.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
         pageContext: {
+          surface: 'popover',
           title: getPageTitle(),
           url: location.href,
           selectedText: state.popover.selectedText,

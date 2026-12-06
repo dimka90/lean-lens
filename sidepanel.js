@@ -995,6 +995,7 @@ def double (n : Nat) : Nat :=
       type: 'chat',
       messages: state.chat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
       pageContext: {
+        surface: 'sidepanel',
         title: state.activePage.title,
         url: state.activePage.url,
         surroundingText: state.activePage.excerpt
@@ -1017,9 +1018,9 @@ def double (n : Nat) : Nat :=
       const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
       const title = state.activePage.title || 'this chapter';
       const prompts = {
-        summary: `Break down "${title}" slowly and clearly in plain English. Teach ONE concept at a time: show a small Lean 4 code block and finish explaining it completely before moving to the next concept. Explain unfamiliar symbols and include a small math example if math is involved.`,
-        compare: `Take the main Lean 4 concept on "${title}" and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference clearly.`,
-        quiz: `Give me 1 practical \`quiz\` GenUI widget checking whether I understood "${title}".`
+        summary: `Walk me through ${title} slowly and conversationally, one concept at a time (short breathable paragraphs, no bullet-point walls). Start with the central idea, explain the plain-English and math intuition before each small Lean 4 example, use a visual diagram where helpful, and end with a quick check.`,
+        compare: `Take the main Lean 4 concept on ${title} and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference briefly and clearly.`,
+        quiz: `Give me 1 practical \`quiz\` GenUI widget checking whether I understood ${title}.`
       };
       sendAiMessage(prompts[k], pill.textContent.trim());
     });
