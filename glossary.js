@@ -1,6 +1,6 @@
 /* ==========================================================================
    Lean Lens — Offline Lean 4 & Functional Programming Glossary
-   Tailored with Go, TypeScript, and Solidity analogies for instant 0ms lookup.
+   Tailored with Rust, Go, and TypeScript analogies for instant 0ms lookup.
    ========================================================================== */
 (function (root) {
   'use strict';
@@ -11,7 +11,7 @@
       aliases: ['definition', 'definitions'],
       category: 'Lean 4',
       summary: 'Defines a named value or function. Everything defined with `def` is immutable and pure by default.',
-      analogy: 'Like `func` / `const` in Go or `function` / `const` in TypeScript — except no `return` keyword is needed.',
+      analogy: 'Like `fn` / `let` in Rust, `func` in Go, or `const` in TypeScript — immutable by default, with no `return` keyword needed.',
       example: 'def add (a b : Nat) : Nat :=\n  a + b'
     },
     {
@@ -19,7 +19,7 @@
       aliases: ['natural number', 'natural numbers', 'nat'],
       category: 'Lean 4',
       summary: 'Arbitrary-precision non-negative whole numbers (0, 1, 2, ...). Subtraction clamps at 0 instead of going negative (e.g. `(3 : Nat) - 5 = 0`).',
-      analogy: 'Like Solidity `uint` or Go `uint` / `math/big.Int` (non-negative), except it never overflows and subtraction saturates at 0.',
+      analogy: 'Like Rust `usize`/`u64` with `.saturating_sub(...)` or Go `uint`, except arbitrary precision (never overflows) and subtraction saturates at 0.',
       example: '#eval (1 - 2 : Nat)  -- 0\n#eval (5 : Nat) + 3  -- 8'
     },
     {
@@ -27,7 +27,7 @@
       aliases: ['integer', 'integers', 'int'],
       category: 'Lean 4',
       summary: 'Arbitrary-precision signed integers (..., -2, -1, 0, 1, 2, ...). Use an explicit `: Int` annotation when you want negative results.',
-      analogy: 'Like Go `int` / Solidity `int256`, except arbitrary precision (never overflows).',
+      analogy: 'Like Rust `i64` / Go `int`, except arbitrary precision (never overflows).',
       example: '#eval (1 - 2 : Int)  -- -1'
     },
     {
@@ -35,7 +35,7 @@
       aliases: ['boolean', 'booleans', 'bool', 'true', 'false'],
       category: 'Lean 4',
       summary: 'A built-in inductive type with two constructors: `Bool.false` and `Bool.true` (re-exported as `false` and `true`). Represents runtime truth values.',
-      analogy: 'Identical to `bool` in Go/Solidity and `boolean` in TypeScript. Distinct from `Prop` (compile-time logical propositions).',
+      analogy: 'Identical to `bool` in Rust/Go and `boolean` in TypeScript. Distinct from `Prop` (compile-time logical propositions).',
       example: 'inductive Bool where\n  | false : Bool\n  | true  : Bool'
     },
     {
@@ -67,15 +67,15 @@
       aliases: ['structures', 'struct', 'product type', 'product types'],
       category: 'Lean 4',
       summary: 'A product type that bundles multiple named fields together ("AND"). Every value of a structure holds all its fields at once and has a single constructor (`S.mk` by default).',
-      analogy: 'Like a `struct` in Go/Solidity or an `interface` in TypeScript. Immutable — updates create a new copy with `{ s with field := val }`.',
+      analogy: 'Like a `struct` in Rust/Go or an `interface` in TypeScript. Immutable — `{ s with field := val }` is just like Rust struct update syntax `Point { x: 0.0, ..p }`.',
       example: 'structure Point where\n  x : Float\n  y : Float\n  deriving Repr'
     },
     {
       term: 'Constructor',
       aliases: ['constructors', 'mk', 'Point.mk'],
       category: 'Lean 4',
-      summary: 'A passive data wrapper that builds a value of a `structure` or `inductive` type. Unlike Java/JS/Solidity constructors, Lean constructors NEVER run custom initialization or validation code.',
-      analogy: 'More like a struct literal (`Point{X: 1, Y: 2}` in Go) or a tagged union variant (`{ tag: "succ", n }` in TS) than a class `constructor()`.',
+      summary: 'A passive data wrapper that builds a value of a `structure` or `inductive` type. Unlike Java/JS/Python constructors, Lean constructors NEVER run custom initialization or validation code.',
+      analogy: 'Just like a Rust `enum` variant (`Option::Some(5)`) or struct literal (`Point { x: 1.0, y: 2.0 }`) — a pure data container, not a class `constructor()`.',
       example: 'def p : Point := Point.mk 1.0 2.0\n-- Same as: { x := 1.0, y := 2.0 }'
     },
     {
@@ -412,7 +412,7 @@
       aliases: ['<=', 'less than or equal'],
       category: 'Symbol',
       summary: 'Less than or equal to (a `Prop` relation). You can write either `<=` in ASCII or `≤` (`\\le` + Space in VS Code).',
-      analogy: 'Like `<=` in Go/TS/Solidity, except in Lean `a ≤ b` is a logical proposition (`Prop`) that can be proved or decided in an `if`.',
+      analogy: 'Like `<=` in Rust/Go/TS, except in Lean `a ≤ b` is a logical proposition (`Prop`) that can be proved or decided in an `if`.',
       example: 'theorem ex (a b : Nat) : a ≤ a + b := by omega'
     },
     {

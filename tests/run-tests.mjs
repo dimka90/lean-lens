@@ -47,9 +47,11 @@ test('glossary resolves exact Lean 4 terms and aliases', () => {
   assert.equal(glossary.lookup('definitely_not_a_term_xyz'), null);
 });
 
-test('glossary entries include Go/TS/Solidity analogies', () => {
+test('glossary entries include Rust and Go analogies', () => {
   const withGo = glossary.ENTRIES.filter((e) => /go/i.test(e.analogy || ''));
+  const withRust = glossary.ENTRIES.filter((e) => /rust/i.test(e.analogy || ''));
   assert.ok(withGo.length >= 25, `Expected at least 25 Go analogies, got ${withGo.length}`);
+  assert.ok(withRust.length >= 15, `Expected at least 15 Rust analogies, got ${withRust.length}`);
 });
 
 test('glossary resolves Lean 4 syntax symbols without stripping punctuation', () => {
@@ -62,13 +64,18 @@ test('glossary resolves Lean 4 syntax symbols without stripping punctuation', ()
   assert.equal(glossary.lookup('::')?.term, '::');
 });
 
-test('genui syntax highlighter tokenizes Lean 4, Go, and TypeScript safely', () => {
+test('genui syntax highlighter tokenizes Lean 4, Rust, Go, and TypeScript safely', () => {
   const lean = genui.buildHighlightedCodeHtml('inductive Bool where\n  | true : Bool\n  | false : Bool', 'lean');
   assert.equal(lean.lineCount, 3);
   assert.ok(lean.html.includes('tok-keyword'));
   assert.ok(lean.html.includes('tok-builtin'));
   assert.ok(lean.html.includes('tok-symbol'));
   assert.ok(lean.html.includes('lsb-ln'));
+
+  const rust = genui.buildHighlightedCodeHtml('#[derive(Debug)]\nenum Role {\n  Owner,\n  Editor,\n}\nfn main() { println!("hi"); }', 'rust');
+  assert.ok(rust.html.includes('tok-command'));
+  assert.ok(rust.html.includes('tok-keyword'));
+  assert.ok(rust.html.includes('tok-string'));
 
   const go = genui.buildHighlightedCodeHtml('type Point struct {\n  X float64\n}', 'go');
   assert.ok(go.html.includes('tok-keyword'));

@@ -2,7 +2,7 @@
 
 **Dark mode, interactive color-pen study board, persistent highlights, sticky notes, offline Lean 4 glossary, and an inline multi-turn GenUI AI tutor** for [`lean-lang.org`](https://lean-lang.org/functional_programming_in_lean/) and any technical documentation site.
 
-Built for software engineers learning Lean 4 (with built-in **Go**, **TypeScript**, and **Solidity** analogies).
+Built for software engineers learning Lean 4 (with built-in **Rust**, **Go**, and **TypeScript** analogies).
 
 ---
 
@@ -17,11 +17,11 @@ Built for software engineers learning Lean 4 (with built-in **Go**, **TypeScript
 - **Anchored Sticky Notes (`Alt + N`)** — Click anywhere on a page to drop a draggable, color-coded sticky note — or click **📌 Pin to Page** on any AI tutor reply to stick that explanation right beside the paragraph.
 - **Persistent Text Highlights** — Highlight any text in Yellow (*Key Idea*), Coral (*Confused / Revisit*), or Mint (*Mastered*). Restored cleanly across page reloads.
 - **Instant Highlight Popup + Inline Multi-Turn GenUI Tutor** — Highlight any word, phrase, or code snippet without leaving the page:
-  - **Layer 1 (0ms offline):** Built-in Lean 4 & FP glossary with **Go / TypeScript / Solidity** analogies + live Dictionary & Wikipedia fallback for general terms.
+  - **Layer 1 (0ms offline):** Built-in Lean 4 & FP glossary with **Rust / Go / TypeScript** analogies + live Dictionary & Wikipedia fallback for general terms.
   - **Layer 2 (Interactive Multi-Turn AI Chat):** Ask follow-up questions in a live streaming thread right inside the popup (or open the full-page AI Tutor drawer with `Alt + A`).
   - **Generative UI (GenUI) Widgets:** The AI dynamically renders interactive widgets right inside its reply:
     - `prompt_input` — clickable choice pills, multi-selects, or inline text/code inputs that send your reply straight back to the tutor
-    - `compare` — tabbed side-by-side **Lean 4 | Go | TypeScript | Solidity** code cards
+    - `compare` — tabbed side-by-side **Lean 4 | Rust | Go | TypeScript** code cards
     - `stepper` — interactive step-by-step evaluation tracer (`← Prev` / `Next Step →`)
     - `quiz` — quick understanding checks with instant feedback and *"Ask tutor to explain why"*
     - `diagram` — visual slot & currying flow cards
@@ -78,7 +78,7 @@ Also works out of the box with **LM Studio** (`http://localhost:1234/v1`), **Oll
 lean-lens/
 ├── manifest.json       # Chrome Manifest V3 configuration
 ├── dark-theme.css      # Native Verso dark & sepia themes + highlight marks
-├── glossary.js         # Offline Lean 4 & FP glossary (with Go/TS/Solidity analogies)
+├── glossary.js         # Offline Lean 4 & FP glossary (with Rust/Go/TS analogies)
 ├── genui.js            # MV3 CSP-safe GenUI block parser, markdown, and widget renderer
 ├── background.js       # Streaming SSE service worker, web lookup, opt-in tab injector
 ├── content.js          # Shadow DOM dock, SVG pen board, sticky notes, highlights, AI chat

@@ -45,23 +45,24 @@
       number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
       symbol: /=>|===|!==|==|!=|<=|>=|\|\||&&|\?\?|\|/
     },
-    solidity: {
+    rust: {
       comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
-      string: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
-      keyword: /\b(?:pragma|solidity|contract|interface|library|abstract|function|constructor|struct|enum|mapping|event|error|modifier|require|revert|assert|returns|return|public|private|internal|external|view|pure|payable|memory|storage|calldata|immutable|constant|if|else|for|while|emit|indexed|virtual|override|using|is)\b/,
-      builtin: /\b(?:uint|uint8|uint16|uint32|uint64|uint128|uint256|int|int256|address|bool|string|bytes|bytes32|msg|block|tx|true|false)\b/,
+      string: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'/,
+      command: /#\[[^\]]+\]|\b[a-z_][a-z0-9_]*!/,
+      keyword: /\b(?:fn|struct|enum|impl|trait|match|let|mut|pub|use|mod|where|if|else|for|in|while|loop|return|as|ref|move|async|await|const|static|type|unsafe|crate|super|self|break|continue|dyn)\b/,
+      builtin: /\b(?:Option|Result|Some|None|Ok|Err|Vec|String|Box|Rc|Arc|HashMap|usize|isize|u8|u16|u32|u64|u128|i8|i16|i32|i64|i128|f32|f64|bool|char|str|Self|true|false)\b/,
       pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
-      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
-      symbol: /=>|==|!=|<=|>=|&&|\|\|/
+      number: /\b(?:0x[0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?)\b/,
+      symbol: /=>|->|::|==|!=|<=|>=|&&|\|\||\||&/
     }
   };
 
   function resolveLangKey(rawLang) {
     const l = String(rawLang || '').toLowerCase().trim();
     if (!l || l === 'lean' || l === 'lean4' || l === 'lean 4') return 'lean';
+    if (l === 'rs' || l === 'rust') return 'rust';
     if (l === 'go' || l === 'golang') return 'go';
     if (l === 'ts' || l === 'tsx' || l === 'typescript' || l === 'js' || l === 'jsx' || l === 'javascript') return 'ts';
-    if (l === 'sol' || l === 'solidity') return 'solidity';
     return 'lean';
   }
 
@@ -69,10 +70,10 @@
     const l = String(rawLang || '').toLowerCase().trim();
     if (!l) return 'code';
     if (l === 'lean' || l === 'lean4' || l === 'lean 4') return 'lean 4';
+    if (l === 'rs' || l === 'rust') return 'rust';
     if (l === 'ts' || l === 'typescript') return 'typescript';
     if (l === 'js' || l === 'javascript') return 'javascript';
     if (l === 'go' || l === 'golang') return 'go';
-    if (l === 'sol' || l === 'solidity') return 'solidity';
     return l;
   }
 

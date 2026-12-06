@@ -99,7 +99,7 @@
     baseUrl: 'https://inference-api.openserv.ai/v1',
     model: 'gpt-5.4-mini',
     apiKey: '',
-    analogyLanguages: 'Go, TypeScript, Solidity',
+    analogyLanguages: 'Rust, Go, TypeScript',
     enableGenUI: true,
     autoExplainOnSelect: false,
     customInstructions: ''
@@ -253,6 +253,10 @@
     ]);
     state.theme = data.lsb_theme || 'dark';
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
+    if (state.settings.analogyLanguages === 'Go, TypeScript, Solidity') {
+      state.settings.analogyLanguages = 'Rust, Go, TypeScript';
+      saveGlobal('lsb_settings', state.settings);
+    }
     state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
     state.completed = data.lsb_completed && typeof data.lsb_completed === 'object' ? data.lsb_completed : {};
     if (typeof data.lsb_drawer_width === 'number' && Number.isFinite(data.lsb_drawer_width)) {
@@ -1171,7 +1175,7 @@
         <div class="lsb-pop-chips">
           <button type="button" class="lsb-chip" data-prompt="explain">Explain + Lean 4 example</button>
           <button type="button" class="lsb-chip" data-prompt="symbols">Symbols &amp; Math</button>
-          <button type="button" class="lsb-chip" data-prompt="analogy">Go / TS / Sol</button>
+          <button type="button" class="lsb-chip" data-prompt="analogy">Rust / Go / TS</button>
           <button type="button" class="lsb-chip" data-prompt="trace">Step-by-step</button>
         </div>
         <div class="lsb-pop-chat"></div>
@@ -1336,7 +1340,7 @@
       chip.addEventListener('click', () => {
         const kind = chip.dataset.prompt;
         const term = state.popover.selectedText;
-        const langs = state.settings.analogyLanguages || 'Go, TypeScript, Solidity';
+        const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
           explain: `Explain this clearly in plain English in the context of the passage. ALWAYS include a concrete, runnable Lean 4 code example with a line-by-line explanation, explain any unfamiliar symbols, and add a small math example if math is involved: "${term}"`,
           symbols: `Break down EVERY Lean symbol, operator, or notation appearing here (such as |, :=, :, →, =>, ∀, ≤) in plain English, show a small Lean 4 example using them, and walk through a concrete mathematical / numerical example if math is involved: "${term}"`,
@@ -1464,7 +1468,7 @@
         <span class="lsb-gloss-cat">${esc(g.category)}</span>
       </div>
       <div class="lsb-gloss-sum">${window.LSB_GENUI.renderMarkdownHtml(g.summary)}</div>
-      ${g.analogy ? `<div class="lsb-gloss-analogy"><span class="lsb-analogy-lbl">Go / TS / Sol</span>${window.LSB_GENUI.renderMarkdownHtml(g.analogy)}</div>` : ''}
+      ${g.analogy ? `<div class="lsb-gloss-analogy"><span class="lsb-analogy-lbl">Rust / Go / TS</span>${window.LSB_GENUI.renderMarkdownHtml(g.analogy)}</div>` : ''}
     `;
     if (g.example) {
       card.appendChild(
@@ -1705,7 +1709,7 @@
               <span>Plain English + symbols &amp; math examples</span>
             </button>
             <button type="button" class="lsb-starter-card" data-starter="compare">
-              <strong>Compare with Go &amp; TypeScript</strong>
+              <strong>Compare with Rust, Go &amp; TypeScript</strong>
               <span>Side-by-side code translation</span>
             </button>
             <button type="button" class="lsb-starter-card" data-starter="quiz">
@@ -1782,7 +1786,7 @@
 
             <label class="lsb-field">
               <span>Preferred Analogy Languages</span>
-              <input type="text" class="lsb-set-langs" placeholder="Go, TypeScript, Solidity" />
+              <input type="text" class="lsb-set-langs" placeholder="Rust, Go, TypeScript" />
             </label>
 
             <label class="lsb-check-row">
@@ -1872,7 +1876,7 @@
     drawer.querySelectorAll('.lsb-drawer-starters .lsb-starter-card').forEach((card) => {
       card.addEventListener('click', () => {
         const k = card.dataset.starter;
-        const langs = state.settings.analogyLanguages || 'Go, TypeScript, Solidity';
+        const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
           summary: `Break down "${getPageTitle()}" slowly and clearly in plain English. Explain any new symbols (like |, :=, :, →) and include a small concrete math example if math is involved. End with a \`prompt_input\` card (mode: "single") giving 3 clear next topics to explore.`,
           compare: `Take the main Lean 4 concept on "${getPageTitle()}" and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference clearly.`,
@@ -1976,7 +1980,7 @@
       baseUrl: ui.setUrl.value.trim(),
       model: ui.setModel.value.trim(),
       apiKey: ui.setKey.value.trim(),
-      analogyLanguages: ui.setLangs.value.trim() || 'Go, TypeScript, Solidity',
+      analogyLanguages: ui.setLangs.value.trim() || 'Rust, Go, TypeScript',
       enableGenUI: ui.setGenui.checked,
       autoExplainOnSelect: ui.setAuto.checked,
       customInstructions: ui.setCustom.value
@@ -2006,7 +2010,7 @@
     ui.setUrl.value = state.settings.baseUrl || '';
     ui.setModel.value = state.settings.model || '';
     ui.setKey.value = state.settings.apiKey || '';
-    ui.setLangs.value = state.settings.analogyLanguages || 'Go, TypeScript, Solidity';
+    ui.setLangs.value = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
     ui.setGenui.checked = state.settings.enableGenUI !== false;
     ui.setAuto.checked = Boolean(state.settings.autoExplainOnSelect);
     ui.setCustom.value = state.settings.customInstructions || '';

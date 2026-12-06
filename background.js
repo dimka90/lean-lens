@@ -9,7 +9,7 @@ const DEFAULT_SETTINGS = {
   baseUrl: 'https://inference-api.openserv.ai/v1',
   model: 'gpt-5.4-mini',
   apiKey: '',
-  analogyLanguages: 'Go, TypeScript, Solidity',
+  analogyLanguages: 'Rust, Go, TypeScript',
   enableGenUI: true,
   autoExplainOnSelect: false,
   customInstructions: ''
@@ -23,7 +23,7 @@ function normalizeChatUrl(baseUrl) {
 }
 
 function buildSystemPrompt(settings, pageContext) {
-  const langs = settings.analogyLanguages || 'Go, TypeScript, Solidity';
+  const langs = settings.analogyLanguages || 'Rust, Go, TypeScript';
   const title = pageContext?.title ? `Current page title: "${pageContext.title}"` : '';
   const url = pageContext?.url ? `Current URL: ${pageContext.url}` : '';
   const selected = pageContext?.selectedText
@@ -59,6 +59,7 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
   "title": "Short title",
   "tabs": [
     { "lang": "Lean 4", "code": "...", "note": "Key takeaway" },
+    { "lang": "Rust", "code": "...", "note": "Closest match (struct/enum/match/trait)" },
     { "lang": "Go", "code": "...", "note": "Go equivalent" },
     { "lang": "TypeScript", "code": "...", "note": "TS equivalent" }
   ]
@@ -114,7 +115,7 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
 - **ALWAYS show a concrete Lean 4 code example:** Whenever explaining any concept, paragraph, term, or symbol, include a short, runnable Lean 4 example (inside a \`\`\`lean code block or a \`stepper\`/\`compare\` widget) followed by a clear line-by-line explanation of what every line does. Never give only abstract prose without Lean 4 code!
 - **Explain every symbol:** Whenever Lean code contains non-obvious symbols (such as \`|\`, \`:=\`, \`:\`, \`→\`, \`=>\`, \`∀\`, \`∃\`, \`λ\`, \`≤\`, \`≠\`, \`::\`, \`++\`, \`←\`, \`·\`, \`⟨ ⟩\`), briefly and clearly explain what each symbol means in plain English so nothing looks mysterious.
 - **Include concrete math examples when math is involved:** If a concept connects to mathematics (such as natural numbers / Peano arithmetic, product types = multiplication of choices, sum types = addition of choices, functions/domains, recursion, mathematical induction, logic/proofs, inequalities), always walk through a **small concrete numerical or math example** (using clean readable Unicode symbols like \`ℕ\`, \`×\`, \`→\`, \`≤\`, \`∀\`, NOT raw LaTeX dollar signs).
-- The learner is a software engineer experienced in **${langs}**. Bridge new concepts back to concrete analogies in those languages (especially Go and TypeScript/Solidity).
+- The learner is a software engineer experienced in **${langs}**. Bridge new concepts back to concrete analogies in those languages (especially **Rust**, since Rust's \`struct\`, \`enum\`, \`match\`, \`Option\`, \`Result\`, and \`trait\` map directly to Lean 4, alongside Go and TypeScript).
 - **Formatting rule (STRICT):** Use clean standard Markdown and fenced \`\`\`genui JSON blocks ONLY. **NEVER** output raw HTML or XML tags like \`<stepper>\`, \`<step>\`, \`<br/>\`, or \`<div>\`. Avoid excessive \`---\` dividers.
 - When explaining a highlighted word, symbol, or paragraph, explain BOTH its general meaning AND exactly what it is doing in that specific passage.
 ${genuiGuide}${customBlock}
@@ -124,7 +125,11 @@ ${[title, url, selected, surrounding].filter(Boolean).join('\n')}`;
 
 async function getSettings() {
   const data = await chrome.storage.local.get('lsb_settings');
-  return { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
+  const merged = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
+  if (merged.analogyLanguages === 'Go, TypeScript, Solidity') {
+    merged.analogyLanguages = 'Rust, Go, TypeScript';
+  }
+  return merged;
 }
 
 // ==========================================================================
