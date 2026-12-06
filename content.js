@@ -42,8 +42,12 @@
     shrink: svgIcon('<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>', 14),
     copy: svgIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', 13),
     plus: svgIcon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 13),
-    send: svgIcon('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>', 14),
-    stop: svgIcon('<rect x="6" y="6" width="12" height="12" rx="2"/>', 13),
+    send: svgIcon('<line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/>', 16),
+    stop: '<svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2.5"/></svg>',
+    history: svgIcon('<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>', 13),
+    newChat: svgIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 13),
+    moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
+    sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
     play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12)
   };
@@ -137,6 +141,7 @@ def double (n : Nat) : Nat :=
     highlights: [],
     vocab: [],
     completed: {},
+    chatHistory: [],
     popover: {
       open: false,
       selectedText: '',
@@ -151,14 +156,17 @@ def double (n : Nat) : Nat :=
       webLookup: null
     },
     drawerChat: {
+      id: null,
       messages: [],
       streaming: false,
-      port: null
+      port: null,
+      historyOpen: false
     },
     sandbox: {
       loaded: false,
       code: '',
-      url: ''
+      url: '',
+      theme: 'dark'
     }
   };
 
@@ -264,14 +272,17 @@ def double (n : Nat) : Nat :=
   async function loadAllState() {
     const data = await chrome.storage.local.get([
       'lsb_theme',
+      'lsb_sandbox_theme',
       'lsb_settings',
       'lsb_vocab',
       'lsb_completed',
+      'lsb_chat_history',
       'lsb_drawer_width',
       'lsb_popover_width',
       PAGE_STORAGE_KEY
     ]);
     state.theme = data.lsb_theme || 'dark';
+    state.sandbox.theme = data.lsb_sandbox_theme === 'light' ? 'light' : 'dark';
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     if (state.settings.analogyLanguages === 'Go, TypeScript, Solidity') {
       state.settings.analogyLanguages = 'Rust, Go, TypeScript';
@@ -279,6 +290,7 @@ def double (n : Nat) : Nat :=
     }
     state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
     state.completed = data.lsb_completed && typeof data.lsb_completed === 'object' ? data.lsb_completed : {};
+    state.chatHistory = Array.isArray(data.lsb_chat_history) ? data.lsb_chat_history : [];
     if (typeof data.lsb_drawer_width === 'number' && Number.isFinite(data.lsb_drawer_width)) {
       state.drawerWidth = clampDrawerWidth(data.lsb_drawer_width);
     }
@@ -1208,8 +1220,10 @@ def double (n : Nat) : Nat :=
         <div class="lsb-pop-chat"></div>
       </div>
       <form class="lsb-pop-foot">
-        <input type="text" class="lsb-pop-input" placeholder="Ask a follow-up question..." />
-        <button type="submit" class="lsb-send-btn">${ICONS.send}</button>
+        <div class="lsb-composer-pill">
+          <input type="text" class="lsb-pop-input" placeholder="Ask a follow-up..." />
+          <button type="submit" class="lsb-send-btn" title="Send">${ICONS.send}</button>
+        </div>
       </form>
       <div class="lsb-pop-links">
         <div class="lsb-pop-links-left">
@@ -1834,30 +1848,44 @@ def double (n : Nat) : Nat :=
       </div>
       <div class="lsb-drawer-body">
         <!-- Tab 1: Page AI Tutor -->
-        <div class="lsb-pane active" data-pane="ai">
-          <div class="lsb-pane-toolbar">
-            <span class="lsb-pane-hint">Context: <strong class="lsb-ctx-title"></strong></span>
-            <button type="button" class="lsb-mini-act lsb-drawer-clear-chat">New Chat</button>
+        <div class="lsb-pane active is-empty" data-pane="ai">
+          <div class="lsb-pane-toolbar lsb-ai-toolbar">
+            <span class="lsb-pane-hint"><strong class="lsb-ctx-title"></strong></span>
+            <div class="lsb-ai-toolbar-actions">
+              <button type="button" class="lsb-mini-act lsb-drawer-history-btn" title="Saved chats">${ICONS.history}<span>History</span><span class="lsb-hist-badge" style="display:none"></span></button>
+              <button type="button" class="lsb-mini-act lsb-drawer-clear-chat" title="Start a new chat">${ICONS.newChat}<span>New</span></button>
+            </div>
           </div>
-          <div class="lsb-drawer-starters">
-            <button type="button" class="lsb-starter-card" data-starter="summary">
-              <strong>Break down this chapter</strong>
-              <span>Plain English + symbols &amp; math examples</span>
-            </button>
-            <button type="button" class="lsb-starter-card" data-starter="compare">
-              <strong>Compare with Rust, Go &amp; TypeScript</strong>
-              <span>Side-by-side code translation</span>
-            </button>
-            <button type="button" class="lsb-starter-card" data-starter="quiz">
-              <strong>Quick understanding check</strong>
-              <span>Interactive mini-quiz on this page</span>
-            </button>
+
+          <div class="lsb-history-panel" style="display:none">
+            <div class="lsb-history-head">
+              <span>Recent Chats</span>
+              <button type="button" class="lsb-history-clear-all" style="display:none">Clear all</button>
+            </div>
+            <div class="lsb-history-list"></div>
           </div>
-          <div class="lsb-drawer-chat"></div>
-          <form class="lsb-drawer-form">
-            <input type="text" class="lsb-drawer-input" placeholder="Ask about any concept, symbol, or code..." />
-            <button type="submit" class="lsb-send-btn lsb-drawer-send">${ICONS.send}</button>
-          </form>
+
+          <div class="lsb-ai-stage">
+            <div class="lsb-ai-hero">
+              <span class="lsb-hero-ctx"></span>
+              <h2 class="lsb-hero-title">Ready when you are.</h2>
+            </div>
+
+            <div class="lsb-drawer-chat"></div>
+
+            <form class="lsb-drawer-form">
+              <div class="lsb-composer-pill">
+                <input type="text" class="lsb-drawer-input" placeholder="Ask Lean Lens..." />
+                <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send">${ICONS.send}</button>
+              </div>
+            </form>
+
+            <div class="lsb-drawer-starters">
+              <button type="button" class="lsb-starter-pill" data-starter="summary">Break down chapter</button>
+              <button type="button" class="lsb-starter-pill" data-starter="compare">Compare Rust, Go &amp; TS</button>
+              <button type="button" class="lsb-starter-pill" data-starter="quiz">Quick quiz</button>
+            </div>
+          </div>
         </div>
 
         <!-- Tab 2: Live Lean 4 Sandbox -->
@@ -1865,8 +1893,9 @@ def double (n : Nat) : Nat :=
           <div class="lsb-sandbox-bar">
             <span class="lsb-sandbox-status">Lean 4 Live Sandbox · live.lean-lang.org</span>
             <div class="lsb-sandbox-actions">
+              <button type="button" class="lsb-mini-act lsb-sandbox-theme" title="Toggle Sandbox Dark / Light theme">${ICONS.moonSm}<span>Dark</span></button>
               <button type="button" class="lsb-mini-act lsb-sandbox-starter" title="Load starter Lean 4 example">Starter</button>
-              <a class="lsb-mini-act lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark" target="_blank" rel="noopener" title="Open in full browser tab">Full tab ${ICONS.extLink}</a>
+              <a class="lsb-mini-act lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark&wordWrap=true" target="_blank" rel="noopener" title="Open in full browser tab">Full tab ${ICONS.extLink}</a>
             </div>
           </div>
           <iframe class="lsb-sandbox-iframe" title="Lean 4 Live Sandbox" allow="clipboard-read; clipboard-write"></iframe>
@@ -1963,26 +1992,43 @@ def double (n : Nat) : Nat :=
     `;
 
     ui.drawer = drawer;
+    ui.aiPane = drawer.querySelector('.lsb-pane[data-pane="ai"]');
     ui.drawerExpandBtn = drawer.querySelector('.lsb-drawer-expand');
     ui.drawerStarters = drawer.querySelector('.lsb-drawer-starters');
     ui.drawerChat = drawer.querySelector('.lsb-drawer-chat');
     ui.drawerInput = drawer.querySelector('.lsb-drawer-input');
     ui.drawerSendBtn = drawer.querySelector('.lsb-drawer-send');
     ui.ctxTitle = drawer.querySelector('.lsb-ctx-title');
+    ui.heroCtx = drawer.querySelector('.lsb-hero-ctx');
+    ui.historyBtn = drawer.querySelector('.lsb-drawer-history-btn');
+    ui.historyBadge = drawer.querySelector('.lsb-hist-badge');
+    ui.historyPanel = drawer.querySelector('.lsb-history-panel');
+    ui.historyList = drawer.querySelector('.lsb-history-list');
+    ui.historyClearAll = drawer.querySelector('.lsb-history-clear-all');
     ui.vocabList = drawer.querySelector('.lsb-vocab-list');
     ui.vocabSearch = drawer.querySelector('.lsb-vocab-search');
     ui.notesList = drawer.querySelector('.lsb-notes-list');
     ui.completeCb = drawer.querySelector('.lsb-complete-cb');
     ui.progressMeta = drawer.querySelector('.lsb-progress-meta');
     ui.sandboxStatus = drawer.querySelector('.lsb-sandbox-status');
+    ui.sandboxThemeBtn = drawer.querySelector('.lsb-sandbox-theme');
     ui.sandboxExtLink = drawer.querySelector('.lsb-sandbox-ext');
     ui.sandboxIframe = drawer.querySelector('.lsb-sandbox-iframe');
+
+    ui.sandboxThemeBtn.addEventListener('click', () => {
+      state.sandbox.theme = state.sandbox.theme === 'dark' ? 'light' : 'dark';
+      saveGlobal('lsb_sandbox_theme', state.sandbox.theme);
+      updateSandboxThemeBtn();
+      runInSandbox(state.sandbox.code || DEFAULT_SANDBOX_CODE, state.sandbox.theme === 'dark' ? 'Dark theme' : 'Light theme');
+    });
 
     drawer.querySelector('.lsb-sandbox-starter').addEventListener('click', () => {
       runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
     });
 
-    ui.ctxTitle.textContent = getPageTitle().slice(0, 38);
+    const pageTitleShort = getPageTitle().slice(0, 42);
+    ui.ctxTitle.textContent = pageTitleShort;
+    if (ui.heroCtx) ui.heroCtx.textContent = pageTitleShort;
 
     // Drag-to-resize handle on left edge of drawer
     const resizer = drawer.querySelector('.lsb-drawer-resizer');
@@ -2020,24 +2066,31 @@ def double (n : Nat) : Nat :=
       tab.addEventListener('click', () => switchDrawerTab(tab.dataset.tab));
     });
 
-    drawer.querySelector('.lsb-drawer-clear-chat').addEventListener('click', () => {
-      abortDrawerStream();
-      state.drawerChat.messages = [];
-      ui.drawerChat.textContent = '';
-      ui.drawerStarters.style.display = 'flex';
-      showToast('Started a fresh chat');
+    ui.historyBtn.addEventListener('click', () => {
+      toggleChatHistoryPanel();
     });
 
-    drawer.querySelectorAll('.lsb-drawer-starters .lsb-starter-card').forEach((card) => {
-      card.addEventListener('click', () => {
-        const k = card.dataset.starter;
+    ui.historyClearAll.addEventListener('click', async () => {
+      state.chatHistory = [];
+      await saveGlobal('lsb_chat_history', []);
+      renderChatHistoryList();
+      showToast('Cleared chat history');
+    });
+
+    drawer.querySelector('.lsb-drawer-clear-chat').addEventListener('click', () => {
+      startNewDrawerChat(true);
+    });
+
+    drawer.querySelectorAll('.lsb-drawer-starters .lsb-starter-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const k = pill.dataset.starter;
         const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
-          summary: `Break down "${getPageTitle()}" slowly and clearly in plain English. Explain any new symbols (like |, :=, :, →) and include a small concrete math example if math is involved. End with a \`prompt_input\` card (mode: "single") giving 3 clear next topics to explore.`,
+          summary: `Break down "${getPageTitle()}" slowly and clearly in plain English. Teach ONE concept at a time: show a small Lean 4 code block and finish explaining it completely before moving to the next concept. Explain any unfamiliar symbols and include a small math example if math is involved.`,
           compare: `Take the main Lean 4 concept on "${getPageTitle()}" and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference clearly.`,
           quiz: `Give me 1 practical \`quiz\` GenUI widget checking whether I understood "${getPageTitle()}".`
         };
-        sendDrawerAiMessage(prompts[k], card.querySelector('strong').textContent.trim());
+        sendDrawerAiMessage(prompts[k], pill.textContent.trim());
       });
     });
 
@@ -2172,6 +2225,13 @@ def double (n : Nat) : Nat :=
     renderQuickModelChips(ui.setProvider.value);
   }
 
+  function updateSandboxThemeBtn() {
+    if (!ui.sandboxThemeBtn) return;
+    const isDark = state.sandbox.theme !== 'light';
+    ui.sandboxThemeBtn.innerHTML = `${isDark ? ICONS.moonSm : ICONS.sunSm}<span>${isDark ? 'Dark' : 'Light'}</span>`;
+    ui.sandboxThemeBtn.title = isDark ? 'Switch Sandbox to Light theme' : 'Switch Sandbox to VS Code Dark theme';
+  }
+
   function openSandboxTab() {
     if (!state.sandbox.loaded) {
       runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
@@ -2186,7 +2246,7 @@ def double (n : Nat) : Nat :=
 
   function runInSandbox(rawCode, label = '') {
     const code = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
-    const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.theme);
+    const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.sandbox.theme || 'dark');
 
     if (state.popover.open) {
       closeHighlightPopover();
@@ -2200,6 +2260,7 @@ def double (n : Nat) : Nat :=
     state.sandbox.code = code;
     state.sandbox.url = url;
     state.sandbox.loaded = true;
+    updateSandboxThemeBtn();
 
     if (ui.sandboxExtLink) {
       ui.sandboxExtLink.href = url;
@@ -2277,6 +2338,13 @@ def double (n : Nat) : Nat :=
     state.drawerOpen = true;
     ui.drawer.classList.add('open');
     switchDrawerTab(tab);
+    if (tab === 'ai' && ui.drawerInput) {
+      setTimeout(() => {
+        if (state.drawerOpen && state.drawerTab === 'ai' && !state.drawerChat.historyOpen) {
+          ui.drawerInput.focus({ preventScroll: true });
+        }
+      }, 120);
+    }
   }
 
   function closeDrawer() {
@@ -2316,9 +2384,160 @@ def double (n : Nat) : Nat :=
     }
   }
 
+  function updateTutorEmptyState() {
+    if (!ui.aiPane) return;
+    const isEmpty = state.drawerChat.messages.length === 0;
+    ui.aiPane.classList.toggle('is-empty', isEmpty);
+  }
+
+  function startNewDrawerChat(notify = false) {
+    abortDrawerStream();
+    state.drawerChat.id = null;
+    state.drawerChat.messages = [];
+    if (ui.drawerChat) ui.drawerChat.textContent = '';
+    if (state.drawerChat.historyOpen) toggleChatHistoryPanel(false);
+    updateTutorEmptyState();
+    renderChatHistoryList();
+    if (notify) showToast('Started a fresh chat');
+  }
+
+  function toggleChatHistoryPanel(force) {
+    const next = typeof force === 'boolean' ? force : !state.drawerChat.historyOpen;
+    state.drawerChat.historyOpen = next;
+    if (ui.historyPanel) ui.historyPanel.style.display = next ? 'flex' : 'none';
+    if (ui.historyBtn) ui.historyBtn.classList.toggle('active', next);
+    if (next) renderChatHistoryList();
+  }
+
+  function formatRelativeTime(ts) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - (ts || Date.now())) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 7) return `${diffDay}d ago`;
+    return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+
+  function persistCurrentDrawerChat() {
+    const cleanMsgs = state.drawerChat.messages
+      .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.content.trim().length > 0))
+      .map((m) => ({
+        role: m.role,
+        content: m.content.slice(0, 16000),
+        display: (m.display || m.content).slice(0, 400)
+      }));
+    if (!cleanMsgs.length) return;
+
+    if (!state.drawerChat.id) {
+      state.drawerChat.id = uid('chat');
+    }
+
+    const firstUser = cleanMsgs.find((m) => m.role === 'user');
+    const rawTitle = (firstUser?.display || firstUser?.content || getPageTitle()).replace(/\s+/g, ' ').trim();
+    const title = rawTitle.length > 64 ? rawTitle.slice(0, 61) + '...' : rawTitle;
+
+    const entry = {
+      id: state.drawerChat.id,
+      title,
+      pageTitle: getPageTitle().slice(0, 48),
+      pageUrl: location.href,
+      updatedAt: Date.now(),
+      messages: cleanMsgs
+    };
+
+    state.chatHistory = [entry, ...state.chatHistory.filter((c) => c.id !== entry.id)].slice(0, 30);
+    saveGlobal('lsb_chat_history', state.chatHistory);
+    renderChatHistoryList();
+  }
+
+  function renderChatHistoryList() {
+    if (ui.historyBadge) {
+      const count = state.chatHistory.length;
+      ui.historyBadge.textContent = String(count);
+      ui.historyBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+    }
+    if (ui.historyClearAll) {
+      ui.historyClearAll.style.display = state.chatHistory.length > 0 ? 'inline-flex' : 'none';
+    }
+    if (!ui.historyList) return;
+    ui.historyList.textContent = '';
+
+    if (!state.chatHistory.length) {
+      ui.historyList.innerHTML = '<div class="lsb-history-empty">No saved chats yet. Your Tutor conversations will appear here automatically.</div>';
+      return;
+    }
+
+    for (const chat of state.chatHistory) {
+      const item = document.createElement('div');
+      item.className = `lsb-history-item${chat.id === state.drawerChat.id ? ' active' : ''}`;
+
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'lsb-history-main';
+
+      const title = document.createElement('div');
+      title.className = 'lsb-history-title';
+      title.textContent = chat.title || 'Untitled chat';
+
+      const meta = document.createElement('div');
+      meta.className = 'lsb-history-meta';
+      const turns = Math.ceil((chat.messages?.length || 0) / 2);
+      meta.textContent = `${chat.pageTitle || 'Lean Lens'} · ${turns} ${turns === 1 ? 'turn' : 'turns'} · ${formatRelativeTime(chat.updatedAt)}`;
+
+      main.append(title, meta);
+      main.addEventListener('click', () => openSavedChat(chat.id));
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'lsb-history-del';
+      del.title = 'Delete chat';
+      del.innerHTML = ICONS.close;
+      del.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        state.chatHistory = state.chatHistory.filter((c) => c.id !== chat.id);
+        await saveGlobal('lsb_chat_history', state.chatHistory);
+        if (state.drawerChat.id === chat.id) {
+          state.drawerChat.id = null;
+        }
+        renderChatHistoryList();
+      });
+
+      item.append(main, del);
+      ui.historyList.appendChild(item);
+    }
+  }
+
+  function openSavedChat(chatId) {
+    const found = state.chatHistory.find((c) => c.id === chatId);
+    if (!found) return;
+    abortDrawerStream();
+    state.drawerChat.id = found.id;
+    state.drawerChat.messages = (found.messages || []).map((m) => ({
+      role: m.role,
+      content: m.content || '',
+      display: m.display || m.content || ''
+    }));
+    toggleChatHistoryPanel(false);
+    updateTutorEmptyState();
+    renderChatThread(ui.drawerChat, state.drawerChat.messages, {
+      onFollowUp: (val) => sendDrawerAiMessage(val, val),
+      onPinAnswer: (answerText) => {
+        const aRect = anchorEl.getBoundingClientRect();
+        const py = Math.max(16, -aRect.top + 90);
+        const clean = answerText.replace(/```genui[\s\S]*?```/g, '').trim();
+        createPinAt(24, py, clean, '#38bdf8', true);
+        showToast('Pinned answer to page');
+      }
+    });
+    renderChatHistoryList();
+  }
+
   function sendDrawerAiMessage(promptText, displayLabel) {
     abortDrawerStream();
-    if (ui.drawerStarters) ui.drawerStarters.style.display = 'none';
+    if (state.drawerChat.historyOpen) toggleChatHistoryPanel(false);
     const msgs = state.drawerChat.messages;
     if (msgs.length >= 2 && msgs[msgs.length - 1].role === 'assistant' && !msgs[msgs.length - 1].content.trim()) {
       msgs.splice(-2, 2);
@@ -2327,6 +2546,8 @@ def double (n : Nat) : Nat :=
     state.drawerChat.messages.push({ role: 'user', content: promptText, display: displayLabel || promptText });
     const assistantMsg = { role: 'assistant', content: '' };
     state.drawerChat.messages.push(assistantMsg);
+    updateTutorEmptyState();
+    persistCurrentDrawerChat();
 
     const nodes = renderChatThread(ui.drawerChat, state.drawerChat.messages, {
       onFollowUp: (val) => sendDrawerAiMessage(val, val),
@@ -2388,6 +2609,7 @@ def double (n : Nat) : Nat :=
         );
       } else {
         activeBubble.actionsEl.style.display = 'flex';
+        persistCurrentDrawerChat();
       }
     });
 
@@ -2406,6 +2628,7 @@ def double (n : Nat) : Nat :=
           renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
         } else {
           activeBubble.actionsEl.style.display = 'flex';
+          persistCurrentDrawerChat();
         }
         try { port.disconnect(); } catch (_) {}
         state.drawerChat.port = null;
@@ -2416,6 +2639,7 @@ def double (n : Nat) : Nat :=
           activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
         } else {
           activeBubble.actionsEl.style.display = 'flex';
+          persistCurrentDrawerChat();
         }
         try { port.disconnect(); } catch (_) {}
         state.drawerChat.port = null;
@@ -2735,6 +2959,9 @@ def double (n : Nat) : Nat :=
     await loadAllState();
     applyTheme(state.theme);
     applyDrawerWidth(state.drawerWidth, false);
+    updateSandboxThemeBtn();
+    updateTutorEmptyState();
+    renderChatHistoryList();
     renderAllStrokes();
     renderAllPins();
     restoreAllHighlights();
@@ -2742,20 +2969,21 @@ def double (n : Nat) : Nat :=
     updateReadingProgress();
   })();
 
-  // ---------------- Refined Professional UI Styles (Linear / Vercel / Cursor Aesthetic) ----------------
+  // ---------------- Pitch-Black ChatGPT-Inspired OLED UI Styles ----------------
   function getUiStyles() {
     return `
       :host {
         color-scheme: dark;
-        --bg-base: #0a0c10;
-        --bg-panel: #101218;
-        --bg-surface: #161922;
-        --bg-hover: #1e222e;
-        --border: rgba(255, 255, 255, 0.085);
-        --border-hover: rgba(255, 255, 255, 0.18);
-        --text-1: #f4f4f5;
-        --text-2: #a1a1aa;
-        --text-3: #71717a;
+        --bg-base: #000000;
+        --bg-panel: #000000;
+        --bg-surface: #121212;
+        --bg-elevated: #1a1a1a;
+        --bg-hover: #222222;
+        --border: rgba(255, 255, 255, 0.08);
+        --border-hover: rgba(255, 255, 255, 0.16);
+        --text-1: #f5f5f5;
+        --text-2: #a3a3a3;
+        --text-3: #737373;
         --accent: #38bdf8;
         --accent-soft: rgba(56, 189, 248, 0.14);
         --mono: "DejaVu Sans Mono", "Droid Sans Mono", "Cascadia Code", Consolas, monospace;
@@ -2789,10 +3017,10 @@ def double (n : Nat) : Nat :=
       }
       .lsb-dock, .lsb-draw-subbar {
         pointer-events: auto;
-        background: rgba(16, 18, 24, 0.92);
+        background: rgba(10, 10, 10, 0.92);
         backdrop-filter: blur(14px);
         border: 1px solid var(--border-hover);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
         border-radius: 12px;
         padding: 4px 5px;
         display: flex; align-items: center; gap: 2px;
@@ -2951,54 +3179,74 @@ def double (n : Nat) : Nat :=
       .lsb-chip:hover { background: var(--bg-hover); border-color: var(--border-hover); }
 
       /* Chat Thread */
-      .lsb-pop-chat, .lsb-drawer-chat { display: flex; flex-direction: column; gap: 14px; }
-      .lsb-drawer-chat { flex: 1; overflow-y: auto; padding: 4px 4px 12px 0; }
+      .lsb-pop-chat, .lsb-drawer-chat { display: flex; flex-direction: column; gap: 16px; }
+      .lsb-drawer-chat { flex: 1; overflow-y: auto; padding: 12px 14px 16px 14px; min-height: 0; }
 
       .lsb-msg-user { display: flex; justify-content: flex-end; }
       .lsb-user-bubble {
-        background: #1d212b; color: var(--text-1);
-        border: 1px solid rgba(255, 255, 255, 0.11);
-        border-radius: 10px 10px 3px 10px; padding: 8px 12px;
-        font-size: 13px; max-width: 86%; line-height: 1.5;
+        background: #212121; color: var(--text-1);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 18px 18px 4px 18px; padding: 9px 14px;
+        font-size: 13.3px; max-width: 84%; line-height: 1.5;
       }
       .lsb-ai-bubble {
         background: transparent;
         border-bottom: 1px solid var(--border);
-        padding: 2px 2px 12px 2px;
-        font-size: 13.4px; line-height: 1.64; color: #e4e4e7;
+        padding: 2px 2px 14px 2px;
+        font-size: 13.5px; line-height: 1.66; color: #ededed;
       }
       .lsb-ai-actions {
         display: flex; gap: 6px; margin-top: 10px;
       }
       .lsb-mini-act {
         background: transparent; color: var(--text-2);
-        border: 1px solid var(--border); border-radius: 6px;
-        padding: 4px 8px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+        border: 1px solid var(--border); border-radius: 999px;
+        padding: 4px 10px; font-size: 11.5px; font-weight: 500; cursor: pointer;
         display: inline-flex; align-items: center; gap: 5px;
         transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
       }
       .lsb-mini-act:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-hover); }
+      .lsb-mini-act.active { background: var(--bg-elevated); color: var(--text-1); border-color: var(--border-hover); }
 
-      /* Chat Input Bar */
+      /* ChatGPT-Style Rounded Pill Composer */
       .lsb-pop-foot, .lsb-drawer-form {
-        display: flex; gap: 7px; padding: 10px 12px;
-        background: var(--bg-panel); border-top: 1px solid var(--border);
+        display: flex; padding: 10px 12px 12px 12px;
+        background: var(--bg-panel);
       }
-      .lsb-pop-input, .lsb-drawer-input, .lsb-search-input {
-        flex: 1; background: var(--bg-base); color: var(--text-1);
-        border: 1px solid var(--border-hover); border-radius: 8px;
-        padding: 8px 11px; font-size: 13px; outline: none;
+      .lsb-pop-foot { border-top: 1px solid var(--border); padding: 9px 10px; }
+      .lsb-composer-pill {
+        display: flex; align-items: center; gap: 8px; width: 100%;
+        background: #1b1b1b;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 999px;
+        padding: 5px 6px 5px 16px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      .lsb-composer-pill:focus-within {
+        border-color: rgba(255, 255, 255, 0.28);
+        background: #202020;
+      }
+      .lsb-pop-input, .lsb-drawer-input {
+        flex: 1; background: transparent; color: var(--text-1);
+        border: none; padding: 6px 0; font-size: 13.5px; outline: none; min-width: 0;
+      }
+      .lsb-search-input {
+        flex: 1; background: var(--bg-surface); color: var(--text-1);
+        border: 1px solid var(--border-hover); border-radius: 999px;
+        padding: 7px 13px; font-size: 12.8px; outline: none;
         transition: border-color 0.14s ease;
       }
-      .lsb-pop-input:focus, .lsb-drawer-input:focus, .lsb-search-input:focus { border-color: var(--accent); }
-      .lsb-pop-input::placeholder, .lsb-drawer-input::placeholder { color: var(--text-3); }
+      .lsb-search-input:focus { border-color: rgba(255, 255, 255, 0.3); }
+      .lsb-pop-input::placeholder, .lsb-drawer-input::placeholder, .lsb-search-input::placeholder { color: var(--text-3); }
       .lsb-send-btn {
-        background: var(--text-1); color: #09090b;
-        border: none; border-radius: 8px; width: 36px; height: 36px;
+        background: #ffffff; color: #000000;
+        border: none; border-radius: 50%; width: 32px; height: 32px;
         display: inline-flex; align-items: center; justify-content: center;
-        cursor: pointer; flex-shrink: 0; transition: opacity 0.12s ease;
+        cursor: pointer; flex-shrink: 0;
+        transition: transform 0.12s ease, opacity 0.12s ease;
       }
-      .lsb-send-btn:hover { opacity: 0.88; }
+      .lsb-send-btn:hover { opacity: 0.88; transform: scale(1.03); }
 
       .lsb-pop-links {
         display: flex; align-items: center; justify-content: space-between;
@@ -3309,15 +3557,122 @@ def double (n : Nat) : Nat :=
       .lsb-dtab:hover { color: var(--text-1); }
       .lsb-dtab.active { color: var(--text-1); border-bottom-color: var(--text-1); font-weight: 600; }
 
-      .lsb-drawer-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
-      .lsb-pane { display: none; flex-direction: column; flex: 1; overflow-y: auto; padding: 14px; gap: 12px; }
+      .lsb-drawer-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; background: #000000; }
+      .lsb-pane { display: none; flex-direction: column; flex: 1; overflow-y: auto; padding: 14px; gap: 12px; background: #000000; }
       .lsb-pane.active { display: flex; }
-      .lsb-pane[data-pane="ai"] { overflow: hidden; padding-bottom: 0; }
-      .lsb-pane[data-pane="ai"] .lsb-drawer-form { margin: 0 -14px; }
+
+      /* Tutor Pane: ChatGPT Centered Empty State -> Docked Conversation */
+      .lsb-pane[data-pane="ai"] { padding: 0; gap: 0; overflow: hidden; }
+      .lsb-ai-toolbar {
+        padding: 9px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+        background: #000000;
+      }
+      .lsb-ai-toolbar-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .lsb-hist-badge {
+        min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12); color: var(--text-1);
+        font-size: 10px; font-weight: 600;
+        align-items: center; justify-content: center;
+      }
+
+      .lsb-history-panel {
+        flex-direction: column; max-height: 44%; border-bottom: 1px solid var(--border-hover);
+        background: #080808; flex-shrink: 0; overflow: hidden;
+      }
+      .lsb-history-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 8px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase;
+        letter-spacing: 0.05em; color: var(--text-3);
+        border-bottom: 1px solid var(--border);
+      }
+      .lsb-history-clear-all {
+        background: none; border: none; color: var(--text-3); font-size: 11px;
+        cursor: pointer; padding: 2px 4px; text-transform: none; letter-spacing: 0;
+      }
+      .lsb-history-clear-all:hover { color: #fb7185; }
+      .lsb-history-list {
+        overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px;
+      }
+      .lsb-history-empty {
+        text-align: center; color: var(--text-3); font-size: 12px; padding: 16px 12px; line-height: 1.5;
+      }
+      .lsb-history-item {
+        display: flex; align-items: center; gap: 6px; border-radius: 8px;
+        padding: 2px 4px 2px 0; transition: background 0.12s ease;
+      }
+      .lsb-history-item:hover { background: #161616; }
+      .lsb-history-item.active { background: #1a1a1a; }
+      .lsb-history-main {
+        flex: 1; min-width: 0; text-align: left; background: none; border: none;
+        padding: 6px 8px; cursor: pointer; display: flex; flex-direction: column; gap: 2px;
+      }
+      .lsb-history-title {
+        font-size: 12.5px; font-weight: 500; color: var(--text-1);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .lsb-history-meta {
+        font-size: 10.8px; color: var(--text-3);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .lsb-history-del {
+        background: none; border: none; color: var(--text-3); cursor: pointer;
+        width: 24px; height: 24px; border-radius: 6px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center; opacity: 0.5;
+      }
+      .lsb-history-item:hover .lsb-history-del { opacity: 1; }
+      .lsb-history-del:hover { background: rgba(255, 255, 255, 0.08); color: #fb7185; }
+
+      .lsb-ai-stage {
+        flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+        background: #000000;
+      }
+      .lsb-ai-hero {
+        display: none; flex-direction: column; align-items: center; text-align: center; gap: 8px;
+      }
+      .lsb-hero-ctx {
+        font-size: 11px; font-weight: 500; color: var(--text-3);
+        background: #121212; border: 1px solid var(--border);
+        border-radius: 999px; padding: 3px 10px; max-width: 90%;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .lsb-hero-title {
+        margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.025em;
+        color: #f5f5f5; line-height: 1.25;
+      }
+      .lsb-drawer-starters {
+        display: none; flex-wrap: wrap; justify-content: center; gap: 7px;
+        max-width: 560px; width: 100%;
+      }
+      .lsb-starter-pill {
+        background: #121212; color: var(--text-2); border: 1px solid var(--border);
+        border-radius: 999px; padding: 6px 13px; font-size: 12px; font-weight: 500;
+        cursor: pointer; transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      }
+      .lsb-starter-pill:hover {
+        background: #1e1e1e; color: var(--text-1); border-color: var(--border-hover);
+      }
+
+      /* Empty state: centered hero + pill composer + suggestion pills */
+      .lsb-pane[data-pane="ai"].is-empty .lsb-ai-stage {
+        justify-content: center; align-items: center;
+        padding: 0 20px 36px 20px; gap: 18px;
+      }
+      .lsb-pane[data-pane="ai"].is-empty .lsb-ai-hero { display: flex; }
+      .lsb-pane[data-pane="ai"].is-empty .lsb-drawer-chat { display: none; }
+      .lsb-pane[data-pane="ai"].is-empty .lsb-drawer-form {
+        width: 100%; max-width: 560px; padding: 0; border-top: none; background: transparent;
+      }
+      .lsb-pane[data-pane="ai"].is-empty .lsb-drawer-starters { display: flex; }
+
+      /* Active chat state: composer cleanly docked at bottom */
+      .lsb-pane[data-pane="ai"]:not(.is-empty) .lsb-drawer-form {
+        border-top: 1px solid var(--border); flex-shrink: 0;
+      }
+
       .lsb-pane[data-pane="sandbox"] { padding: 0; gap: 0; overflow: hidden; }
       .lsb-sandbox-bar {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        padding: 8px 12px; background: var(--bg-surface);
+        padding: 8px 12px; background: #0a0a0a;
         border-bottom: 1px solid var(--border); flex-shrink: 0;
       }
       .lsb-sandbox-status {
@@ -3334,17 +3689,6 @@ def double (n : Nat) : Nat :=
       .lsb-pane-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .lsb-pane-hint { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .lsb-pane-hint strong { color: var(--text-2); font-weight: 500; }
-
-      .lsb-drawer-starters { display: flex; flex-direction: column; gap: 7px; margin-top: 6px; }
-      .lsb-starter-card {
-        text-align: left; background: var(--bg-surface); border: 1px solid var(--border);
-        border-radius: 9px; padding: 10px 12px; cursor: pointer;
-        display: flex; flex-direction: column; gap: 2px;
-        transition: background 0.12s ease, border-color 0.12s ease;
-      }
-      .lsb-starter-card strong { font-size: 12.8px; font-weight: 600; color: var(--text-1); }
-      .lsb-starter-card span { font-size: 11.8px; color: var(--text-3); }
-      .lsb-starter-card:hover { background: var(--bg-hover); border-color: var(--border-hover); }
 
       .lsb-item-card {
         background: var(--bg-surface); border: 1px solid var(--border); border-radius: 9px;
@@ -3402,9 +3746,9 @@ def double (n : Nat) : Nat :=
       }
       .lsb-toast {
         position: fixed; left: 50%; bottom: 68px; transform: translateX(-50%) translateY(10px);
-        background: #161922; color: var(--text-1); border: 1px solid var(--border-hover);
-        border-radius: 8px; padding: 7px 14px; font-size: 12.3px; font-weight: 500;
-        box-shadow: 0 12px 30px rgba(0,0,0,0.55);
+        background: #141414; color: var(--text-1); border: 1px solid var(--border-hover);
+        border-radius: 999px; padding: 7px 15px; font-size: 12.3px; font-weight: 500;
+        box-shadow: 0 12px 30px rgba(0,0,0,0.75);
         opacity: 0; pointer-events: none; transition: opacity 0.16s ease, transform 0.16s ease;
         z-index: 40;
       }
