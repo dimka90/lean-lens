@@ -221,4 +221,33 @@ test('genui.renderMarkdownHtml escapes raw HTML/XSS while preserving formatting'
   assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
 });
 
+// 5. Live Lean 4 Sandbox tests
+test('genui.buildPlaygroundUrl encodes code and respects dark/light themes', () => {
+  const darkUrl = genui.buildPlaygroundUrl('def f (x : Nat) := x + 1', 'dark');
+  assert.ok(darkUrl.startsWith('https://live.lean-lang.org/?theme=dark&wordWrap=true#code='));
+  assert.ok(darkUrl.includes('%28') && darkUrl.includes('%29'), 'Escapes parentheses for lean4web URL safety');
+  assert.equal(decodeURIComponent(darkUrl.split('#code=')[1]), 'def f (x : Nat) := x + 1');
+
+  const sepiaUrl = genui.buildPlaygroundUrl('#eval 42', 'sepia');
+  assert.ok(sepiaUrl.startsWith('https://live.lean-lang.org/?theme=dark&wordWrap=true#code='));
+
+  const lightUrl = genui.buildPlaygroundUrl('#eval 42', 'light');
+  assert.ok(lightUrl.startsWith('https://live.lean-lang.org/?theme=light&wordWrap=true#code='));
+});
+
+test('genui adds Run button only to Lean 4 code blocks and not Rust/Go/TS blocks', () => {
+  assert.equal(genui.isLeanLang('lean'), true);
+  assert.equal(genui.isLeanLang('Lean 4'), true);
+  assert.equal(genui.isLeanLang('lean4'), true);
+  assert.equal(genui.isLeanLang('rust'), false);
+  assert.equal(genui.isLeanLang('go'), false);
+  assert.equal(genui.isLeanLang('ts'), false);
+
+  const md = '```lean\n#eval 1 + 2\n```\n\n```rust\nfn main() {}\n```\n\n```go\npackage main\n```';
+  const html = genui.renderMarkdownHtml(md);
+  const runMatches = html.match(/data-lsb-run="/g) || [];
+  assert.equal(runMatches.length, 1, 'Expected exactly 1 Run button (only on the Lean block)');
+  assert.ok(html.includes('lsb-code-run-btn'));
+});
+
 console.log(`\nAll ${passed} tests passed!`);
