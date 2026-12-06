@@ -1,7 +1,6 @@
 /* ==========================================================================
-   Lean Lens — Safe Generative UI (GenUI) Parser, Markdown & Widget Renderer
-   MV3 CSP-safe: renders typed interactive UI widgets from ```genui JSON
-   blocks with zero eval() or arbitrary script execution.
+   Lean Lens — Safe Generative UI (GenUI) Parser, Syntax Highlighter,
+   Markdown & Interactive Widget Renderer (MV3 CSP-safe, zero eval).
    ========================================================================== */
 (function (root) {
   'use strict';
@@ -13,6 +12,166 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  // ---------------- Lightweight Safe Syntax Highlighter ----------------
+  const LANG_RULES = {
+    lean: {
+      comment: /--[^\n]*|\/-[\s\S]*?-\//,
+      string: /s?"(?:\\.|[^"\\])*"/,
+      command: /#(?:eval|check|print|reduce|guard_msgs|synth|help)\b/,
+      keyword: /\b(?:def|inductive|structure|where|match|with|theorem|lemma|example|by|if|then|else|let|in|fun|do|return|import|namespace|end|open|deriving|class|instance|partial|abbrev|variable|section|have|show|from|for|while|mut|set_option|universe|export|private|protected|noncomputable|unsafe|mutual)\b/,
+      tactic: /\b(?:rfl|simp|omega|rw|intro|intros|apply|exact|cases|induction|split|unfold|dsimp|constructor|sorry|decide|ring|linarith|aesop|trivial|assumption|contradiction|rcases|obtain|refine|calc)\b/,
+      builtin: /\b(?:Nat|Int|Bool|String|Float|Char|Option|Except|List|Array|Unit|Empty|IO|Type|Prop|Sort|Repr|ToString|BEq|Ord|Add|Sub|Mul|Div|Decidable|Functor|Applicative|Monad|Fin|Vector|Prod|Sum|true|false|some|none|ok|error)\b/,
+      pascal: /\b[A-Z][A-Za-z0-9_']*\b/,
+      number: /\b\d+(?:\.\d+)?\b/,
+      symbol: /:=|=>|→|->|←|<-|∀|∃|λ|≤|>=|<=|≥|≠|::|\+\+|\||⟨|⟩|·/
+    },
+    go: {
+      comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
+      string: /`[^`]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
+      keyword: /\b(?:func|type|struct|interface|return|if|else|for|range|switch|case|default|package|import|var|const|defer|go|chan|select|map|break|continue|fallthrough|goto)\b/,
+      builtin: /\b(?:int|int8|int16|int32|int64|uint|uint8|uint16|uint32|uint64|uintptr|float32|float64|string|bool|byte|rune|error|any|comparable|true|false|nil|make|new|len|cap|append|copy|delete|panic|recover)\b/,
+      pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
+      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
+      symbol: /:=|<-|==|!=|<=|>=|&&|\|\|/
+    },
+    ts: {
+      comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
+      string: /`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
+      keyword: /\b(?:type|interface|function|const|let|var|return|if|else|switch|case|default|class|extends|implements|new|async|await|export|import|from|as|typeof|keyof|readonly|enum|try|catch|finally|throw|in|of|public|private|protected)\b/,
+      builtin: /\b(?:string|number|boolean|void|never|unknown|any|object|bigint|symbol|Array|Record|Partial|Promise|Map|Set|true|false|null|undefined)\b/,
+      pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
+      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
+      symbol: /=>|===|!==|==|!=|<=|>=|\|\||&&|\?\?|\|/
+    },
+    solidity: {
+      comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
+      string: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
+      keyword: /\b(?:pragma|solidity|contract|interface|library|abstract|function|constructor|struct|enum|mapping|event|error|modifier|require|revert|assert|returns|return|public|private|internal|external|view|pure|payable|memory|storage|calldata|immutable|constant|if|else|for|while|emit|indexed|virtual|override|using|is)\b/,
+      builtin: /\b(?:uint|uint8|uint16|uint32|uint64|uint128|uint256|int|int256|address|bool|string|bytes|bytes32|msg|block|tx|true|false)\b/,
+      pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
+      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
+      symbol: /=>|==|!=|<=|>=|&&|\|\|/
+    }
+  };
+
+  function resolveLangKey(rawLang) {
+    const l = String(rawLang || '').toLowerCase().trim();
+    if (!l || l === 'lean' || l === 'lean4' || l === 'lean 4') return 'lean';
+    if (l === 'go' || l === 'golang') return 'go';
+    if (l === 'ts' || l === 'tsx' || l === 'typescript' || l === 'js' || l === 'jsx' || l === 'javascript') return 'ts';
+    if (l === 'sol' || l === 'solidity') return 'solidity';
+    return 'lean';
+  }
+
+  function displayLangLabel(rawLang) {
+    const l = String(rawLang || '').toLowerCase().trim();
+    if (!l) return 'code';
+    if (l === 'lean' || l === 'lean4' || l === 'lean 4') return 'lean 4';
+    if (l === 'ts' || l === 'typescript') return 'typescript';
+    if (l === 'js' || l === 'javascript') return 'javascript';
+    if (l === 'go' || l === 'golang') return 'go';
+    if (l === 'sol' || l === 'solidity') return 'solidity';
+    return l;
+  }
+
+  function highlightLineHtml(line, langKey) {
+    const rules = LANG_RULES[langKey] || LANG_RULES.lean;
+    const tokenOrder = ['comment', 'string', 'command', 'keyword', 'tactic', 'builtin', 'pascal', 'number', 'symbol']
+      .filter((k) => rules[k]);
+
+    const combined = new RegExp(
+      tokenOrder.map((k) => `(?<${k}>${rules[k].source})`).join('|'),
+      'g'
+    );
+
+    let out = '';
+    let lastIdx = 0;
+    let m;
+
+    while ((m = combined.exec(line)) !== null) {
+      if (m.index > lastIdx) {
+        out += escapeHtml(line.slice(lastIdx, m.index));
+      }
+      const matched = m[0];
+      let cls = '';
+      for (const k of tokenOrder) {
+        if (m.groups && m.groups[k] !== undefined) {
+          cls = `tok-${k}`;
+          break;
+        }
+      }
+      out += cls ? `<span class="${cls}">${escapeHtml(matched)}</span>` : escapeHtml(matched);
+      lastIdx = combined.lastIndex;
+    }
+
+    if (lastIdx < line.length) {
+      out += escapeHtml(line.slice(lastIdx));
+    }
+    return out || ' ';
+  }
+
+  function buildHighlightedCodeHtml(rawCode, rawLang) {
+    const langKey = resolveLangKey(rawLang);
+    const lines = String(rawCode || '').replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+    const showLineNums = lines.length >= 2;
+    const rows = lines.map((line, i) => {
+      const highlighted = highlightLineHtml(line, langKey);
+      if (showLineNums) {
+        return `<span class="lsb-code-line"><span class="lsb-ln">${i + 1}</span><span class="lsb-lc">${highlighted}</span></span>`;
+      }
+      return `<span class="lsb-code-line single"><span class="lsb-lc">${highlighted}</span></span>`;
+    });
+    return { html: rows.join('\n'), lineCount: lines.length };
+  }
+
+  const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+  const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+  function createCodeCardEl(rawCode, rawLang, onCopy) {
+    const wrap = document.createElement('div');
+    wrap.className = 'lsb-code-card';
+
+    const { html, lineCount } = buildHighlightedCodeHtml(rawCode, rawLang);
+    const label = displayLangLabel(rawLang);
+
+    const head = document.createElement('div');
+    head.className = 'lsb-code-head';
+
+    const left = document.createElement('div');
+    left.className = 'lsb-code-head-left';
+    left.innerHTML = `<span class="lsb-code-lang-pill">${escapeHtml(label)}</span>` +
+      (lineCount >= 2 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '');
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'lsb-code-copy-btn';
+    copyBtn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
+    copyBtn.addEventListener('click', () => {
+      if (typeof onCopy === 'function') {
+        onCopy(rawCode);
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(rawCode).catch(() => {});
+      }
+      copyBtn.innerHTML = `${CHECK_SVG}<span>Copied</span>`;
+      copyBtn.classList.add('copied');
+      setTimeout(() => {
+        copyBtn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
+        copyBtn.classList.remove('copied');
+      }, 1400);
+    });
+
+    head.append(left, copyBtn);
+
+    const pre = document.createElement('pre');
+    pre.className = 'lsb-code-block';
+    const code = document.createElement('code');
+    code.innerHTML = html;
+    pre.appendChild(code);
+
+    wrap.append(head, pre);
+    return wrap;
   }
 
   /**
@@ -38,14 +197,12 @@
       if (parsed && typeof parsed === 'object' && parsed.type) {
         segments.push({ type: 'genui', spec: parsed, raw: jsonStr });
       } else {
-        // Fallback: if model emitted invalid JSON, keep readable text rather than crashing
         segments.push({ type: 'markdown', content: '```json\n' + jsonStr + '\n```' });
       }
       lastIndex = fenceRegex.lastIndex;
     }
 
     const tail = text.slice(lastIndex);
-    // Detect an unclosed ```genui block currently streaming in
     const openIdx = tail.search(/```genui(?:\s|\n|$)/);
     if (openIdx !== -1) {
       const before = tail.slice(0, openIdx).trim();
@@ -63,7 +220,6 @@
     try {
       return JSON.parse(str);
     } catch (_) {
-      // Tolerate trailing commas occasionally emitted by LLMs
       try {
         const cleaned = str.replace(/,\s*([}\]])/g, '$1');
         return JSON.parse(cleaned);
@@ -74,15 +230,16 @@
   }
 
   /**
-   * Minimal, XSS-safe Markdown-to-HTML renderer for tutor explanations.
+   * XSS-safe Markdown-to-HTML renderer (used for inline cards & unit tests).
+   * Handles headings, horizontal rules (---), blockquotes, lists, bold, italic,
+   * inline code, and syntax-highlighted fenced code blocks.
    */
   function renderMarkdownHtml(md) {
     const src = String(md || '').replace(/\r\n/g, '\n');
-    // Extract fenced code blocks first so inline formatting never touches code
     const codeBlocks = [];
-    const placeholderSrc = src.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const placeholderSrc = src.replace(/```([a-zA-Z0-9_ -]*)\n([\s\S]*?)```/g, (_, lang, code) => {
       const idx = codeBlocks.length;
-      codeBlocks.push({ lang: lang || '', code: code.replace(/\n$/, '') });
+      codeBlocks.push({ lang: (lang || '').trim(), code: code.replace(/\n$/, '') });
       return `\u0000CODEBLOCK_${idx}\u0000`;
     });
 
@@ -98,32 +255,46 @@
 
     function inlineFmt(line) {
       let s = escapeHtml(line);
-      // Inline code
       s = s.replace(/`([^`]+)`/g, '<code class="lsb-inline-code">$1</code>');
-      // Bold
       s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-      // Italic
       s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
       return s;
     }
 
     for (const rawLine of lines) {
-      const line = rawLine;
-      const trimmed = line.trim();
+      const trimmed = rawLine.trim();
 
       const cbMatch = trimmed.match(/^\u0000CODEBLOCK_(\d+)\u0000$/);
       if (cbMatch) {
         closeLists();
         const block = codeBlocks[Number(cbMatch[1])];
-        const langBadge = block.lang ? `<span class="lsb-code-lang">${escapeHtml(block.lang)}</span>` : '';
+        const { html, lineCount } = buildHighlightedCodeHtml(block.code, block.lang);
+        const label = displayLangLabel(block.lang);
+        const encoded = encodeURIComponent(block.code);
         out.push(
-          `<div class="lsb-code-wrap">${langBadge}<pre class="lsb-code-block"><code>${escapeHtml(block.code)}</code></pre></div>`
+          `<div class="lsb-code-card">` +
+            `<div class="lsb-code-head">` +
+              `<div class="lsb-code-head-left">` +
+                `<span class="lsb-code-lang-pill">${escapeHtml(label)}</span>` +
+                (lineCount >= 2 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '') +
+              `</div>` +
+              `<button type="button" class="lsb-code-copy-btn" data-lsb-copy="${encoded}">${COPY_SVG}<span>Copy</span></button>` +
+            `</div>` +
+            `<pre class="lsb-code-block"><code>${html}</code></pre>` +
+          `</div>`
         );
         continue;
       }
 
       if (!trimmed) {
         closeLists();
+        continue;
+      }
+
+      // Horizontal rules (`---`, `***`, `___`)
+      if (/^(?:-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+        closeLists();
+        out.push('<hr class="lsb-md-hr" />');
         continue;
       }
 
@@ -167,9 +338,6 @@
 
   /**
    * Render a full AI message (markdown + live interactive GenUI widgets) into a container.
-   * @param {HTMLElement} container
-   * @param {string} rawText
-   * @param {{ onUserSubmit?: (msg: string) => void, onCopy?: (txt: string) => void }} callbacks
    */
   function renderMessageInto(container, rawText, callbacks = {}) {
     container.textContent = '';
@@ -180,11 +348,24 @@
         const div = document.createElement('div');
         div.className = 'lsb-md';
         div.innerHTML = renderMarkdownHtml(seg.content);
+        // Wire interactive copy buttons inside rendered code blocks
+        div.querySelectorAll('[data-lsb-copy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const raw = decodeURIComponent(btn.dataset.lsbCopy || '');
+            if (typeof callbacks.onCopy === 'function') callbacks.onCopy(raw);
+            btn.innerHTML = `${CHECK_SVG}<span>Copied</span>`;
+            btn.classList.add('copied');
+            setTimeout(() => {
+              btn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
+              btn.classList.remove('copied');
+            }, 1400);
+          });
+        });
         container.appendChild(div);
       } else if (seg.type === 'genui_streaming') {
         const loader = document.createElement('div');
         loader.className = 'lsb-genui-card lsb-genui-loading';
-        loader.innerHTML = '<span class="lsb-spinner"></span><span>Building interactive widget...</span>';
+        loader.innerHTML = '<span class="lsb-spinner"></span><span>Preparing interactive card...</span>';
         container.appendChild(loader);
       } else if (seg.type === 'genui') {
         const widget = buildWidget(seg.spec, callbacks);
@@ -204,7 +385,7 @@
         return buildCompareWidget(spec, callbacks);
       case 'stepper':
       case 'trace':
-        return buildStepperWidget(spec);
+        return buildStepperWidget(spec, callbacks);
       case 'quiz':
         return buildQuizWidget(spec, callbacks);
       case 'diagram':
@@ -215,14 +396,23 @@
     }
   }
 
-  // ---- Widget 1: Interactive User-Input / Choice Card (`prompt_input`) ----
+  // ---- Widget 1: Guided Next-Step / User-Input Card (`prompt_input`) ----
   function buildPromptInputWidget(spec, callbacks) {
+    const hasOptions = Array.isArray(spec.options) && spec.options.length > 0;
+    const mode = spec.mode || (hasOptions ? 'single' : 'text');
+
+    // Avoid rendering a confusing vague empty input box when the model forgot options AND subtitle
+    if (!hasOptions && mode === 'text' && !spec.subtitle && (!spec.title || spec.title.length < 22)) {
+      return null;
+    }
+
     const card = document.createElement('div');
     card.className = 'lsb-genui-card lsb-genui-prompt';
 
     const header = document.createElement('div');
     header.className = 'lsb-genui-head';
-    header.innerHTML = `<span class="lsb-genui-tag">Interactive Prompt</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Your turn')}</span>`;
+    const tagLabel = hasOptions ? 'Next step' : 'Try it';
+    header.innerHTML = `<span class="lsb-genui-tag">${tagLabel}</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Continue')}</span>`;
     card.appendChild(header);
 
     if (spec.subtitle) {
@@ -232,7 +422,6 @@
       card.appendChild(sub);
     }
 
-    const mode = spec.mode || (Array.isArray(spec.options) && spec.options.length ? 'single' : 'text');
     let submitted = false;
     const selectedMulti = new Set();
 
@@ -243,14 +432,14 @@
       card.classList.add('lsb-genui-submitted');
       const status = document.createElement('div');
       status.className = 'lsb-genui-sent';
-      status.textContent = `Sent: "${cleaned}"`;
+      status.textContent = `Sent: ${cleaned}`;
       card.appendChild(status);
       if (typeof callbacks.onUserSubmit === 'function') {
         callbacks.onUserSubmit(cleaned);
       }
     }
 
-    if (Array.isArray(spec.options) && spec.options.length > 0) {
+    if (hasOptions) {
       const optWrap = document.createElement('div');
       optWrap.className = 'lsb-genui-options';
 
@@ -288,16 +477,14 @@
         sendMulti.className = 'lsb-genui-primary-btn';
         sendMulti.textContent = spec.submitLabel || 'Send Selected';
         sendMulti.addEventListener('click', () => {
-          if (selectedMulti.size > 0) {
-            fireSubmit(Array.from(selectedMulti).join('; '));
-          }
+          if (selectedMulti.size > 0) fireSubmit(Array.from(selectedMulti).join('; '));
         });
         card.appendChild(sendMulti);
       }
     }
 
-    // Inline text/code input (always shown for `text` mode or when `allowCustom` != false)
-    if (mode === 'text' || spec.allowCustom !== false) {
+    // Show inline text box ONLY for dedicated `text` exercises (or explicit allowCustom === true with no options)
+    if (mode === 'text' || (!hasOptions && spec.allowCustom === true)) {
       const form = document.createElement('form');
       form.className = 'lsb-genui-input-row';
 
@@ -305,12 +492,13 @@
       if (!spec.multiline) input.type = 'text';
       else input.rows = 2;
       input.className = 'lsb-genui-text-input';
-      input.placeholder = spec.placeholder || (mode === 'text' ? 'Type your answer or code here...' : 'Or type your own reply...');
+      input.placeholder = spec.placeholder || 'Type your answer or Lean code...';
+      input.addEventListener('keydown', (e) => e.stopPropagation());
 
       const btn = document.createElement('button');
       btn.type = 'submit';
       btn.className = 'lsb-genui-primary-btn';
-      btn.textContent = spec.submitLabel || 'Send';
+      btn.textContent = spec.submitLabel || 'Submit';
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -321,15 +509,14 @@
         }
       });
 
-      form.appendChild(input);
-      form.appendChild(btn);
+      form.append(input, btn);
       card.appendChild(form);
     }
 
     return card;
   }
 
-  // ---- Widget 2: Side-by-Side Language Comparison (`compare`) ----
+  // ---- Widget 2: Multi-Language Code Compare Card (`compare`) ----
   function buildCompareWidget(spec, callbacks) {
     const tabs = Array.isArray(spec.tabs) ? spec.tabs : [];
     if (!tabs.length) return buildFallbackWidget(spec);
@@ -348,42 +535,22 @@
     const body = document.createElement('div');
     body.className = 'lsb-genui-compare-body';
 
-    let activeIdx = 0;
-
     function renderTab(idx) {
-      activeIdx = idx;
       tabBar.querySelectorAll('button').forEach((b, i) => {
         b.classList.toggle('active', i === idx);
       });
       const t = tabs[idx];
       body.textContent = '';
 
-      const pre = document.createElement('pre');
-      pre.className = 'lsb-code-block';
-      const code = document.createElement('code');
-      code.textContent = t.code || '';
-      pre.appendChild(code);
-      body.appendChild(pre);
+      const codeCard = createCodeCardEl(t.code || '', t.lang || 'lean', callbacks.onCopy);
+      body.appendChild(codeCard);
 
-      const foot = document.createElement('div');
-      foot.className = 'lsb-genui-compare-foot';
-
-      const note = document.createElement('span');
-      note.className = 'lsb-genui-note';
-      note.textContent = t.note || '';
-      foot.appendChild(note);
-
-      const copyBtn = document.createElement('button');
-      copyBtn.type = 'button';
-      copyBtn.className = 'lsb-genui-mini-btn';
-      copyBtn.textContent = 'Copy';
-      copyBtn.addEventListener('click', () => {
-        if (typeof callbacks.onCopy === 'function') callbacks.onCopy(t.code || '');
-        copyBtn.textContent = 'Copied!';
-        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1200);
-      });
-      foot.appendChild(copyBtn);
-      body.appendChild(foot);
+      if (t.note) {
+        const note = document.createElement('div');
+        note.className = 'lsb-genui-note';
+        note.textContent = t.note;
+        body.appendChild(note);
+      }
     }
 
     tabs.forEach((t, idx) => {
@@ -395,14 +562,13 @@
       tabBar.appendChild(btn);
     });
 
-    card.appendChild(tabBar);
-    card.appendChild(body);
+    card.append(tabBar, body);
     renderTab(0);
     return card;
   }
 
-  // ---- Widget 3: Interactive Step-by-Step Evaluation Tracer (`stepper`) ----
-  function buildStepperWidget(spec) {
+  // ---- Widget 3: Step-by-Step Evaluation Tracer (`stepper`) ----
+  function buildStepperWidget(spec, callbacks) {
     const steps = Array.isArray(spec.steps) ? spec.steps : [];
     if (!steps.length) return buildFallbackWidget(spec);
 
@@ -411,7 +577,7 @@
 
     const header = document.createElement('div');
     header.className = 'lsb-genui-head';
-    header.innerHTML = `<span class="lsb-genui-tag">Step Trace</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Step-by-Step Trace')}</span>`;
+    header.innerHTML = `<span class="lsb-genui-tag">Trace</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Step-by-Step Trace')}</span>`;
     card.appendChild(header);
 
     const stage = document.createElement('div');
@@ -432,11 +598,9 @@
     const nextBtn = document.createElement('button');
     nextBtn.type = 'button';
     nextBtn.className = 'lsb-genui-primary-btn';
-    nextBtn.textContent = 'Next Step →';
+    nextBtn.textContent = 'Next →';
 
-    controls.appendChild(prevBtn);
-    controls.appendChild(counter);
-    controls.appendChild(nextBtn);
+    controls.append(prevBtn, counter, nextBtn);
     card.appendChild(controls);
 
     let idx = 0;
@@ -451,12 +615,7 @@
       stage.appendChild(lbl);
 
       if (st.code) {
-        const pre = document.createElement('pre');
-        pre.className = 'lsb-code-block';
-        const code = document.createElement('code');
-        code.textContent = st.code;
-        pre.appendChild(code);
-        stage.appendChild(pre);
+        stage.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy));
       }
 
       if (st.explain) {
@@ -469,7 +628,7 @@
       counter.textContent = `${idx + 1} / ${steps.length}`;
       prevBtn.disabled = idx === 0;
       nextBtn.disabled = idx === steps.length - 1;
-      nextBtn.textContent = idx === steps.length - 1 ? 'Done ✓' : 'Next Step →';
+      nextBtn.textContent = idx === steps.length - 1 ? 'Done' : 'Next →';
     }
 
     prevBtn.addEventListener('click', () => {
@@ -483,7 +642,7 @@
     return card;
   }
 
-  // ---- Widget 4: Interactive Mini-Quiz (`quiz`) ----
+  // ---- Widget 4: Quick-Check Quiz (`quiz`) ----
   function buildQuizWidget(spec, callbacks) {
     const options = Array.isArray(spec.options) ? spec.options : [];
     if (!options.length) return buildFallbackWidget(spec);
@@ -493,7 +652,7 @@
 
     const header = document.createElement('div');
     header.className = 'lsb-genui-head';
-    header.innerHTML = `<span class="lsb-genui-tag">Quick Check</span><span class="lsb-genui-title">${escapeHtml(spec.question || 'Check your understanding')}</span>`;
+    header.innerHTML = `<span class="lsb-genui-tag">Check</span><span class="lsb-genui-title">${escapeHtml(spec.question || 'Quick check')}</span>`;
     card.appendChild(header);
 
     const list = document.createElement('div');
@@ -524,17 +683,17 @@
 
         const msg = document.createElement('div');
         msg.className = isCorrect ? 'lsb-quiz-ok' : 'lsb-quiz-no';
-        msg.textContent = (isCorrect ? '✓ Spot on! ' : '✗ Not quite — ') + (spec.explanation || '');
+        msg.textContent = (isCorrect ? 'Correct — ' : 'Not quite — ') + (spec.explanation || '');
         feedback.appendChild(msg);
 
         if (!isCorrect && typeof callbacks.onUserSubmit === 'function') {
           const whyBtn = document.createElement('button');
           whyBtn.type = 'button';
           whyBtn.className = 'lsb-genui-mini-btn';
-          whyBtn.style.marginTop = '6px';
-          whyBtn.textContent = 'Ask tutor to explain why →';
+          whyBtn.style.marginTop = '8px';
+          whyBtn.textContent = 'Explain why step by step →';
           whyBtn.addEventListener('click', () => {
-            callbacks.onUserSubmit(`I picked "${opt}" for "${spec.question}" instead of "${options[correctIdx]}". Can you explain why slowly?`);
+            callbacks.onUserSubmit(`I chose "${opt}" for "${spec.question}" instead of "${options[correctIdx]}". Please explain why clearly with a concrete example.`);
             whyBtn.disabled = true;
           });
           feedback.appendChild(whyBtn);
@@ -543,8 +702,7 @@
       list.appendChild(btn);
     });
 
-    card.appendChild(list);
-    card.appendChild(feedback);
+    card.append(list, feedback);
     return card;
   }
 
@@ -558,7 +716,7 @@
 
     const header = document.createElement('div');
     header.className = 'lsb-genui-head';
-    header.innerHTML = `<span class="lsb-genui-tag">Visual</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Visual Breakdown')}</span>`;
+    header.innerHTML = `<span class="lsb-genui-tag">Diagram</span><span class="lsb-genui-title">${escapeHtml(spec.title || 'Visual Breakdown')}</span>`;
     card.appendChild(header);
 
     const track = document.createElement('div');
@@ -594,16 +752,16 @@
   }
 
   function buildFallbackWidget(spec) {
-    const pre = document.createElement('pre');
-    pre.className = 'lsb-code-block';
-    pre.textContent = JSON.stringify(spec, null, 2);
-    return pre;
+    return createCodeCardEl(JSON.stringify(spec, null, 2), 'json');
   }
 
   const api = {
     parseSegments,
     renderMarkdownHtml,
     renderMessageInto,
+    highlightLineHtml,
+    buildHighlightedCodeHtml,
+    createCodeCardEl,
     escapeHtml
   };
 
