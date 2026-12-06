@@ -48,6 +48,7 @@
     newChat: svgIcon('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>', 13),
     moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
     sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
+    fileSm: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12),
     play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12)
   };
@@ -2359,11 +2360,12 @@ def double (n : Nat) : Nat :=
       const labelBtn = document.createElement('button');
       labelBtn.type = 'button';
       labelBtn.className = 'lsb-sandbox-tab-label';
-      const dot = document.createElement('span');
-      dot.className = `lsb-sandbox-tab-dot ${tab.kind}`;
+      const iconSpan = document.createElement('span');
+      iconSpan.className = 'lsb-sandbox-tab-ico';
+      iconSpan.innerHTML = ICONS.fileSm;
       const nameSpan = document.createElement('span');
       nameSpan.textContent = tab.name;
-      labelBtn.append(dot, nameSpan);
+      labelBtn.append(iconSpan, nameSpan);
       labelBtn.addEventListener('click', () => activateSandboxTab(tab.id));
       btn.appendChild(labelBtn);
 
@@ -3301,8 +3303,8 @@ def double (n : Nat) : Nat :=
       }
       .lsb-dock-ai { color: var(--text-1); background: rgba(255, 255, 255, 0.06); }
       .lsb-dock-ai:hover { background: rgba(255, 255, 255, 0.12); }
-      .lsb-dock-run { color: #4ade80; }
-      .lsb-dock-run:hover { background: rgba(74, 222, 128, 0.14); color: #86efac; }
+      .lsb-dock-run { color: var(--text-2); }
+      .lsb-dock-run:hover { background: var(--bg-hover); color: var(--text-1); }
       .lsb-sub-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
       .lsb-color-dot {
@@ -3547,13 +3549,13 @@ def double (n : Nat) : Nat :=
       .lsb-code-lines-meta { font-size: 10.5px; color: #858585; }
       .lsb-code-head-actions { display: flex; align-items: center; gap: 4px; }
       .lsb-code-run-btn {
-        background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74, 222, 128, 0.28); color: #86efac;
+        background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14); color: #e5e5e5;
         border-radius: 5px; padding: 2px 8px; font-size: 11px; font-weight: 500; cursor: pointer;
         display: inline-flex; align-items: center; gap: 4px;
         transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
       }
       .lsb-code-run-btn:hover {
-        background: rgba(74, 222, 128, 0.22); border-color: rgba(74, 222, 128, 0.55); color: #dcfce7;
+        background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.28); color: #ffffff;
       }
       .lsb-code-append-btn {
         background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); color: #a3a3a3;
@@ -3928,44 +3930,42 @@ def double (n : Nat) : Nat :=
 
       .lsb-pane[data-pane="sandbox"] { padding: 0; gap: 0; overflow: hidden; }
       .lsb-sandbox-tabs-bar {
-        display: flex; align-items: center; gap: 4px;
-        padding: 5px 8px 0 8px; background: #000000;
+        display: flex; align-items: flex-end; gap: 4px;
+        padding: 6px 10px 0 10px; background: #000000;
         border-bottom: 1px solid var(--border); flex-shrink: 0;
       }
       .lsb-sandbox-tabs {
-        display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; overflow-x: auto;
+        display: flex; align-items: flex-end; gap: 2px; flex: 1; min-width: 0; overflow-x: auto;
       }
       .lsb-sandbox-tab {
         display: inline-flex; align-items: center; gap: 2px;
-        background: #0c0c0c; color: var(--text-3);
-        border: 1px solid var(--border); border-bottom: none;
-        border-radius: 7px 7px 0 0; padding: 0 4px 0 0;
+        background: transparent; color: var(--text-3);
+        border: 1px solid transparent; border-bottom: none;
+        border-radius: 6px 6px 0 0; padding: 0 4px 0 0;
         transition: background 0.12s ease, color 0.12s ease;
       }
-      .lsb-sandbox-tab:hover { background: #141414; color: var(--text-2); }
+      .lsb-sandbox-tab:hover { background: #111111; color: var(--text-2); }
       .lsb-sandbox-tab.active {
         background: #141414; color: var(--text-1);
-        border-color: var(--border-hover);
-        box-shadow: inset 0 2px 0 #4ade80;
+        border-color: var(--border);
+        margin-bottom: -1px; padding-bottom: 1px;
       }
       .lsb-sandbox-tab-label {
         background: none; border: none; color: inherit; cursor: pointer;
         display: inline-flex; align-items: center; gap: 6px;
-        padding: 6px 8px; font-size: 11.5px; font-weight: 500;
+        padding: 6px 9px; font-size: 11.5px; font-weight: 500;
         font-family: var(--mono); white-space: nowrap;
       }
-      .lsb-sandbox-tab-dot {
-        width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+      .lsb-sandbox-tab-ico {
+        display: inline-flex; align-items: center; color: var(--text-3); flex-shrink: 0;
       }
-      .lsb-sandbox-tab-dot.scratch { background: #38bdf8; }
-      .lsb-sandbox-tab-dot.preview { background: #4ade80; }
-      .lsb-sandbox-tab-dot.custom { background: #a3a3a3; }
+      .lsb-sandbox-tab.active .lsb-sandbox-tab-ico { color: var(--text-2); }
       .lsb-sandbox-tab-close {
         background: none; border: none; color: var(--text-3); cursor: pointer;
-        width: 20px; height: 20px; border-radius: 5px;
+        width: 19px; height: 19px; border-radius: 4px;
         display: inline-flex; align-items: center; justify-content: center;
       }
-      .lsb-sandbox-tab-close:hover { background: rgba(255, 255, 255, 0.1); color: #fb7185; }
+      .lsb-sandbox-tab-close:hover { background: rgba(255, 255, 255, 0.1); color: var(--text-1); }
       .lsb-sandbox-add-tab {
         background: transparent; border: 1px solid var(--border); color: var(--text-2);
         width: 26px; height: 26px; border-radius: 6px; margin-bottom: 4px; cursor: pointer;
@@ -3979,7 +3979,7 @@ def double (n : Nat) : Nat :=
 
       .lsb-sandbox-bar {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        padding: 7px 12px; background: #0a0a0a;
+        padding: 7px 12px; background: #141414;
         border-bottom: 1px solid var(--border); flex-shrink: 0;
       }
       .lsb-sandbox-status {

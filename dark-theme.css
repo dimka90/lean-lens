@@ -382,12 +382,17 @@ html[data-lsb-theme="sepia"] mark.lsb-hl[data-lsb-color="mint"] {
   position: fixed;
   top: 0;
   left: 0;
-  height: 3px;
+  height: 2px;
   width: 0%;
-  background: linear-gradient(90deg, #38bdf8, #a78bfa, #34d399);
+  background: rgba(0, 0, 0, 0.28);
   z-index: 2147483640;
   pointer-events: none;
   transition: width 80ms linear;
+}
+
+html[data-lsb-theme="dark"] #lsb-reading-progress,
+html[data-lsb-theme="sepia"] #lsb-reading-progress {
+  background: rgba(255, 255, 255, 0.35);
 }
 
 #lsb-svg-layer {
@@ -472,29 +477,29 @@ html[data-lsb-theme="sepia"] mark.lsb-hl[data-lsb-color="mint"] {
 }
 
 .lsb-page-run-btn {
-  color: #15803d;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(21, 128, 61, 0.28);
+  color: #18181b;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(0, 0, 0, 0.18);
 }
 
 .lsb-page-run-btn:hover {
-  background: rgba(22, 163, 74, 0.14);
-  border-color: rgba(21, 128, 61, 0.55);
-  color: #14532d;
+  background: rgba(0, 0, 0, 0.08);
+  border-color: rgba(0, 0, 0, 0.34);
+  color: #000000;
 }
 
 html[data-lsb-theme="dark"] .lsb-page-run-btn,
 html[data-lsb-theme="sepia"] .lsb-page-run-btn {
-  color: #86efac;
-  background: rgba(16, 20, 30, 0.86);
-  border-color: rgba(74, 222, 128, 0.28);
+  color: #e5e5e5;
+  background: rgba(18, 18, 18, 0.88);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 html[data-lsb-theme="dark"] .lsb-page-run-btn:hover,
 html[data-lsb-theme="sepia"] .lsb-page-run-btn:hover {
-  color: #dcfce7;
-  background: rgba(74, 222, 128, 0.2);
-  border-color: rgba(74, 222, 128, 0.6);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.34);
 }
 
 html[data-lsb-theme="dark"] .lsb-page-append-btn,
