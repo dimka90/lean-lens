@@ -19,7 +19,9 @@
     fileSm: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12),
     moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
     sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
-    extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12)
+    extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
+    eye: svgIcon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 14),
+    eyeOff: svgIcon('<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.52 13.52 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>', 14)
   };
 
   const DEFAULT_SANDBOX_CODE = `-- Lean 4 Live Sandbox (powered by live.lean-lang.org)
@@ -35,49 +37,82 @@ def double (n : Nat) : Nat :=
   const PROVIDER_PRESETS = {
     openserv: {
       label: 'SERV Reasoning (openserv.ai)',
+      badge: 'Managed API',
+      keyPlaceholder: 'Paste your SERV API key...',
       baseUrl: 'https://inference-api.openserv.ai/v1',
       model: 'gpt-5.4-mini',
       quickModels: ['gpt-5.4-mini', 'claude-fable-5', 'gemini-3.1-pro-preview', 'gpt-5.6-sol']
     },
     anthropic: {
       label: 'Claude (Anthropic API)',
+      badge: 'Direct API',
+      keyPlaceholder: 'sk-ant-...',
       baseUrl: 'https://api.anthropic.com/v1',
       model: 'claude-sonnet-4-6',
       quickModels: ['claude-sonnet-4-6', 'claude-haiku-4-5', 'claude-sonnet-4-5', 'claude-sonnet-5-5']
     },
     openai: {
       label: 'OpenAI (ChatGPT API)',
+      badge: 'Direct API',
+      keyPlaceholder: 'sk-...',
       baseUrl: 'https://api.openai.com/v1',
       model: 'gpt-4o-mini',
       quickModels: ['gpt-4o-mini', 'gpt-4o', 'gpt-5-mini']
     },
     gemini: {
       label: 'Google Gemini (Free Tier)',
+      badge: 'Free Tier',
+      keyPlaceholder: 'AIza...',
       baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
       model: 'gemini-2.5-flash',
       quickModels: ['gemini-2.5-flash', 'gemini-2.5-pro']
     },
     groq: {
       label: 'Groq (Free Tier)',
+      badge: 'Free Tier',
+      keyPlaceholder: 'gsk_...',
       baseUrl: 'https://api.groq.com/openai/v1',
       model: 'llama-3.3-70b-versatile',
       quickModels: ['llama-3.3-70b-versatile', 'qwen/qwen3-32b']
     },
     openrouter: {
       label: 'OpenRouter',
+      badge: 'Multi-Model',
+      keyPlaceholder: 'sk-or-...',
       baseUrl: 'https://openrouter.ai/api/v1',
       model: 'anthropic/claude-sonnet-4-6',
       quickModels: ['anthropic/claude-sonnet-4-6', 'openai/gpt-4o-mini', 'google/gemini-2.5-flash']
     },
     ollama: {
       label: 'Ollama (Local)',
+      badge: 'Local · Free',
+      keyPlaceholder: 'Not needed for local Ollama',
+      openAdvanced: true,
       baseUrl: 'http://localhost:11434/v1',
       model: 'qwen2.5-coder:7b',
       quickModels: ['qwen2.5-coder:7b', 'llama3.2', 'deepseek-r1:8b']
     },
-    lmstudio: { label: 'LM Studio (Local)', baseUrl: 'http://localhost:1234/v1', model: 'local-model', quickModels: [] },
-    custom: { label: 'Custom OpenAI-Compatible', baseUrl: '', model: '', quickModels: [] }
+    lmstudio: {
+      label: 'LM Studio (Local)',
+      badge: 'Local · Free',
+      keyPlaceholder: 'Not needed for LM Studio',
+      openAdvanced: true,
+      baseUrl: 'http://localhost:1234/v1',
+      model: 'local-model',
+      quickModels: []
+    },
+    custom: {
+      label: 'Custom OpenAI-Compatible',
+      badge: 'Custom',
+      keyPlaceholder: 'Paste your API key...',
+      openAdvanced: true,
+      baseUrl: '',
+      model: '',
+      quickModels: []
+    }
   };
+
+  const ANALOGY_LANG_OPTIONS = ['Rust', 'Go', 'TypeScript', 'Python', 'C++', 'Java'];
 
   const DEFAULT_SETTINGS = {
     provider: 'openserv',
@@ -156,10 +191,16 @@ def double (n : Nat) : Nat :=
     completeCb: document.querySelector('.lsb-complete-cb'),
     progressMeta: document.querySelector('.lsb-progress-meta'),
     setProvider: document.querySelector('.lsb-set-provider'),
+    providerBadge: document.querySelector('.lsb-provider-badge'),
+    modelsField: document.querySelector('.lsb-models-field'),
     quickModels: document.querySelector('.lsb-quick-models'),
+    setAdv: document.querySelector('.lsb-set-adv'),
+    setAdvPreview: document.querySelector('.lsb-set-adv-preview'),
     setUrl: document.querySelector('.lsb-set-url'),
     setModel: document.querySelector('.lsb-set-model'),
     setKey: document.querySelector('.lsb-set-key'),
+    toggleKeyBtn: document.querySelector('.lsb-toggle-key'),
+    langChips: document.querySelector('.lsb-lang-chips'),
     setLangs: document.querySelector('.lsb-set-langs'),
     setGenui: document.querySelector('.lsb-set-genui'),
     setAuto: document.querySelector('.lsb-set-auto'),
@@ -168,6 +209,7 @@ def double (n : Nat) : Nat :=
   };
 
   ui.sandboxExtLink.innerHTML = ICONS.extLink;
+  if (ui.toggleKeyBtn) ui.toggleKeyBtn.innerHTML = ICONS.eye;
 
   // ---------------- Helpers ----------------
   function uid(prefix = 'id') {
@@ -1233,22 +1275,96 @@ def double (n : Nat) : Nat :=
     };
   }
 
+  function syncQuickModelActive() {
+    const activeModel = ui.setModel.value.trim();
+    ui.quickModels.querySelectorAll('.lsb-qm-chip').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.model === activeModel);
+    });
+  }
+
+  function updateAdvancedPreview() {
+    if (!ui.setAdvPreview) return;
+    const model = ui.setModel.value.trim();
+    let host = '';
+    try {
+      const raw = ui.setUrl.value.trim();
+      if (raw) host = new URL(raw).host;
+    } catch (_) {}
+    ui.setAdvPreview.textContent = [model, host].filter(Boolean).join(' · ');
+  }
+
   function renderQuickModelChips(providerId) {
     const preset = PROVIDER_PRESETS[providerId];
     ui.quickModels.textContent = '';
-    if (!preset?.quickModels?.length) return;
-    const lbl = document.createElement('span');
-    lbl.className = 'lsb-qm-label';
-    lbl.textContent = 'Models:';
-    ui.quickModels.appendChild(lbl);
-    for (const m of preset.quickModels) {
+
+    if (ui.providerBadge) {
+      ui.providerBadge.textContent = preset?.badge || 'Custom';
+    }
+    if (ui.setKey && preset?.keyPlaceholder) {
+      ui.setKey.placeholder = preset.keyPlaceholder;
+    }
+
+    const models = preset?.quickModels || [];
+    if (ui.modelsField) {
+      ui.modelsField.style.display = models.length ? '' : 'none';
+    }
+
+    for (const m of models) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'lsb-qm-chip';
+      b.dataset.model = m;
       b.textContent = m;
-      b.addEventListener('click', () => { ui.setModel.value = m; });
+      b.addEventListener('click', () => {
+        ui.setModel.value = m;
+        syncQuickModelActive();
+        updateAdvancedPreview();
+      });
       ui.quickModels.appendChild(b);
     }
+
+    syncQuickModelActive();
+    updateAdvancedPreview();
+  }
+
+  function parseLangList(raw) {
+    return String(raw || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  function syncLangChipStates() {
+    if (!ui.langChips) return;
+    const activeSet = new Set(parseLangList(ui.setLangs.value).map((s) => s.toLowerCase()));
+    ui.langChips.querySelectorAll('.lsb-lang-chip').forEach((btn) => {
+      btn.classList.toggle('active', activeSet.has(btn.dataset.lang.toLowerCase()));
+    });
+  }
+
+  function renderAnalogyLangChips() {
+    if (!ui.langChips) return;
+    ui.langChips.textContent = '';
+    for (const lang of ANALOGY_LANG_OPTIONS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lsb-lang-chip';
+      b.dataset.lang = lang;
+      b.textContent = lang;
+      b.addEventListener('click', () => {
+        const list = parseLangList(ui.setLangs.value);
+        const idx = list.findIndex((s) => s.toLowerCase() === lang.toLowerCase());
+        if (idx >= 0) {
+          list.splice(idx, 1);
+        } else {
+          list.push(lang);
+        }
+        ui.setLangs.value = list.join(', ');
+        syncLangChipStates();
+      });
+      ui.langChips.appendChild(b);
+    }
+    syncLangChipStates();
   }
 
   function populateSettingsForm() {
@@ -1261,6 +1377,11 @@ def double (n : Nat) : Nat :=
     ui.setAuto.checked = Boolean(state.settings.autoExplainOnSelect);
     ui.setCustom.value = state.settings.customInstructions || '';
     renderQuickModelChips(ui.setProvider.value);
+    renderAnalogyLangChips();
+    const preset = PROVIDER_PRESETS[ui.setProvider.value];
+    if (ui.setAdv) {
+      ui.setAdv.open = Boolean(preset?.openAdvanced);
+    }
   }
 
   ui.setProvider.addEventListener('change', () => {
@@ -1269,14 +1390,28 @@ def double (n : Nat) : Nat :=
       if (preset.baseUrl) ui.setUrl.value = preset.baseUrl;
       if (preset.model) ui.setModel.value = preset.model;
       renderQuickModelChips(ui.setProvider.value);
+      if (ui.setAdv) {
+        ui.setAdv.open = Boolean(preset.openAdvanced);
+      }
     }
   });
 
-  document.querySelector('.lsb-toggle-key').addEventListener('click', (e) => {
-    const isPw = ui.setKey.type === 'password';
-    ui.setKey.type = isPw ? 'text' : 'password';
-    e.target.textContent = isPw ? 'Hide' : 'Show';
+  ui.setModel.addEventListener('input', () => {
+    syncQuickModelActive();
+    updateAdvancedPreview();
   });
+  ui.setUrl.addEventListener('input', () => updateAdvancedPreview());
+  ui.setLangs.addEventListener('input', () => syncLangChipStates());
+
+  if (ui.toggleKeyBtn) {
+    ui.toggleKeyBtn.addEventListener('click', () => {
+      const isPw = ui.setKey.type === 'password';
+      ui.setKey.type = isPw ? 'text' : 'password';
+      ui.toggleKeyBtn.innerHTML = isPw ? ICONS.eyeOff : ICONS.eye;
+      ui.toggleKeyBtn.title = isPw ? 'Hide API key' : 'Show API key';
+      ui.toggleKeyBtn.setAttribute('aria-label', isPw ? 'Hide API key' : 'Show API key');
+    });
+  }
 
   document.querySelector('.lsb-settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();

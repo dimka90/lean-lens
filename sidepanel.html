@@ -128,68 +128,127 @@
       </section>
 
       <!-- Tab 5: AI & Study Settings -->
-      <section class="lsb-pane" data-pane="settings">
+      <section class="lsb-pane lsb-pane-settings" data-pane="settings">
         <form class="lsb-settings-form">
-          <label class="lsb-field">
-            <span>AI Provider Preset</span>
-            <select class="lsb-set-provider">
-              <option value="openserv">SERV Reasoning (openserv.ai)</option>
-              <option value="anthropic">Claude (Anthropic API)</option>
-              <option value="openai">OpenAI (ChatGPT API)</option>
-              <option value="gemini">Google Gemini (Free Tier)</option>
-              <option value="groq">Groq (Free Tier)</option>
-              <option value="openrouter">OpenRouter (Claude / GPT / Gemini)</option>
-              <option value="ollama">Ollama (Local — Free)</option>
-              <option value="lmstudio">LM Studio (Local — Free)</option>
-              <option value="custom">Custom OpenAI-Compatible</option>
-            </select>
-          </label>
+          <div class="lsb-settings-scroll">
+            <!-- Card 1: Model & Connection -->
+            <div class="lsb-set-card">
+              <div class="lsb-set-card-head">
+                <span class="lsb-set-section-title">Model &amp; Connection</span>
+                <span class="lsb-provider-badge">Managed API</span>
+              </div>
 
-          <div class="lsb-quick-models"></div>
+              <label class="lsb-field">
+                <span class="lsb-field-label">Provider</span>
+                <div class="lsb-select-wrap">
+                  <select class="lsb-set-provider">
+                    <option value="openserv">SERV Reasoning (openserv.ai)</option>
+                    <option value="anthropic">Claude (Anthropic API)</option>
+                    <option value="openai">OpenAI (ChatGPT API)</option>
+                    <option value="gemini">Google Gemini (Free Tier)</option>
+                    <option value="groq">Groq (Free Tier)</option>
+                    <option value="openrouter">OpenRouter (Multi-Model)</option>
+                    <option value="ollama">Ollama (Local — Free)</option>
+                    <option value="lmstudio">LM Studio (Local — Free)</option>
+                    <option value="custom">Custom OpenAI-Compatible</option>
+                  </select>
+                  <svg class="lsb-select-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </div>
+              </label>
 
-          <label class="lsb-field">
-            <span>API Base URL</span>
-            <input type="url" class="lsb-set-url" placeholder="https://inference-api.openserv.ai/v1" />
-          </label>
+              <div class="lsb-field lsb-models-field">
+                <span class="lsb-field-label">Model</span>
+                <div class="lsb-quick-models"></div>
+              </div>
 
-          <label class="lsb-field">
-            <span>Model ID</span>
-            <input type="text" class="lsb-set-model" placeholder="gpt-5.4-mini" />
-          </label>
+              <label class="lsb-field">
+                <div class="lsb-field-head">
+                  <span class="lsb-field-label">API Key</span>
+                  <span class="lsb-field-meta">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>Local only</span>
+                  </span>
+                </div>
+                <div class="lsb-key-wrap">
+                  <input type="password" class="lsb-set-key" placeholder="Paste your API key..." autocomplete="off" />
+                  <button type="button" class="lsb-key-eye lsb-toggle-key" title="Show API key" aria-label="Show API key"></button>
+                </div>
+              </label>
 
-          <label class="lsb-field">
-            <span>API Key <small>(stored locally in Chrome only)</small></span>
-            <div class="lsb-key-row">
-              <input type="password" class="lsb-set-key" placeholder="Paste your SERV / API key..." />
-              <button type="button" class="lsb-mini-act lsb-toggle-key">Show</button>
+              <details class="lsb-set-adv">
+                <summary class="lsb-set-adv-summary">
+                  <span class="lsb-set-adv-left">
+                    <svg class="lsb-adv-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                    <span>Model ID &amp; Endpoint</span>
+                  </span>
+                  <span class="lsb-set-adv-preview"></span>
+                </summary>
+                <div class="lsb-set-adv-body">
+                  <label class="lsb-field">
+                    <span class="lsb-field-label">Model ID</span>
+                    <input type="text" class="lsb-set-model" placeholder="gpt-5.4-mini" />
+                  </label>
+                  <label class="lsb-field">
+                    <span class="lsb-field-label">API Base URL</span>
+                    <input type="url" class="lsb-set-url" placeholder="https://inference-api.openserv.ai/v1" />
+                  </label>
+                </div>
+              </details>
             </div>
-          </label>
 
-          <label class="lsb-field">
-            <span>Preferred Analogy Languages</span>
-            <input type="text" class="lsb-set-langs" placeholder="Rust, Go, TypeScript" />
-          </label>
+            <!-- Card 2: Tutor Preferences -->
+            <div class="lsb-set-card">
+              <div class="lsb-set-card-head">
+                <span class="lsb-set-section-title">Tutor Preferences</span>
+              </div>
 
-          <label class="lsb-check-row">
-            <input type="checkbox" class="lsb-set-genui" />
-            <span>Enable GenUI interactive cards (compare, steppers, quizzes, guided prompts)</span>
-          </label>
+              <div class="lsb-switch-group">
+                <label class="lsb-switch-row">
+                  <div class="lsb-switch-copy">
+                    <span class="lsb-switch-title">Interactive cards</span>
+                    <span class="lsb-switch-sub">Diagrams, comparisons, steppers, and quick checks</span>
+                  </div>
+                  <span class="lsb-switch">
+                    <input type="checkbox" class="lsb-set-genui" />
+                    <span class="lsb-switch-track"></span>
+                  </span>
+                </label>
 
-          <label class="lsb-check-row">
-            <input type="checkbox" class="lsb-set-auto" />
-            <span>Auto-explain immediately when highlighting text</span>
-          </label>
+                <label class="lsb-switch-row">
+                  <div class="lsb-switch-copy">
+                    <span class="lsb-switch-title">Auto-explain highlights</span>
+                    <span class="lsb-switch-sub">Explain automatically when you select text on a page</span>
+                  </div>
+                  <span class="lsb-switch">
+                    <input type="checkbox" class="lsb-set-auto" />
+                    <span class="lsb-switch-track"></span>
+                  </span>
+                </label>
+              </div>
 
-          <label class="lsb-field">
-            <span>Extra Tutor Instructions <small>(optional)</small></span>
-            <textarea class="lsb-set-custom" rows="3" placeholder="e.g. Always show a Rust example first, include math notation explanations..."></textarea>
-          </label>
+              <div class="lsb-field">
+                <span class="lsb-field-label">Analogy Languages</span>
+                <div class="lsb-lang-chips"></div>
+                <input type="text" class="lsb-set-langs" placeholder="Rust, Go, TypeScript" />
+              </div>
 
-          <div class="lsb-settings-actions">
-            <button type="submit" class="lsb-genui-primary-btn">Save Settings</button>
-            <button type="button" class="lsb-genui-mini-btn lsb-test-conn">Test Connection</button>
+              <label class="lsb-field">
+                <div class="lsb-field-head">
+                  <span class="lsb-field-label">Extra Tutor Instructions</span>
+                  <span class="lsb-field-meta">Optional</span>
+                </div>
+                <textarea class="lsb-set-custom" rows="3" placeholder="e.g. Prefer Rust analogies first, keep explanations extra short..."></textarea>
+              </label>
+            </div>
           </div>
-          <div class="lsb-conn-status"></div>
+
+          <div class="lsb-settings-footer">
+            <div class="lsb-conn-status"></div>
+            <div class="lsb-settings-actions">
+              <button type="submit" class="lsb-set-save-btn">Save Settings</button>
+              <button type="button" class="lsb-set-test-btn lsb-test-conn">Test Connection</button>
+            </div>
+          </div>
         </form>
       </section>
     </main>
