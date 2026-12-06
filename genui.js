@@ -14,48 +14,63 @@
       .replace(/'/g, '&#39;');
   }
 
-  // ---------------- Lightweight Safe Syntax Highlighter ----------------
+  // ---------------- VS Code Dark+ Style Safe Syntax Highlighter ----------------
   const LANG_RULES = {
     lean: {
       comment: /--[^\n]*|\/-[\s\S]*?-\//,
       string: /s?"(?:\\.|[^"\\])*"/,
       command: /#(?:eval|check|print|reduce|guard_msgs|synth|help)\b/,
-      keyword: /\b(?:def|inductive|structure|where|match|with|theorem|lemma|example|by|if|then|else|let|in|fun|do|return|import|namespace|end|open|deriving|class|instance|partial|abbrev|variable|section|have|show|from|for|while|mut|set_option|universe|export|private|protected|noncomputable|unsafe|mutual)\b/,
+      control: /\b(?:if|then|else|match|with|return|do|by|for|while|in|fun|have|show|from)\b/,
+      keyword: /\b(?:def|inductive|structure|where|theorem|lemma|example|let|import|namespace|end|open|deriving|class|instance|partial|abbrev|variable|section|mut|set_option|universe|export|private|protected|noncomputable|unsafe|mutual)\b/,
       tactic: /\b(?:rfl|simp|omega|rw|intro|intros|apply|exact|cases|induction|split|unfold|dsimp|constructor|sorry|decide|ring|linarith|aesop|trivial|assumption|contradiction|rcases|obtain|refine|calc)\b/,
       builtin: /\b(?:Nat|Int|Bool|String|Float|Char|Option|Except|List|Array|Unit|Empty|IO|Type|Prop|Sort|Repr|ToString|BEq|Ord|Add|Sub|Mul|Div|Decidable|Functor|Applicative|Monad|Fin|Vector|Prod|Sum|true|false|some|none|ok|error)\b/,
       pascal: /\b[A-Z][A-Za-z0-9_']*\b/,
       number: /\b\d+(?:\.\d+)?\b/,
-      symbol: /:=|=>|→|->|←|<-|∀|∃|λ|≤|>=|<=|≥|≠|::|\+\+|\||⟨|⟩|·/
-    },
-    go: {
-      comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
-      string: /`[^`]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
-      keyword: /\b(?:func|type|struct|interface|return|if|else|for|range|switch|case|default|package|import|var|const|defer|go|chan|select|map|break|continue|fallthrough|goto)\b/,
-      builtin: /\b(?:int|int8|int16|int32|int64|uint|uint8|uint16|uint32|uint64|uintptr|float32|float64|string|bool|byte|rune|error|any|comparable|true|false|nil|make|new|len|cap|append|copy|delete|panic|recover)\b/,
-      pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
-      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
-      symbol: /:=|<-|==|!=|<=|>=|&&|\|\|/
-    },
-    ts: {
-      comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
-      string: /`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
-      keyword: /\b(?:type|interface|function|const|let|var|return|if|else|switch|case|default|class|extends|implements|new|async|await|export|import|from|as|typeof|keyof|readonly|enum|try|catch|finally|throw|in|of|public|private|protected)\b/,
-      builtin: /\b(?:string|number|boolean|void|never|unknown|any|object|bigint|symbol|Array|Record|Partial|Promise|Map|Set|true|false|null|undefined)\b/,
-      pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
-      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
-      symbol: /=>|===|!==|==|!=|<=|>=|\|\||&&|\?\?|\|/
+      bracket: /[()[\]{}]/,
+      symbol: /:=|=>|→|->|←|<-|∀|∃|λ|≤|>=|<=|≥|≠|::|\+\+|\||⟨|⟩|·|:|\+|-|\*|\/|=/,
+      ident: /\b[a-z_][A-Za-z0-9_']*\b/
     },
     rust: {
       comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
       string: /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'/,
       command: /#\[[^\]]+\]|\b[a-z_][a-z0-9_]*!/,
-      keyword: /\b(?:fn|struct|enum|impl|trait|match|let|mut|pub|use|mod|where|if|else|for|in|while|loop|return|as|ref|move|async|await|const|static|type|unsafe|crate|super|self|break|continue|dyn)\b/,
+      control: /\b(?:if|else|match|for|in|while|loop|return|async|await|break|continue)\b/,
+      keyword: /\b(?:fn|struct|enum|impl|trait|let|mut|pub|use|mod|where|as|ref|move|const|static|type|unsafe|crate|super|self|dyn)\b/,
       builtin: /\b(?:Option|Result|Some|None|Ok|Err|Vec|String|Box|Rc|Arc|HashMap|usize|isize|u8|u16|u32|u64|u128|i8|i16|i32|i64|i128|f32|f64|bool|char|str|Self|true|false)\b/,
       pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
       number: /\b(?:0x[0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?)\b/,
-      symbol: /=>|->|::|==|!=|<=|>=|&&|\|\||\||&/
+      bracket: /[()[\]{}]/,
+      symbol: /=>|->|::|==|!=|<=|>=|&&|\|\||\||&|:|\+|-|\*|\/|=/,
+      ident: /\b[a-z_][A-Za-z0-9_]*\b/
+    },
+    go: {
+      comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
+      string: /`[^`]*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
+      control: /\b(?:return|if|else|for|range|switch|case|default|defer|go|select|break|continue|fallthrough|goto)\b/,
+      keyword: /\b(?:func|type|struct|interface|package|import|var|const|chan|map)\b/,
+      builtin: /\b(?:int|int8|int16|int32|int64|uint|uint8|uint16|uint32|uint64|uintptr|float32|float64|string|bool|byte|rune|error|any|comparable|true|false|nil|make|new|len|cap|append|copy|delete|panic|recover)\b/,
+      pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
+      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
+      bracket: /[()[\]{}]/,
+      symbol: /:=|<-|==|!=|<=|>=|&&|\|\||:|\+|-|\*|\/|=/,
+      ident: /\b[a-z_][A-Za-z0-9_]*\b/
+    },
+    ts: {
+      comment: /\/\/[^\n]*|\/\*[\s\S]*?\*\//,
+      string: /`(?:\\.|[^`\\])*`|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/,
+      control: /\b(?:return|if|else|switch|case|default|async|await|try|catch|finally|throw|in|of|for|while)\b/,
+      keyword: /\b(?:type|interface|function|const|let|var|class|extends|implements|new|export|import|from|as|typeof|keyof|readonly|enum|public|private|protected)\b/,
+      builtin: /\b(?:string|number|boolean|void|never|unknown|any|object|bigint|symbol|Array|Record|Partial|Promise|Map|Set|true|false|null|undefined)\b/,
+      pascal: /\b[A-Z][A-Za-z0-9_]*\b/,
+      number: /\b(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)\b/,
+      bracket: /[()[\]{}]/,
+      symbol: /=>|===|!==|==|!=|<=|>=|\|\||&&|\?\?|\||:|\+|-|\*|\/|=/,
+      ident: /\b[a-z_$][A-Za-z0-9_$]*\b/
     }
   };
+
+  const FN_DECL_KEYWORDS = new Set(['def', 'theorem', 'lemma', 'fn', 'func', 'function']);
+  const TYPE_DECL_KEYWORDS = new Set(['inductive', 'structure', 'struct', 'enum', 'type', 'interface', 'class', 'trait']);
 
   function resolveLangKey(rawLang) {
     const l = String(rawLang || '').toLowerCase().trim();
@@ -69,18 +84,20 @@
   function displayLangLabel(rawLang) {
     const l = String(rawLang || '').toLowerCase().trim();
     if (!l) return 'code';
-    if (l === 'lean' || l === 'lean4' || l === 'lean 4') return 'lean 4';
-    if (l === 'rs' || l === 'rust') return 'rust';
-    if (l === 'ts' || l === 'typescript') return 'typescript';
-    if (l === 'js' || l === 'javascript') return 'javascript';
-    if (l === 'go' || l === 'golang') return 'go';
+    if (l === 'lean' || l === 'lean4' || l === 'lean 4') return 'Lean 4';
+    if (l === 'rs' || l === 'rust') return 'Rust';
+    if (l === 'ts' || l === 'typescript') return 'TypeScript';
+    if (l === 'js' || l === 'javascript') return 'JavaScript';
+    if (l === 'go' || l === 'golang') return 'Go';
     return l;
   }
 
   function highlightLineHtml(line, langKey) {
     const rules = LANG_RULES[langKey] || LANG_RULES.lean;
-    const tokenOrder = ['comment', 'string', 'command', 'keyword', 'tactic', 'builtin', 'pascal', 'number', 'symbol']
-      .filter((k) => rules[k]);
+    const tokenOrder = [
+      'comment', 'string', 'command', 'control', 'keyword',
+      'tactic', 'builtin', 'pascal', 'number', 'bracket', 'symbol', 'ident'
+    ].filter((k) => rules[k]);
 
     const combined = new RegExp(
       tokenOrder.map((k) => `(?<${k}>${rules[k].source})`).join('|'),
@@ -89,6 +106,7 @@
 
     let out = '';
     let lastIdx = 0;
+    let expectKind = null; // 'fn' | 'type'
     let m;
 
     while ((m = combined.exec(line)) !== null) {
@@ -96,13 +114,27 @@
         out += escapeHtml(line.slice(lastIdx, m.index));
       }
       const matched = m[0];
-      let cls = '';
+      let matchedKey = '';
       for (const k of tokenOrder) {
         if (m.groups && m.groups[k] !== undefined) {
-          cls = `tok-${k}`;
+          matchedKey = k;
           break;
         }
       }
+
+      let cls = matchedKey ? `tok-${matchedKey}` : '';
+
+      if (expectKind && (matchedKey === 'ident' || matchedKey === 'pascal')) {
+        cls = expectKind === 'fn' ? 'tok-fn' : 'tok-type';
+        expectKind = null;
+      } else if (matchedKey === 'keyword') {
+        if (FN_DECL_KEYWORDS.has(matched)) expectKind = 'fn';
+        else if (TYPE_DECL_KEYWORDS.has(matched)) expectKind = 'type';
+        else expectKind = null;
+      } else if (matchedKey !== 'comment') {
+        expectKind = null;
+      }
+
       out += cls ? `<span class="${cls}">${escapeHtml(matched)}</span>` : escapeHtml(matched);
       lastIdx = combined.lastIndex;
     }
@@ -115,7 +147,11 @@
 
   function buildHighlightedCodeHtml(rawCode, rawLang) {
     const langKey = resolveLangKey(rawLang);
-    const lines = String(rawCode || '').replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n');
+    const lines = String(rawCode || '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\t/g, '    ')
+      .replace(/\n$/, '')
+      .split('\n');
     const showLineNums = lines.length >= 2;
     const rows = lines.map((line, i) => {
       const highlighted = highlightLineHtml(line, langKey);
@@ -124,7 +160,8 @@
       }
       return `<span class="lsb-code-line single"><span class="lsb-lc">${highlighted}</span></span>`;
     });
-    return { html: rows.join('\n'), lineCount: lines.length };
+    // Join with '' (NOT '\n') so <pre> never renders extra ghost blank lines between flex rows!
+    return { html: rows.join(''), lineCount: lines.length };
   }
 
   const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;

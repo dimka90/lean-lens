@@ -65,20 +65,27 @@ test('glossary resolves Lean 4 syntax symbols without stripping punctuation', ()
 });
 
 test('genui syntax highlighter tokenizes Lean 4, Rust, Go, and TypeScript safely', () => {
-  const lean = genui.buildHighlightedCodeHtml('inductive Bool where\n  | true : Bool\n  | false : Bool', 'lean');
-  assert.equal(lean.lineCount, 3);
+  const lean = genui.buildHighlightedCodeHtml('def double (n : Nat) : Nat :=\n    n + n', 'lean');
+  assert.equal(lean.lineCount, 2);
+  assert.ok(!lean.html.includes('</span>\n<span class="lsb-code-line">'), 'No raw newline between flex code rows');
   assert.ok(lean.html.includes('tok-keyword'));
+  assert.ok(lean.html.includes('tok-fn'));
+  assert.ok(lean.html.includes('tok-ident'));
+  assert.ok(lean.html.includes('tok-bracket'));
   assert.ok(lean.html.includes('tok-builtin'));
   assert.ok(lean.html.includes('tok-symbol'));
   assert.ok(lean.html.includes('lsb-ln'));
 
-  const rust = genui.buildHighlightedCodeHtml('#[derive(Debug)]\nenum Role {\n  Owner,\n  Editor,\n}\nfn main() { println!("hi"); }', 'rust');
+  const rust = genui.buildHighlightedCodeHtml('#[derive(Debug)]\nenum Role {\n    Owner,\n    Editor,\n}\nfn main() { println!("hi"); }', 'rust');
   assert.ok(rust.html.includes('tok-command'));
   assert.ok(rust.html.includes('tok-keyword'));
+  assert.ok(rust.html.includes('tok-type'));
+  assert.ok(rust.html.includes('tok-fn'));
   assert.ok(rust.html.includes('tok-string'));
 
-  const go = genui.buildHighlightedCodeHtml('type Point struct {\n  X float64\n}', 'go');
+  const go = genui.buildHighlightedCodeHtml('type Point struct {\n    X float64\n}', 'go');
   assert.ok(go.html.includes('tok-keyword'));
+  assert.ok(go.html.includes('tok-type'));
   assert.ok(go.html.includes('tok-builtin'));
 
   const xss = genui.highlightLineHtml('const x = "<img onerror=alert(1)>"', 'ts');

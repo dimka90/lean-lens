@@ -2708,29 +2708,36 @@
       .lsb-code-copy-btn.copied { color: #4ade80; }
 
       .lsb-code-block {
-        margin: 0; padding: 10px 12px; overflow: hidden;
-        font-family: var(--mono); font-size: 12.4px; line-height: 1.6;
-        color: #e2e8f0; background: transparent;
+        margin: 0; padding: 9px 12px; overflow: hidden;
+        white-space: normal;
+        font-family: var(--mono); font-size: 12.6px; line-height: 1.5;
+        color: #d4d4d4; background: #14171f;
       }
-      .lsb-code-block code { font-family: inherit; display: block; }
-      .lsb-code-line { display: flex; gap: 12px; min-height: 1.6em; }
+      .lsb-code-block code { font-family: inherit; display: block; white-space: normal; }
+      .lsb-code-line { display: flex; gap: 10px; min-height: 1.5em; align-items: baseline; }
       .lsb-code-line.single { gap: 0; }
       .lsb-ln {
-        min-width: 18px; text-align: right; color: #4b5563;
+        min-width: 24px; padding-right: 8px; text-align: right; color: #5a6375;
+        border-right: 1px solid rgba(255, 255, 255, 0.06);
         user-select: none; flex-shrink: 0; font-size: 11.5px;
       }
-      .lsb-lc { white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; flex: 1; min-width: 0; }
+      .lsb-lc { white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; flex: 1; min-width: 0; tab-size: 4; }
 
-      /* Syntax Token Palette (One Dark / Tokyo Night Hybrid) */
-      .tok-comment { color: #64748b; font-style: italic; }
-      .tok-string  { color: #86efac; }
-      .tok-command { color: #fbbf24; font-weight: 600; }
-      .tok-keyword { color: #c4b5fd; font-weight: 600; }
-      .tok-tactic  { color: #fda4af; }
-      .tok-builtin { color: #7dd3fc; }
-      .tok-pascal  { color: #93c5fd; }
-      .tok-number  { color: #fdba74; }
-      .tok-symbol  { color: #38bdf8; }
+      /* VS Code Dark+ Syntax Palette */
+      .tok-comment { color: #6a9955; }
+      .tok-string  { color: #ce9178; }
+      .tok-command { color: #c586c0; font-weight: 600; }
+      .tok-control { color: #c586c0; }
+      .tok-keyword { color: #569cd6; }
+      .tok-fn      { color: #dcdcaa; }
+      .tok-type    { color: #4ec9b0; }
+      .tok-tactic  { color: #f48771; }
+      .tok-builtin { color: #4ec9b0; }
+      .tok-pascal  { color: #4ec9b0; }
+      .tok-number  { color: #b5cea8; }
+      .tok-bracket { color: #ffd700; }
+      .tok-symbol  { color: #4fc1ff; }
+      .tok-ident   { color: #9cdcfe; }
 
       /* GenUI Interactive Cards (Refined Monochrome Surface) */
       .lsb-genui-card {
