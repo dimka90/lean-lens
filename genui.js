@@ -269,21 +269,96 @@
   }
 
   /**
+   * Scan forward from the start of a ```genui or ```json body, respecting JSON
+   * string quotes and escapes so triple-backticks nested inside `"content": "```lean..."`
+   * NEVER prematurely terminate the outer GenUI fence.
+   */
+  function findGenuiBlockEnd(text, bodyStart) {
+    let inString = false;
+    let escaped = false;
+    let braceDepth = 0;
+    let sawBrace = false;
+
+    for (let i = bodyStart; i < text.length; i++) {
+      const ch = text[i];
+
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (ch === '"') {
+        inString = true;
+        continue;
+      }
+      if (ch === '{') {
+        braceDepth++;
+        sawBrace = true;
+        continue;
+      }
+      if (ch === '}') {
+        braceDepth = Math.max(0, braceDepth - 1);
+        continue;
+      }
+
+      // Closing ``` fence outside of any JSON string (either on its own line or right after closing })
+      if (ch === '`' && text.slice(i, i + 3) === '```') {
+        const atLineStart = i === bodyStart || text[i - 1] === '\n';
+        if (atLineStart || (sawBrace && braceDepth === 0)) {
+          let endIdx = i + 3;
+          while (endIdx < text.length && (text[endIdx] === ' ' || text[endIdx] === '\t' || text[endIdx] === '\r')) {
+            endIdx++;
+          }
+          if (text[endIdx] === '\n') endIdx++;
+          return { bodyEnd: i, blockEnd: endIdx };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Split raw AI markdown into an ordered sequence of segments:
    * - { type: 'markdown', content }
    * - { type: 'genui', spec, raw }
    * - { type: 'genui_streaming', raw }
    */
   function parseSegments(rawText) {
-    const text = normalizeXmlWidgets(rawText);
+    const text = normalizeXmlWidgets(rawText).replace(/\r\n/g, '\n');
     const segments = [];
-    const fenceRegex = /```(genui|json)\s*\n([\s\S]*?)```/gi;
+    const openRegex = /(?:^|\n)[ \t]*```(genui|json)[ \t]*(?:\n|$)/gi;
     let lastIndex = 0;
     let match;
 
-    while ((match = fenceRegex.exec(text)) !== null) {
+    while ((match = openRegex.exec(text)) !== null) {
       const fenceLang = match[1].toLowerCase();
-      const jsonStr = match[2].trim();
+      const fullStart = match[0].startsWith('\n') ? match.index + 1 : match.index;
+      const bodyStart = openRegex.lastIndex;
+      const found = findGenuiBlockEnd(text, bodyStart);
+
+      if (!found) {
+        const partialBody = text.slice(bodyStart);
+        const looksGenui =
+          fenceLang === 'genui' ||
+          /"type"\s*:\s*"(prompt_input|input|choices|compare|stepper|trace|quiz|diagram|slots)"/i.test(partialBody);
+        if (looksGenui) {
+          const before = text.slice(lastIndex, fullStart).trim();
+          if (before) segments.push({ type: 'markdown', content: before });
+          segments.push({ type: 'genui_streaming', raw: text.slice(fullStart) });
+          return segments;
+        }
+        // Regular unclosed json code block
+        break;
+      }
+
+      const jsonStr = text.slice(bodyStart, found.bodyEnd).trim();
       const parsed = tryParseJson(jsonStr);
       const isGenui =
         parsed &&
@@ -292,12 +367,13 @@
         (fenceLang === 'genui' || GENUI_TYPES.has(parsed.type.toLowerCase()));
 
       if (!isGenui && fenceLang === 'json') {
-        // Normal JSON code block — keep as markdown so it renders with syntax highlighting
+        // Normal JSON code block — keep as markdown and advance past it
+        openRegex.lastIndex = found.blockEnd;
         continue;
       }
 
-      if (match.index > lastIndex) {
-        const md = text.slice(lastIndex, match.index).trim();
+      if (fullStart > lastIndex) {
+        const md = text.slice(lastIndex, fullStart).trim();
         if (md) segments.push({ type: 'markdown', content: md });
       }
 
@@ -306,19 +382,12 @@
       } else {
         segments.push({ type: 'markdown', content: '```json\n' + jsonStr + '\n```' });
       }
-      lastIndex = fenceRegex.lastIndex;
+      lastIndex = found.blockEnd;
+      openRegex.lastIndex = found.blockEnd;
     }
 
-    const tail = text.slice(lastIndex);
-    const openIdx = tail.search(/```genui(?:\s|\n|$)/i);
-    if (openIdx !== -1) {
-      const before = tail.slice(0, openIdx).trim();
-      if (before) segments.push({ type: 'markdown', content: before });
-      segments.push({ type: 'genui_streaming', raw: tail.slice(openIdx) });
-    } else {
-      const trimmed = tail.trim();
-      if (trimmed) segments.push({ type: 'markdown', content: trimmed });
-    }
+    const tail = text.slice(lastIndex).trim();
+    if (tail) segments.push({ type: 'markdown', content: tail });
 
     return segments;
   }
@@ -719,19 +788,33 @@
       const st = steps[idx];
       stage.textContent = '';
 
+      const stepTitle = st.label || st.title || '';
       const lbl = document.createElement('div');
       lbl.className = 'lsb-genui-step-label';
-      lbl.textContent = `Step ${idx + 1}: ${st.label || ''}`;
+      lbl.textContent = /^\d+[.)]/.test(stepTitle.trim()) ? stepTitle : `Step ${idx + 1}: ${stepTitle}`;
       stage.appendChild(lbl);
 
       if (st.code) {
         stage.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy));
       }
 
-      if (st.explain) {
+      const stepExplain = st.explain || st.content || '';
+      if (stepExplain) {
         const exp = document.createElement('div');
         exp.className = 'lsb-genui-step-explain';
-        exp.innerHTML = renderMarkdownHtml(st.explain);
+        exp.innerHTML = renderMarkdownHtml(stepExplain);
+        exp.querySelectorAll('[data-lsb-copy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const raw = decodeURIComponent(btn.dataset.lsbCopy || '');
+            if (typeof callbacks.onCopy === 'function') callbacks.onCopy(raw);
+            btn.innerHTML = `${CHECK_SVG}<span>Copied</span>`;
+            btn.classList.add('copied');
+            setTimeout(() => {
+              btn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
+              btn.classList.remove('copied');
+            }, 1400);
+          });
+        });
         stage.appendChild(exp);
       }
 

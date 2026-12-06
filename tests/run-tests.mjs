@@ -134,6 +134,31 @@ test('genui auto-upgrades ```json blocks with known GenUI types while preserving
   assert.equal(segs[1].type, 'markdown');
 });
 
+test('genui scanner handles triple-backtick code fences nested inside JSON strings', () => {
+  const nested = `\`\`\`genui
+{
+  "type": "stepper",
+  "title": "Why structures work",
+  "steps": [
+    {
+      "title": "1) Lean 4 example",
+      "content": "\`\`\`lean\\nstructure Person where\\n    name : String\\n    age : Nat\\n\`\`\`\\nExplanation here."
+    },
+    {
+      "title": "2) Summary",
+      "content": "Use inductive for choices."
+    }
+  ]
+}
+\`\`\``;
+  const segs = genui.parseSegments(nested);
+  assert.equal(segs.length, 1);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.type, 'stepper');
+  assert.equal(segs[0].spec.steps.length, 2);
+  assert.ok(segs[0].spec.steps[0].content.includes('structure Person where'));
+});
+
 // 3. GenUI Parser tests
 test('genui.parseSegments separates markdown and typed widget blocks', () => {
   const sample = `Here is how it works:
