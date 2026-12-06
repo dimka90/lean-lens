@@ -1,0 +1,207 @@
+/* ==========================================================================
+   Lean Lens — Live Sandbox Bridge (injected into live.lean-lang.org iframes)
+   Enables instant zero-reload append, clear, and replace in Monaco without
+   restarting the Lean 4 server or losing manual edits.
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  // Only run when embedded inside an iframe (never touch standalone live.lean-lang.org tabs)
+  if (!window.parent || window.parent === window) return;
+  if (window.__LSB_SANDBOX_BRIDGE__) return;
+  window.__LSB_SANDBOX_BRIDGE__ = true;
+
+  const CHANNEL = 'lean-lens-sandbox';
+
+  function isMonacoEditor(obj) {
+    return Boolean(
+      obj &&
+      typeof obj === 'object' &&
+      typeof obj.getModel === 'function' &&
+      typeof obj.getValue === 'function' &&
+      typeof obj.executeEdits === 'function' &&
+      typeof obj.setPosition === 'function'
+    );
+  }
+
+  function getReactFiber(el) {
+    if (!el) return null;
+    const keys = Object.keys(el);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i].startsWith('__reactFiber$')) {
+        return el[keys[i]];
+      }
+    }
+    return null;
+  }
+
+  function scanFiberHooksForEditor(fiber) {
+    let hook = fiber?.memoizedState;
+    let guard = 0;
+    while (hook && guard < 40) {
+      if (isMonacoEditor(hook.memoizedState)) {
+        return hook.memoizedState;
+      }
+      hook = hook.next;
+      guard++;
+    }
+    return null;
+  }
+
+  function findMonacoEditor() {
+    // 1. Walk up from the Monaco mount container (.codeview) to the App component fiber
+    const codeview = document.querySelector('.codeview, .monaco-editor');
+    let f = getReactFiber(codeview);
+    let up = 0;
+    while (f && up < 30) {
+      const ed = scanFiberHooksForEditor(f);
+      if (ed) return ed;
+      f = f.return;
+      up++;
+    }
+
+    // 2. Fallback: BFS from #root fiber
+    const rootEl = document.getElementById('root');
+    const rootFiber = getReactFiber(rootEl) || getReactFiber(rootEl?.firstElementChild);
+    if (!rootFiber) return null;
+
+    const queue = [rootFiber];
+    const visited = new Set();
+    let steps = 0;
+    while (queue.length && steps < 250) {
+      const cur = queue.shift();
+      if (!cur || visited.has(cur)) continue;
+      visited.add(cur);
+      steps++;
+
+      const ed = scanFiberHooksForEditor(cur);
+      if (ed) return ed;
+
+      if (cur.child) queue.push(cur.child);
+      if (cur.sibling) queue.push(cur.sibling);
+    }
+
+    return null;
+  }
+
+  function applyBufferText(editor, nextText, focusEnd) {
+    const model = editor.getModel();
+    if (!model) return null;
+
+    const fullRange = model.getFullModelRange();
+    editor.pushUndoStop();
+    const ok = editor.executeEdits('lean-lens', [
+      { range: fullRange, text: nextText, forceMoveMarkers: true }
+    ]);
+    editor.pushUndoStop();
+
+    if (!ok) {
+      model.setValue(nextText);
+    }
+
+    const lineCount = model.getLineCount();
+    if (focusEnd && lineCount >= 1) {
+      let targetLine = lineCount;
+      while (targetLine > 1 && !model.getLineContent(targetLine).trim()) {
+        targetLine--;
+      }
+      const col = model.getLineMaxColumn(targetLine);
+      editor.setPosition({ lineNumber: targetLine, column: col });
+      if (typeof editor.revealLineInCenter === 'function') {
+        editor.revealLineInCenter(targetLine);
+      }
+    } else if (lineCount >= 1) {
+      editor.setPosition({ lineNumber: 1, column: 1 });
+      if (typeof editor.revealLine === 'function') {
+        editor.revealLine(1);
+      }
+    }
+
+    return {
+      code: model.getValue(),
+      lineCount
+    };
+  }
+
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window.parent) return;
+    const msg = ev.data;
+    if (!msg || msg.channel !== CHANNEL) return;
+
+    const reply = (payload) => {
+      try {
+        window.parent.postMessage({ channel: CHANNEL, reqId: msg.reqId, ...payload }, '*');
+      } catch (_) {}
+    };
+
+    const editor = findMonacoEditor();
+    if (!editor || !editor.getModel()) {
+      reply({ ok: false, reason: 'editor_not_ready' });
+      return;
+    }
+
+    if (msg.action === 'ping') {
+      reply({ ok: true });
+      return;
+    }
+
+    if (msg.action === 'get') {
+      const model = editor.getModel();
+      reply({ ok: true, code: model.getValue(), lineCount: model.getLineCount() });
+      return;
+    }
+
+    if (msg.action === 'append') {
+      const snippet = String(msg.code || '').replace(/\r\n/g, '\n').trim();
+      if (!snippet) {
+        reply({ ok: false, reason: 'empty_snippet' });
+        return;
+      }
+
+      const current = String(editor.getValue() || '').replace(/\r\n/g, '\n');
+      const trimmedCurrent = current.trim();
+      let nextText;
+      let skipped = false;
+
+      if (!trimmedCurrent) {
+        nextText = `${snippet}\n`;
+      } else if (trimmedCurrent.endsWith(snippet)) {
+        // Avoid accidental duplicate appends on double-click
+        nextText = current;
+        skipped = true;
+      } else {
+        const divider = msg.divider ? `-- ${msg.divider}` : '-- ---';
+        nextText = `${current.replace(/\s+$/, '')}\n\n${divider}\n${snippet}\n`;
+      }
+
+      if (skipped) {
+        const model = editor.getModel();
+        const lineCount = model.getLineCount();
+        let targetLine = lineCount;
+        while (targetLine > 1 && !model.getLineContent(targetLine).trim()) targetLine--;
+        editor.setPosition({ lineNumber: targetLine, column: model.getLineMaxColumn(targetLine) });
+        if (typeof editor.revealLineInCenter === 'function') editor.revealLineInCenter(targetLine);
+        reply({ ok: true, skipped: true, code: model.getValue(), lineCount });
+        return;
+      }
+
+      const res = applyBufferText(editor, nextText, true);
+      if (res) {
+        reply({ ok: true, code: res.code, lineCount: res.lineCount });
+      } else {
+        reply({ ok: false, reason: 'apply_failed' });
+      }
+      return;
+    }
+
+    if (msg.action === 'replace') {
+      const nextText = String(msg.code || '').replace(/\r\n/g, '\n');
+      const res = applyBufferText(editor, nextText, false);
+      if (res) {
+        reply({ ok: true, code: res.code, lineCount: res.lineCount });
+      } else {
+        reply({ ok: false, reason: 'apply_failed' });
+      }
+    }
+  });
+})();

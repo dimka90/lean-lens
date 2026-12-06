@@ -54,6 +54,17 @@
         "content.js"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://live.lean-lang.org/*"
+      ],
+      "js": [
+        "sandbox-bridge.js"
+      ],
+      "all_frames": true,
+      "world": "MAIN",
+      "run_at": "document_idle"
     }
   ]
 }

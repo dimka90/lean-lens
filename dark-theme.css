@@ -422,32 +422,17 @@ html[data-lsb-theme="sepia"] #lsb-reading-progress {
 }
 
 /* ==========================================================================
-   Inline "Run" & "+ Append" Buttons on Page Lean 4 Code Blocks
+   Inline "Run" Button on Page Lean 4 Code Blocks (Light, Dark & Sepia)
    ========================================================================== */
 [data-lsb-run-wired="1"] {
-  padding-right: 6.4rem !important;
+  padding-right: 4.6rem !important;
 }
 
-.lsb-page-code-actions {
+.lsb-page-run-btn {
   position: absolute;
   top: 6px;
   right: 8px;
   z-index: 5;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  user-select: none;
-  opacity: 0.62;
-  transition: opacity 0.14s ease;
-}
-
-[data-lsb-run-wired="1"]:hover .lsb-page-code-actions,
-.lsb-page-code-actions:focus-within {
-  opacity: 1;
-}
-
-.lsb-page-run-btn,
-.lsb-page-append-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -460,29 +445,20 @@ html[data-lsb-theme="sepia"] #lsb-reading-progress {
   line-height: 1.45;
   cursor: pointer;
   user-select: none;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-
-.lsb-page-append-btn {
-  padding: 2px 6px;
-  color: #52525b;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid rgba(0, 0, 0, 0.16);
-}
-
-.lsb-page-append-btn:hover {
-  background: rgba(0, 0, 0, 0.08);
-  border-color: rgba(0, 0, 0, 0.32);
-  color: #09090b;
-}
-
-.lsb-page-run-btn {
+  opacity: 0.6;
   color: #18181b;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(0, 0, 0, 0.18);
+  transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+[data-lsb-run-wired="1"]:hover .lsb-page-run-btn,
+.lsb-page-run-btn:focus-visible {
+  opacity: 1;
 }
 
 .lsb-page-run-btn:hover {
+  opacity: 1;
   background: rgba(0, 0, 0, 0.08);
   border-color: rgba(0, 0, 0, 0.34);
   color: #000000;
@@ -498,20 +474,6 @@ html[data-lsb-theme="sepia"] .lsb-page-run-btn {
 html[data-lsb-theme="dark"] .lsb-page-run-btn:hover,
 html[data-lsb-theme="sepia"] .lsb-page-run-btn:hover {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.34);
-}
-
-html[data-lsb-theme="dark"] .lsb-page-append-btn,
-html[data-lsb-theme="sepia"] .lsb-page-append-btn {
-  color: #a3a3a3;
-  background: rgba(16, 20, 30, 0.86);
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-html[data-lsb-theme="dark"] .lsb-page-append-btn:hover,
-html[data-lsb-theme="sepia"] .lsb-page-append-btn:hover {
-  color: #f5f5f5;
   background: rgba(255, 255, 255, 0.14);
   border-color: rgba(255, 255, 255, 0.34);
 }

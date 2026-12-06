@@ -1521,8 +1521,7 @@ def double (n : Nat) : Nat :=
             copyToClipboard(txt);
             showToast('Code copied');
           },
-          (code) => runInSandbox(code),
-          (code) => appendToSandbox(code)
+          (code) => runInSandbox(code)
         )
       );
     }
@@ -1771,8 +1770,7 @@ def double (n : Nat) : Nat :=
             copyToClipboard(txt);
             showToast('Code copied');
           },
-          onRunLean: (code) => runInSandbox(code),
-          onAppendLean: (code) => appendToSandbox(code)
+          onRunLean: (code) => runInSandbox(code)
         };
 
         if (m.content) {
@@ -1901,7 +1899,8 @@ def double (n : Nat) : Nat :=
             <span class="lsb-sandbox-status">Lean 4 Live Sandbox · live.lean-lang.org</span>
             <div class="lsb-sandbox-actions">
               <button type="button" class="lsb-mini-act lsb-sandbox-theme" title="Toggle Sandbox Dark / Light theme">${ICONS.moonSm}<span>Dark</span></button>
-              <button type="button" class="lsb-mini-act lsb-sandbox-starter" title="Reset active tab to starter Lean 4 example">Starter</button>
+              <button type="button" class="lsb-mini-act lsb-sandbox-clear" title="Clear active file without reloading">Clear</button>
+              <button type="button" class="lsb-mini-act lsb-sandbox-starter" title="Reset active file to starter Lean 4 example">Starter</button>
               <a class="lsb-mini-act lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark&wordWrap=true" target="_blank" rel="noopener" title="Open active tab in full browser tab">Full tab ${ICONS.extLink}</a>
             </div>
           </div>
@@ -2045,23 +2044,31 @@ def double (n : Nat) : Nat :=
       showToast(`Opened ${tab.name}`);
     });
 
-    ui.sandboxThemeBtn.addEventListener('click', () => {
+    ui.sandboxThemeBtn.addEventListener('click', async () => {
       state.sandbox.theme = state.sandbox.theme === 'dark' ? 'light' : 'dark';
       saveGlobal('lsb_sandbox_theme', state.sandbox.theme);
       updateSandboxThemeBtn();
       const active = getActiveSandboxTab();
       if (active) {
-        loadTabIframe(active, active.code || DEFAULT_SANDBOX_CODE);
+        const live = await sendSandboxBridgeCommand(active, { action: 'get' });
+        const latestCode = live?.ok ? live.code : active.code;
+        loadTabIframe(active, latestCode, { allowEmpty: true });
         updateSandboxBarMeta(active);
       }
       showToast(`Sandbox theme: ${state.sandbox.theme === 'dark' ? 'VS Code Dark' : 'Light'}`);
     });
 
-    drawer.querySelector('.lsb-sandbox-starter').addEventListener('click', () => {
+    drawer.querySelector('.lsb-sandbox-clear').addEventListener('click', async () => {
+      const active = getActiveSandboxTab();
+      if (!active) return;
+      await replaceSandboxTabContent(active, '');
+      showToast(`Cleared ${active.name}`);
+    });
+
+    drawer.querySelector('.lsb-sandbox-starter').addEventListener('click', async () => {
       const active = getActiveSandboxTab();
       if (active) {
-        loadTabIframe(active, DEFAULT_SANDBOX_CODE);
-        updateSandboxBarMeta(active);
+        await replaceSandboxTabContent(active, DEFAULT_SANDBOX_CODE);
         showToast(`Loaded starter into ${active.name}`);
       } else {
         openSandboxTab();
@@ -2268,6 +2275,44 @@ def double (n : Nat) : Nat :=
   }
 
   const MAX_SANDBOX_TABS = 3;
+  const SANDBOX_BRIDGE_CHANNEL = 'lean-lens-sandbox';
+  const sandboxBridgePending = new Map();
+
+  window.addEventListener('message', (ev) => {
+    if (ev.origin !== 'https://live.lean-lang.org') return;
+    const data = ev.data;
+    if (!data || data.channel !== SANDBOX_BRIDGE_CHANNEL || !data.reqId) return;
+    const pending = sandboxBridgePending.get(data.reqId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    sandboxBridgePending.delete(data.reqId);
+    pending.resolve(data);
+  });
+
+  function sendSandboxBridgeCommand(tab, payload, timeoutMs = 450) {
+    return new Promise((resolve) => {
+      if (!tab?.iframeEl?.contentWindow) {
+        resolve({ ok: false, reason: 'no_window' });
+        return;
+      }
+      const reqId = uid('sbxreq');
+      const timer = setTimeout(() => {
+        sandboxBridgePending.delete(reqId);
+        resolve({ ok: false, reason: 'timeout' });
+      }, timeoutMs);
+      sandboxBridgePending.set(reqId, { resolve, timer });
+      try {
+        tab.iframeEl.contentWindow.postMessage(
+          { channel: SANDBOX_BRIDGE_CHANNEL, reqId, ...payload },
+          'https://live.lean-lang.org'
+        );
+      } catch (_) {
+        clearTimeout(timer);
+        sandboxBridgePending.delete(reqId);
+        resolve({ ok: false, reason: 'post_failed' });
+      }
+    });
+  }
 
   function updateSandboxThemeBtn() {
     if (!ui.sandboxThemeBtn) return;
@@ -2315,13 +2360,15 @@ def double (n : Nat) : Nat :=
       ui.sandboxExtLink.href = tab.url || 'https://live.lean-lang.org/?theme=dark&wordWrap=true';
     }
     if (ui.sandboxStatus) {
-      const lines = (tab.code || '').split('\n').length;
+      const trimmed = (tab.code || '').trim();
+      const lines = trimmed ? trimmed.split('\n').length : 0;
       ui.sandboxStatus.textContent = `${tab.name} · ${lines} ${lines === 1 ? 'line' : 'lines'} · live.lean-lang.org`;
     }
   }
 
-  function loadTabIframe(tab, rawCode) {
-    const code = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
+  function loadTabIframe(tab, rawCode, opts = {}) {
+    const normalized = String(rawCode || '').replace(/\r\n/g, '\n');
+    const code = opts.allowEmpty ? normalized : (normalized.trim() || DEFAULT_SANDBOX_CODE);
     const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.sandbox.theme || 'dark');
     tab.code = code;
     tab.url = url;
@@ -2330,7 +2377,7 @@ def double (n : Nat) : Nat :=
 
     if (!tab.iframeEl) return;
     // live.lean-lang.org only reads #code= on initial mount and ignores hash-only changes.
-    // Bouncing through about:blank forces a clean remount whenever new code is pushed.
+    // Bouncing through about:blank forces a clean remount whenever reload fallback is needed.
     const currentSrc = tab.iframeEl.getAttribute('src') || '';
     if (!currentSrc || currentSrc === 'about:blank') {
       tab.iframeEl.src = url;
@@ -2342,6 +2389,19 @@ def double (n : Nat) : Nat :=
         }
       }, 45);
     }
+  }
+
+  async function replaceSandboxTabContent(tab, nextCode) {
+    const res = await sendSandboxBridgeCommand(tab, { action: 'replace', code: nextCode });
+    if (res?.ok) {
+      tab.code = res.code;
+      tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
+      updateSandboxBarMeta(tab);
+      return true;
+    }
+    loadTabIframe(tab, nextCode, { allowEmpty: true });
+    updateSandboxBarMeta(tab);
+    return false;
   }
 
   function renderSandboxTabsBar() {
@@ -2484,44 +2544,55 @@ def double (n : Nat) : Nat :=
     return { tab: preview, created: true };
   }
 
-  function runInSandbox(rawCode) {
-    const code = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
+  async function runInSandbox(rawCode) {
+    const snippet = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
     updateSandboxThemeBtn();
 
-    // Ensure Scratch.lean exists if this is the first open? No — keep RAM lean:
-    // only spawn Scratch.lean if the user opens it, or Preview.lean on Run!
-    const { tab, created } = getOrCreatePreviewTab(code);
-    if (!created) {
-      loadTabIframe(tab, code);
-    }
+    const { tab, created } = getOrCreatePreviewTab(snippet);
     activateSandboxTab(tab.id);
     ensureSandboxDrawerOpen();
-    showToast(`Running in ${tab.name}`);
-  }
 
-  function appendToSandbox(rawCode) {
-    const snippet = String(rawCode || '').replace(/\r\n/g, '\n').trim();
-    if (!snippet) return;
-    updateSandboxThemeBtn();
-
-    const existingPreview = state.sandbox.tabs.find((t) => t.kind === 'preview');
-    if (!existingPreview) {
-      runInSandbox(snippet);
+    if (created) {
+      showToast(`Running in ${tab.name}`);
       return;
     }
 
-    const base = (existingPreview.code || '').trim();
-    const combined = base && !base.endsWith(snippet) ? `${base}\n\n${snippet}` : (base || snippet);
-    loadTabIframe(existingPreview, combined);
-    activateSandboxTab(existingPreview.id);
-    ensureSandboxDrawerOpen();
+    // Try instant zero-reload append in Monaco (preserves manual edits & Lean LSP session!)
+    const res = await sendSandboxBridgeCommand(tab, {
+      action: 'append',
+      code: snippet,
+      divider: '---'
+    });
+
+    if (res?.ok) {
+      tab.code = res.code;
+      tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
+      updateSandboxBarMeta(tab);
+      if (res.skipped) {
+        showToast(`Already at end of ${tab.name}`);
+      } else {
+        const lines = res.lineCount || (res.code.trim() ? res.code.trim().split('\n').length : 0);
+        showToast(`Appended to ${tab.name} (${lines} lines)`);
+      }
+      return;
+    }
+
+    // Automatic fallback if iframe is still booting
+    const base = (tab.code || '').trim();
+    const combined = !base
+      ? snippet
+      : base.endsWith(snippet)
+        ? base
+        : `${base}\n\n-- ---\n${snippet}`;
+    loadTabIframe(tab, combined);
+    updateSandboxBarMeta(tab);
     const lines = combined.split('\n').length;
-    showToast(`Appended to ${existingPreview.name} (${lines} lines)`);
+    showToast(`Appended to ${tab.name} (${lines} lines)`);
   }
 
   function extractCleanLeanBlockText(el) {
     const clone = el.cloneNode(true);
-    clone.querySelectorAll('.lsb-page-code-actions, .lsb-page-run-btn, .lsb-page-append-btn, .tactic-state, .hover-info, .tippy-box').forEach((n) => n.remove());
+    clone.querySelectorAll('.lsb-page-code-actions, .lsb-page-run-btn, .tactic-state, .hover-info, .tippy-box').forEach((n) => n.remove());
     return (clone.textContent || '').replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n').trim();
   }
 
@@ -2540,26 +2611,14 @@ def double (n : Nat) : Nat :=
         el.style.position = 'relative';
       }
 
-      const actions = document.createElement('span');
-      actions.className = 'lsb-page-code-actions';
-
       const runBtn = document.createElement('button');
       runBtn.type = 'button';
       runBtn.className = 'lsb-page-run-btn';
-      runBtn.title = 'Run in Preview.lean (keeps your Scratch.lean untouched)';
+      runBtn.title = 'Run in Preview.lean (appends below existing code without reloading)';
       runBtn.innerHTML = `${ICONS.play}<span>Run</span>`;
 
-      const appendBtn = document.createElement('button');
-      appendBtn.type = 'button';
-      appendBtn.className = 'lsb-page-append-btn';
-      appendBtn.title = 'Append to Preview.lean so dependent snippets run together';
-      appendBtn.innerHTML = ICONS.plus;
-
-      [actions, runBtn, appendBtn].forEach((node) => {
-        node.addEventListener('mousedown', (e) => e.stopPropagation());
-        node.addEventListener('mouseup', (e) => e.stopPropagation());
-      });
-
+      runBtn.addEventListener('mousedown', (e) => e.stopPropagation());
+      runBtn.addEventListener('mouseup', (e) => e.stopPropagation());
       runBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -2567,15 +2626,7 @@ def double (n : Nat) : Nat :=
         if (code) runInSandbox(code);
       });
 
-      appendBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const code = extractCleanLeanBlockText(el);
-        if (code) appendToSandbox(code);
-      });
-
-      actions.append(runBtn, appendBtn);
-      el.appendChild(actions);
+      el.appendChild(runBtn);
     });
   }
 
@@ -3129,7 +3180,7 @@ def double (n : Nat) : Nat :=
     if (!state.popover.open) return;
     const path = e.composedPath ? e.composedPath() : [];
     if (path.includes(uiHost) || path.includes(pinsHost)) return;
-    if (e.target?.closest?.('mark.lsb-hl, .lsb-page-code-actions')) return;
+    if (e.target?.closest?.('mark.lsb-hl, .lsb-page-run-btn')) return;
     closeHighlightPopover();
   });
 
@@ -3556,15 +3607,6 @@ def double (n : Nat) : Nat :=
       }
       .lsb-code-run-btn:hover {
         background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.28); color: #ffffff;
-      }
-      .lsb-code-append-btn {
-        background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); color: #a3a3a3;
-        border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 500; cursor: pointer;
-        display: inline-flex; align-items: center; gap: 3px;
-        transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-      }
-      .lsb-code-append-btn:hover {
-        background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.24); color: #f5f5f5;
       }
       .lsb-code-copy-btn {
         background: transparent; border: 1px solid transparent; color: #a1a1aa;
