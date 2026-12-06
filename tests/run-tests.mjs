@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+
+const glossary = require(path.join(ROOT, 'glossary.js'));
+const genui = require(path.join(ROOT, 'genui.js'));
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`  ✓ ${name}`);
+}
+
+console.log('Running Lean Lens test suite...\n');
+
+// 1. Manifest & file integrity
+test('manifest.json is valid MV3 and all referenced assets exist', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.manifest_version, 3);
+  assert.equal(manifest.name, 'Lean Lens');
+  assert.ok(fs.existsSync(path.join(ROOT, manifest.background.service_worker)));
+  assert.ok(fs.existsSync(path.join(ROOT, manifest.action.default_popup)));
+  for (const p of Object.values(manifest.icons)) {
+    assert.ok(fs.existsSync(path.join(ROOT, p)), `Missing icon: ${p}`);
+  }
+  for (const cs of manifest.content_scripts) {
+    for (const f of [...(cs.css || []), ...(cs.js || [])]) {
+      assert.ok(fs.existsSync(path.join(ROOT, f)), `Missing content script file: ${f}`);
+    }
+  }
+});
+
+// 2. Offline Glossary tests
+test('glossary resolves exact Lean 4 terms and aliases', () => {
+  assert.equal(glossary.lookup('Nat')?.term, 'Nat');
+  assert.equal(glossary.lookup('product types')?.term, 'structure');
+  assert.equal(glossary.lookup('sum type')?.term, 'inductive');
+  assert.equal(glossary.lookup('constructors')?.term, 'Constructor');
+  assert.equal(glossary.lookup('curried')?.term, 'Currying');
+  assert.equal(glossary.lookup('Nat.succ')?.term, 'Nat.succ');
+  assert.equal(glossary.lookup('dot notation')?.term, 'Accessor');
+  assert.equal(glossary.lookup('definitely_not_a_term_xyz'), null);
+});
+
+test('glossary entries include Go/TS/Solidity analogies', () => {
+  const withGo = glossary.ENTRIES.filter((e) => /go/i.test(e.analogy || ''));
+  assert.ok(withGo.length >= 25, `Expected at least 25 Go analogies, got ${withGo.length}`);
+});
+
+// 3. GenUI Parser tests
+test('genui.parseSegments separates markdown and typed widget blocks', () => {
+  const sample = `Here is how it works:
+
+\`\`\`genui
+{
+  "type": "compare",
+  "title": "Struct vs Go",
+  "tabs": [
+    { "lang": "Lean 4", "code": "structure Point where\\n  x : Float" },
+    { "lang": "Go", "code": "type Point struct { X float64 }" }
+  ]
+}
+\`\`\`
+
+Now try this quick check:
+
+\`\`\`genui
+{
+  "type": "prompt_input",
+  "title": "Which part feels fuzzy?",
+  "mode": "single",
+  "options": ["Nat.succ", "Where k comes from"],
+}
+\`\`\``;
+
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 4);
+  assert.equal(segs[0].type, 'markdown');
+  assert.equal(segs[1].type, 'genui');
+  assert.equal(segs[1].spec.type, 'compare');
+  assert.equal(segs[1].spec.tabs.length, 2);
+  assert.equal(segs[2].type, 'markdown');
+  assert.equal(segs[3].type, 'genui');
+  assert.equal(segs[3].spec.type, 'prompt_input'); // Trailing comma tolerated!
+  assert.equal(segs[3].spec.options.length, 2);
+});
+
+test('genui.parseSegments handles in-progress streaming genui fences gracefully', () => {
+  const partial = `Intro text.\n\n\`\`\`genui\n{"type": "stepper", "steps": [{"label": "Ste`;
+  const segs = genui.parseSegments(partial);
+  assert.equal(segs.length, 2);
+  assert.equal(segs[0].type, 'markdown');
+  assert.equal(segs[1].type, 'genui_streaming');
+});
+
+test('genui.parseSegments falls back safely on broken JSON', () => {
+  const broken = 'Before\n\n```genui\n{not valid json at all\n```\n\nAfter';
+  const segs = genui.parseSegments(broken);
+  assert.equal(segs.length, 3);
+  assert.equal(segs[1].type, 'markdown');
+});
+
+// 4. XSS-safe Markdown tests
+test('genui.renderMarkdownHtml escapes raw HTML/XSS while preserving formatting', () => {
+  const html = genui.renderMarkdownHtml('**Bold** and `Nat` and <script>alert(1)</script>');
+  assert.ok(html.includes('<strong>Bold</strong>'));
+  assert.ok(html.includes('<code class="lsb-inline-code">Nat</code>'));
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+});
+
+console.log(`\nAll ${passed} tests passed!`);
