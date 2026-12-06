@@ -145,6 +145,17 @@
     return out || ' ';
   }
 
+  function renderIndentGuides(leadingSpaces, indentStep) {
+    if (!leadingSpaces) return '';
+    const step = indentStep || 2;
+    let out = '';
+    for (let i = 0; i < leadingSpaces.length; i += step) {
+      const chunk = leadingSpaces.slice(i, i + step);
+      out += `<span class="lsb-ig">${chunk}</span>`;
+    }
+    return out;
+  }
+
   function buildHighlightedCodeHtml(rawCode, rawLang) {
     const langKey = resolveLangKey(rawLang);
     const lines = String(rawCode || '')
@@ -152,9 +163,21 @@
       .replace(/\t/g, '    ')
       .replace(/\n$/, '')
       .split('\n');
+
+    // Auto-detect indent step (2 or 4 spaces) from the smallest non-zero indent in this snippet
+    let minIndent = Infinity;
+    for (const l of lines) {
+      const m = l.match(/^( +)\S/);
+      if (m && m[1].length < minIndent) minIndent = m[1].length;
+    }
+    const indentStep = minIndent === Infinity ? 4 : Math.max(2, Math.min(4, minIndent));
+
     const showLineNums = lines.length >= 2;
     const rows = lines.map((line, i) => {
-      const highlighted = highlightLineHtml(line, langKey);
+      const leadMatch = line.match(/^( +)/);
+      const lead = leadMatch ? leadMatch[1] : '';
+      const rest = lead ? line.slice(lead.length) : line;
+      const highlighted = rest ? renderIndentGuides(lead, indentStep) + highlightLineHtml(rest, langKey) : (lead || ' ');
       if (showLineNums) {
         return `<span class="lsb-code-line"><span class="lsb-ln">${i + 1}</span><span class="lsb-lc">${highlighted}</span></span>`;
       }

@@ -1346,7 +1346,7 @@
         const term = state.popover.selectedText;
         const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
-          explain: `Explain this clearly in plain English in the context of the passage. ALWAYS include a concrete, runnable Lean 4 code example with a line-by-line explanation, explain any unfamiliar symbols, and add a small math example if math is involved: "${term}"`,
+          explain: `Explain this clearly in plain English in the context of the passage. Teach ONE concept at a time: show a small 3–6 line Lean 4 code block and finish explaining it completely right underneath BEFORE moving to the next concept/code block. Explain unfamiliar symbols and include a small math example if math is involved: "${term}"`,
           symbols: `Break down EVERY Lean symbol, operator, or notation appearing here (such as |, :=, :, →, =>, ∀, ≤) in plain English, show a small Lean 4 example using them, and walk through a concrete mathematical / numerical example if math is involved: "${term}"`,
           analogy: `Explain "${term}" by comparing a concrete Lean 4 example side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags).`,
           trace: `Break down and trace "${term}" step by step using a fenced \`\`\`genui JSON block with "type": "stepper" (NEVER XML tags like <stepper> or <br/>). Include a short Lean 4 code example and clear explanation on the steps.`
@@ -2592,7 +2592,7 @@
         --text-3: #71717a;
         --accent: #38bdf8;
         --accent-soft: rgba(56, 189, 248, 0.14);
-        --mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --mono: "DejaVu Sans Mono", "Droid Sans Mono", "Cascadia Code", Consolas, monospace;
         --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       }
 
@@ -2864,61 +2864,73 @@
         padding: 1px 5px; border-radius: 4px; font-size: 0.89em;
       }
 
-      /* Pro Code Editor Card (Syntax Highlighted + Line Numbers + Copy) */
+      /* VS Code Dark+ Code Editor Card */
       .lsb-code-card {
-        margin: 10px 0; border-radius: 9px; overflow: hidden;
-        background: #090b10; border: 1px solid var(--border-hover);
+        margin: 10px 0; border-radius: 8px; overflow: hidden;
+        background: #1e1e1e; border: 1px solid #303033;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
       }
       .lsb-code-head {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 6px 10px; background: #12151e;
-        border-bottom: 1px solid var(--border);
+        padding: 6px 11px; background: #252526;
+        border-bottom: 1px solid #303033;
       }
       .lsb-code-head-left { display: flex; align-items: center; gap: 8px; }
       .lsb-code-lang-pill {
         font-family: var(--mono); font-size: 11px; font-weight: 600;
-        color: var(--text-2); letter-spacing: 0.02em;
+        color: #cccccc; letter-spacing: 0.01em;
       }
-      .lsb-code-lines-meta { font-size: 10.5px; color: var(--text-3); }
+      .lsb-code-lines-meta { font-size: 10.5px; color: #858585; }
       .lsb-code-copy-btn {
-        background: transparent; border: 1px solid transparent; color: var(--text-2);
+        background: transparent; border: 1px solid transparent; color: #a1a1aa;
         border-radius: 5px; padding: 2px 7px; font-size: 11px; cursor: pointer;
         display: inline-flex; align-items: center; gap: 4px;
         transition: background 0.12s ease, color 0.12s ease;
       }
-      .lsb-code-copy-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+      .lsb-code-copy-btn:hover { background: rgba(255,255,255,0.08); color: #f4f4f5; }
       .lsb-code-copy-btn.copied { color: #4ade80; }
 
       .lsb-code-block {
-        margin: 0; padding: 9px 12px; overflow: hidden;
+        margin: 0; padding: 11px 14px 11px 10px; overflow: hidden;
         white-space: normal;
-        font-family: var(--mono); font-size: 12.6px; line-height: 1.5;
-        color: #d4d4d4; background: #14171f;
+        font-family: var(--mono); font-size: 13.5px; line-height: 1.58;
+        font-variant-ligatures: none;
+        -webkit-font-smoothing: antialiased;
+        color: #d4d4d4; background: #1e1e1e;
       }
-      .lsb-code-block code { font-family: inherit; display: block; white-space: normal; }
-      .lsb-code-line { display: flex; gap: 10px; min-height: 1.5em; align-items: baseline; }
+      .lsb-code-block code {
+        font-family: inherit; display: block; white-space: normal;
+        font-variant-ligatures: none;
+      }
+      .lsb-code-line { display: flex; gap: 12px; min-height: 1.58em; align-items: stretch; }
       .lsb-code-line.single { gap: 0; }
       .lsb-ln {
-        min-width: 24px; padding-right: 8px; text-align: right; color: #5a6375;
-        border-right: 1px solid rgba(255, 255, 255, 0.06);
-        user-select: none; flex-shrink: 0; font-size: 11.5px;
+        min-width: 28px; padding-right: 10px; text-align: right; color: #858585;
+        user-select: none; flex-shrink: 0; font-size: 12.5px; line-height: 1.58;
       }
-      .lsb-lc { white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; flex: 1; min-width: 0; tab-size: 4; }
+      .lsb-lc {
+        white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
+        flex: 1; min-width: 0; tab-size: 4;
+      }
+      .lsb-ig {
+        display: inline-block;
+        border-left: 1px solid #404040;
+      }
 
-      /* VS Code Dark+ Syntax Palette */
+      /* Authentic VS Code Dark+ Syntax Palette */
       .tok-comment { color: #6a9955; }
       .tok-string  { color: #ce9178; }
-      .tok-command { color: #c586c0; font-weight: 600; }
+      .tok-command { color: #569cd6; }
       .tok-control { color: #c586c0; }
       .tok-keyword { color: #569cd6; }
       .tok-fn      { color: #dcdcaa; }
       .tok-type    { color: #4ec9b0; }
-      .tok-tactic  { color: #f48771; }
+      .tok-tactic  { color: #c586c0; }
       .tok-builtin { color: #4ec9b0; }
-      .tok-pascal  { color: #4ec9b0; }
+      .tok-pascal  { color: #d4d4d4; }
       .tok-number  { color: #b5cea8; }
       .tok-bracket { color: #ffd700; }
-      .tok-symbol  { color: #4fc1ff; }
+      .tok-symbol  { color: #d4d4d4; }
       .tok-ident   { color: #9cdcfe; }
 
       /* GenUI Interactive Cards (Refined Monochrome Surface) */
