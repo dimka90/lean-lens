@@ -1,0 +1,411 @@
+/* ==========================================================================
+   Lean Lens — MV3 Background Service Worker
+   Handles streaming AI chat (SERV Reasoning, OpenAI-compatible, LM Studio,
+   Ollama), Dictionary/Wikipedia lookup, and opt-in injection on any docs tab.
+   ========================================================================== */
+
+const DEFAULT_SETTINGS = {
+  provider: 'openserv',
+  baseUrl: 'https://inference-api.openserv.ai/v1',
+  model: 'gpt-5.4-mini',
+  apiKey: '',
+  analogyLanguages: 'Go, TypeScript, Solidity',
+  enableGenUI: true,
+  autoExplainOnSelect: false,
+  customInstructions: ''
+};
+
+function normalizeChatUrl(baseUrl) {
+  const trimmed = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return 'https://inference-api.openserv.ai/v1/chat/completions';
+  if (trimmed.endsWith('/chat/completions')) return trimmed;
+  return `${trimmed}/chat/completions`;
+}
+
+function buildSystemPrompt(settings, pageContext) {
+  const langs = settings.analogyLanguages || 'Go, TypeScript, Solidity';
+  const title = pageContext?.title ? `Current page title: "${pageContext.title}"` : '';
+  const url = pageContext?.url ? `Current URL: ${pageContext.url}` : '';
+  const selected = pageContext?.selectedText
+    ? `Highlighted text the learner is asking about: "${pageContext.selectedText}"`
+    : '';
+  const surrounding = pageContext?.surroundingText
+    ? `Surrounding paragraph from the page:\n"""\n${pageContext.surroundingText.slice(0, 1200)}\n"""`
+    : '';
+
+  const genuiGuide = settings.enableGenUI
+    ? `
+### Generative UI (GenUI) Interactive Widgets
+You can embed interactive UI widgets directly inside your answer using fenced \`\`\`genui JSON blocks (strict valid JSON, double quotes, no trailing commas). Use them thoughtfully when they make learning clearer (usually 1–2 widgets per reply, never spam):
+
+1. **Interactive User-Input / Follow-up Card** (use whenever you want to ask the user a question, check what part feels fuzzy, or invite them to try writing a tiny answer):
+\`\`\`genui
+{
+  "type": "prompt_input",
+  "title": "Short question for the learner",
+  "subtitle": "Optional helpful hint",
+  "mode": "single",
+  "options": ["Option 1", "Option 2", "Option 3"],
+  "allowCustom": true,
+  "placeholder": "Or ask anything else..."
+}
+\`\`\`
+(Use \`"mode": "text"\` without \`options\` when asking the learner to type a short Lean snippet or answer.)
+
+2. **Multi-Language Code Compare Card** (great for showing Lean 4 alongside ${langs}):
+\`\`\`genui
+{
+  "type": "compare",
+  "title": "Short title",
+  "tabs": [
+    { "lang": "Lean 4", "code": "...", "note": "Key takeaway" },
+    { "lang": "Go", "code": "...", "note": "Go equivalent" },
+    { "lang": "TypeScript", "code": "...", "note": "TS equivalent" }
+  ]
+}
+\`\`\`
+
+3. **Step-by-Step Evaluation Tracer** (use when tracing how Lean evaluates an expression or pattern match):
+\`\`\`genui
+{
+  "type": "stepper",
+  "title": "Trace: pred 5",
+  "steps": [
+    { "label": "Expand 5", "code": "pred (Nat.succ 4)", "explain": "5 is Nat.succ wrapped around 4" },
+    { "label": "Match branch", "code": "| Nat.succ k => k", "explain": "k binds to 4" }
+  ]
+}
+\`\`\`
+
+4. **Quick-Check Quiz** (when testing understanding):
+\`\`\`genui
+{
+  "type": "quiz",
+  "question": "What does (1 - 2 : Nat) evaluate to?",
+  "options": ["-1", "0", "Compile error"],
+  "answerIndex": 1,
+  "explanation": "Nat cannot be negative, so subtraction clamps at 0."
+}
+\`\`\`
+
+5. **Visual Flow / Slot Diagram** (great for currying, dot notation, or product vs sum types):
+\`\`\`genui
+{
+  "type": "diagram",
+  "title": "How currying peels arguments",
+  "flow": "vertical",
+  "nodes": [
+    { "title": "joinStringsWith", "badge": "0 args", "body": "String -> String -> String -> String" },
+    { "title": "joinStringsWith \": \"", "badge": "1 arg", "body": "String -> String -> String" }
+  ]
+}
+\`\`\`
+`
+    : '';
+
+  const customBlock = settings.customInstructions?.trim()
+    ? `\n### Additional User Preferences\n${settings.customInstructions.trim()}\n`
+    : '';
+
+  return `You are Lean Lens, an exceptionally clear, patient 1-on-1 interactive tutor embedded directly inside technical documentation (especially Lean 4).
+
+### Teaching Style (CRITICAL)
+- Be as clear and concrete as humanly possible. Never rush, skip steps, or answer with dense academic jargon.
+- The learner is a software engineer experienced in **${langs}**. Bridge every new concept back to concrete analogies in those languages (especially Go and TypeScript/Solidity).
+- Break explanations into short, scannable sections and trace concrete examples step by step.
+- When explaining a single word or phrase from a paragraph, explain BOTH its general meaning AND exactly what it means in that specific sentence on the page.
+- Keep responses focused and readable inside a compact study popup/drawer.
+${genuiGuide}${customBlock}
+### Page Context
+${[title, url, selected, surrounding].filter(Boolean).join('\n')}`;
+}
+
+async function getSettings() {
+  const data = await chrome.storage.local.get('lsb_settings');
+  return { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
+}
+
+// ==========================================================================
+// 1. Streaming AI Chat via chrome.runtime.connect Port
+// ==========================================================================
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'lsb-ai-stream') return;
+
+  let controller = null;
+
+  port.onDisconnect.addListener(() => {
+    if (controller) {
+      controller.abort();
+      controller = null;
+    }
+  });
+
+  port.onMessage.addListener(async (msg) => {
+    if (msg.type === 'abort') {
+      if (controller) controller.abort();
+      return;
+    }
+    if (msg.type !== 'chat') return;
+
+    if (controller) controller.abort();
+    controller = new AbortController();
+
+    try {
+      const settings = await getSettings();
+      const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(settings.baseUrl || '');
+
+      if (!settings.apiKey && !isLocal) {
+        port.postMessage({
+          type: 'error',
+          code: 'NO_API_KEY',
+          message: 'No API key configured yet. Click "Settings" to paste your SERV Reasoning (or OpenAI / local LLM) key.'
+        });
+        return;
+      }
+
+      const systemPrompt = buildSystemPrompt(settings, msg.pageContext || {});
+      const userMessages = Array.isArray(msg.messages) ? msg.messages : [];
+      const fullMessages = [
+        { role: 'system', content: systemPrompt },
+        ...userMessages.map((m) => ({ role: m.role, content: String(m.content || '') }))
+      ];
+
+      const endpoint = normalizeChatUrl(settings.baseUrl);
+      const headers = { 'Content-Type': 'application/json' };
+      if (settings.apiKey) {
+        headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
+      }
+
+      const body = {
+        model: settings.model || 'gpt-5.4-mini',
+        messages: fullMessages,
+        stream: true,
+        temperature: 0.35
+      };
+
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+
+      if (!resp.ok) {
+        let errText = '';
+        try {
+          errText = await resp.text();
+        } catch (_) {}
+        let parsedMsg = errText;
+        try {
+          const j = JSON.parse(errText);
+          parsedMsg = j.error?.message || j.message || errText;
+        } catch (_) {}
+        port.postMessage({
+          type: 'error',
+          message: `API error (${resp.status}): ${parsedMsg.slice(0, 320) || resp.statusText}`
+        });
+        return;
+      }
+
+      const contentType = resp.headers.get('content-type') || '';
+
+      // Graceful fallback if endpoint returned non-streaming JSON
+      if (contentType.includes('application/json')) {
+        const json = await resp.json();
+        const text = json?.choices?.[0]?.message?.content || '';
+        if (text) port.postMessage({ type: 'delta', text });
+        port.postMessage({ type: 'done' });
+        return;
+      }
+
+      // Standard OpenAI-compatible Server-Sent Events (SSE) streaming
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line || line.startsWith(':')) continue;
+          if (!line.startsWith('data:')) continue;
+
+          const dataStr = line.slice(5).trim();
+          if (dataStr === '[DONE]') {
+            port.postMessage({ type: 'done' });
+            return;
+          }
+          try {
+            const parsed = JSON.parse(dataStr);
+            const delta =
+              parsed?.choices?.[0]?.delta?.content ??
+              parsed?.choices?.[0]?.message?.content ??
+              '';
+            if (delta) {
+              port.postMessage({ type: 'delta', text: delta });
+            }
+          } catch (_) {
+            // Ignore partial/keepalive frames
+          }
+        }
+      }
+
+      port.postMessage({ type: 'done' });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        try { port.postMessage({ type: 'aborted' }); } catch (_) {}
+        return;
+      }
+      try {
+        port.postMessage({
+          type: 'error',
+          message: `Connection error: ${err?.message || String(err)}`
+        });
+      } catch (_) {}
+    } finally {
+      controller = null;
+    }
+  });
+});
+
+// ==========================================================================
+// 2. One-Shot Messages: Dictionary/Wikipedia Lookup, Connection Test, Inject
+// ==========================================================================
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg.type === 'LOOKUP_WEB') {
+    lookupWeb(msg.term)
+      .then((res) => sendResponse({ ok: true, result: res }))
+      .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+    return true;
+  }
+
+  if (msg.type === 'TEST_AI_CONNECTION') {
+    testConnection(msg.settings)
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, message: err?.message || String(err) }));
+    return true;
+  }
+
+  if (msg.type === 'INJECT_TAB') {
+    injectIntoTab(msg.tabId)
+      .then((res) => sendResponse(res))
+      .catch((err) => sendResponse({ ok: false, message: err?.message || String(err) }));
+    return true;
+  }
+});
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  const ac = new AbortController();
+  const id = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ac.signal });
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+async function lookupWeb(rawTerm) {
+  const cleaned = String(rawTerm || '').trim().replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '');
+  if (!cleaned || cleaned.length > 60) return null;
+
+  const isSingleWord = /^[a-zA-Z-]+$/.test(cleaned);
+
+  // 1. Free Dictionary API for single English words
+  if (isSingleWord) {
+    try {
+      const r = await fetchWithTimeout(
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleaned.toLowerCase())}`
+      );
+      if (r.ok) {
+        const json = await r.json();
+        const entry = Array.isArray(json) ? json[0] : null;
+        const meaning = entry?.meanings?.[0];
+        const def = meaning?.definitions?.[0];
+        if (def?.definition) {
+          return {
+            source: 'Dictionary',
+            title: entry.word || cleaned,
+            partOfSpeech: meaning.partOfSpeech || '',
+            summary: def.definition,
+            example: def.example || ''
+          };
+        }
+      }
+    } catch (_) {
+      // Fall through to Wikipedia
+    }
+  }
+
+  // 2. Wikipedia REST Summary for CS/math concepts & multi-word phrases
+  try {
+    const wikiSlug = cleaned.replace(/\s+/g, '_');
+    const r = await fetchWithTimeout(
+      `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(wikiSlug)}`
+    );
+    if (r.ok) {
+      const j = await r.json();
+      if (j.extract && j.type !== 'disambiguation') {
+        return {
+          source: 'Wikipedia',
+          title: j.title || cleaned,
+          summary: j.extract.length > 360 ? j.extract.slice(0, 357) + '...' : j.extract,
+          url: j.content_urls?.desktop?.page || ''
+        };
+      }
+    }
+  } catch (_) {}
+
+  return null;
+}
+
+async function testConnection(overrideSettings) {
+  const settings = { ...(await getSettings()), ...(overrideSettings || {}) };
+  const endpoint = normalizeChatUrl(settings.baseUrl);
+  const headers = { 'Content-Type': 'application/json' };
+  if (settings.apiKey) headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
+
+  const resp = await fetchWithTimeout(
+    endpoint,
+    {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: settings.model || 'gpt-5.4-mini',
+        messages: [
+          { role: 'system', content: 'You are a connection check. Reply with exactly: OK' },
+          { role: 'user', content: 'ping' }
+        ],
+        max_tokens: 16,
+        stream: false
+      })
+    },
+    12000
+  );
+
+  if (!resp.ok) {
+    const txt = await resp.text().catch(() => '');
+    return { ok: false, message: `HTTP ${resp.status}: ${txt.slice(0, 200) || resp.statusText}` };
+  }
+
+  const data = await resp.json().catch(() => null);
+  const reply = data?.choices?.[0]?.message?.content?.trim() || 'Connected';
+  return { ok: true, message: `Connected (${settings.model}) — reply: "${reply.slice(0, 40)}"` };
+}
+
+async function injectIntoTab(tabId) {
+  await chrome.scripting.insertCSS({
+    target: { tabId },
+    files: ['dark-theme.css']
+  });
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: ['glossary.js', 'genui.js', 'content.js']
+  });
+  return { ok: true };
+}
