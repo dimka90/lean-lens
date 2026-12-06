@@ -163,10 +163,10 @@ def double (n : Nat) : Nat :=
       historyOpen: false
     },
     sandbox: {
-      loaded: false,
-      code: '',
-      url: '',
-      theme: 'dark'
+      theme: 'dark',
+      tabs: [],
+      activeTabId: null,
+      nextCustomNum: 2
     }
   };
 
@@ -1520,7 +1520,8 @@ def double (n : Nat) : Nat :=
             copyToClipboard(txt);
             showToast('Code copied');
           },
-          (code) => runInSandbox(code)
+          (code) => runInSandbox(code),
+          (code) => appendToSandbox(code)
         )
       );
     }
@@ -1769,7 +1770,8 @@ def double (n : Nat) : Nat :=
             copyToClipboard(txt);
             showToast('Code copied');
           },
-          onRunLean: (code) => runInSandbox(code)
+          onRunLean: (code) => runInSandbox(code),
+          onAppendLean: (code) => appendToSandbox(code)
         };
 
         if (m.content) {
@@ -1888,17 +1890,21 @@ def double (n : Nat) : Nat :=
           </div>
         </div>
 
-        <!-- Tab 2: Live Lean 4 Sandbox -->
+        <!-- Tab 2: Live Lean 4 Sandbox (Low-RAM Multi-Tab) -->
         <div class="lsb-pane" data-pane="sandbox">
+          <div class="lsb-sandbox-tabs-bar">
+            <div class="lsb-sandbox-tabs"></div>
+            <button type="button" class="lsb-sandbox-add-tab" title="New Lean file tab (max 3 live tabs)">${ICONS.plus}</button>
+          </div>
           <div class="lsb-sandbox-bar">
             <span class="lsb-sandbox-status">Lean 4 Live Sandbox · live.lean-lang.org</span>
             <div class="lsb-sandbox-actions">
               <button type="button" class="lsb-mini-act lsb-sandbox-theme" title="Toggle Sandbox Dark / Light theme">${ICONS.moonSm}<span>Dark</span></button>
-              <button type="button" class="lsb-mini-act lsb-sandbox-starter" title="Load starter Lean 4 example">Starter</button>
-              <a class="lsb-mini-act lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark&wordWrap=true" target="_blank" rel="noopener" title="Open in full browser tab">Full tab ${ICONS.extLink}</a>
+              <button type="button" class="lsb-mini-act lsb-sandbox-starter" title="Reset active tab to starter Lean 4 example">Starter</button>
+              <a class="lsb-mini-act lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark&wordWrap=true" target="_blank" rel="noopener" title="Open active tab in full browser tab">Full tab ${ICONS.extLink}</a>
             </div>
           </div>
-          <iframe class="lsb-sandbox-iframe" title="Lean 4 Live Sandbox" allow="clipboard-read; clipboard-write"></iframe>
+          <div class="lsb-sandbox-stage"></div>
         </div>
 
         <!-- Tab 2: Vocab Deck -->
@@ -2010,20 +2016,55 @@ def double (n : Nat) : Nat :=
     ui.notesList = drawer.querySelector('.lsb-notes-list');
     ui.completeCb = drawer.querySelector('.lsb-complete-cb');
     ui.progressMeta = drawer.querySelector('.lsb-progress-meta');
+    ui.sandboxTabs = drawer.querySelector('.lsb-sandbox-tabs');
+    ui.sandboxAddTabBtn = drawer.querySelector('.lsb-sandbox-add-tab');
     ui.sandboxStatus = drawer.querySelector('.lsb-sandbox-status');
     ui.sandboxThemeBtn = drawer.querySelector('.lsb-sandbox-theme');
     ui.sandboxExtLink = drawer.querySelector('.lsb-sandbox-ext');
-    ui.sandboxIframe = drawer.querySelector('.lsb-sandbox-iframe');
+    ui.sandboxStage = drawer.querySelector('.lsb-sandbox-stage');
+
+    ui.sandboxAddTabBtn.addEventListener('click', () => {
+      if (state.sandbox.tabs.length >= MAX_SANDBOX_TABS) {
+        showToast(`Max ${MAX_SANDBOX_TABS} live tabs open — close one (×) to free RAM`);
+        return;
+      }
+      const hasScratch = state.sandbox.tabs.some((t) => t.kind === 'scratch');
+      const tab = hasScratch
+        ? createSandboxTab({
+            kind: 'custom',
+            name: `File${state.sandbox.nextCustomNum++}.lean`,
+            code: `-- New Lean 4 scratch file\n\n#eval 1 + 1\n`
+          })
+        : createSandboxTab({
+            kind: 'scratch',
+            name: 'Scratch.lean',
+            code: DEFAULT_SANDBOX_CODE
+          });
+      activateSandboxTab(tab.id);
+      showToast(`Opened ${tab.name}`);
+    });
 
     ui.sandboxThemeBtn.addEventListener('click', () => {
       state.sandbox.theme = state.sandbox.theme === 'dark' ? 'light' : 'dark';
       saveGlobal('lsb_sandbox_theme', state.sandbox.theme);
       updateSandboxThemeBtn();
-      runInSandbox(state.sandbox.code || DEFAULT_SANDBOX_CODE, state.sandbox.theme === 'dark' ? 'Dark theme' : 'Light theme');
+      const active = getActiveSandboxTab();
+      if (active) {
+        loadTabIframe(active, active.code || DEFAULT_SANDBOX_CODE);
+        updateSandboxBarMeta(active);
+      }
+      showToast(`Sandbox theme: ${state.sandbox.theme === 'dark' ? 'VS Code Dark' : 'Light'}`);
     });
 
     drawer.querySelector('.lsb-sandbox-starter').addEventListener('click', () => {
-      runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
+      const active = getActiveSandboxTab();
+      if (active) {
+        loadTabIframe(active, DEFAULT_SANDBOX_CODE);
+        updateSandboxBarMeta(active);
+        showToast(`Loaded starter into ${active.name}`);
+      } else {
+        openSandboxTab();
+      }
     });
 
     const pageTitleShort = getPageTitle().slice(0, 42);
@@ -2225,6 +2266,8 @@ def double (n : Nat) : Nat :=
     renderQuickModelChips(ui.setProvider.value);
   }
 
+  const MAX_SANDBOX_TABS = 3;
+
   function updateSandboxThemeBtn() {
     if (!ui.sandboxThemeBtn) return;
     const isDark = state.sandbox.theme !== 'light';
@@ -2232,68 +2275,251 @@ def double (n : Nat) : Nat :=
     ui.sandboxThemeBtn.title = isDark ? 'Switch Sandbox to Light theme' : 'Switch Sandbox to VS Code Dark theme';
   }
 
-  function openSandboxTab() {
-    if (!state.sandbox.loaded) {
-      runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
+  function getActiveSandboxTab() {
+    return state.sandbox.tabs.find((t) => t.id === state.sandbox.activeTabId) || null;
+  }
+
+  function nudgePopoverAwayFromDrawer() {
+    if (!state.popover.open || !ui.popover) return;
+    const drawerLeft = window.innerWidth - state.drawerWidth;
+    const rect = ui.popover.getBoundingClientRect();
+    if (rect.right <= drawerLeft - 10) return;
+
+    const availW = drawerLeft - 22;
+    if (availW >= 340) {
+      const targetW = Math.min(rect.width, availW);
+      ui.popover.style.width = `${Math.round(targetW)}px`;
+      ui.popover.style.left = `${Math.max(10, Math.round(drawerLeft - targetW - 12))}px`;
     } else {
-      if (state.drawerWidth < 620) {
-        state.prevDrawerWidth = state.drawerWidth;
-        applyDrawerWidth(Math.min(720, Math.floor(window.innerWidth * 0.52)), false);
-      }
-      openDrawer('sandbox');
+      ui.popover.style.left = '10px';
     }
   }
 
-  function runInSandbox(rawCode, label = '') {
-    const code = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
-    const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.sandbox.theme || 'dark');
-
-    if (state.popover.open) {
-      closeHighlightPopover();
-    }
-
+  function ensureSandboxDrawerOpen() {
     if (state.drawerWidth < 620) {
       state.prevDrawerWidth = state.drawerWidth;
       applyDrawerWidth(Math.min(720, Math.floor(window.innerWidth * 0.52)), false);
     }
-
-    state.sandbox.code = code;
-    state.sandbox.url = url;
-    state.sandbox.loaded = true;
-    updateSandboxThemeBtn();
-
-    if (ui.sandboxExtLink) {
-      ui.sandboxExtLink.href = url;
-    }
-    if (ui.sandboxStatus) {
-      const lines = code.split('\n').length;
-      const meta = label ? `${label} · ` : '';
-      ui.sandboxStatus.textContent = `${meta}${lines} ${lines === 1 ? 'line' : 'lines'} · live.lean-lang.org`;
-    }
-
     state.drawerOpen = true;
     ui.drawer.classList.add('open');
-    switchDrawerTab('sandbox');
+    ui.drawer.querySelectorAll('.lsb-dtab').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'sandbox'));
+    ui.drawer.querySelectorAll('.lsb-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === 'sandbox'));
+    state.drawerTab = 'sandbox';
+    nudgePopoverAwayFromDrawer();
+  }
 
-    if (ui.sandboxIframe) {
-      if (ui.sandboxIframe.src === url) {
-        ui.sandboxIframe.src = 'about:blank';
-        setTimeout(() => {
-          if (ui.sandboxIframe && state.sandbox.url === url) {
-            ui.sandboxIframe.src = url;
-          }
-        }, 35);
-      } else {
-        ui.sandboxIframe.src = url;
+  function updateSandboxBarMeta(tab) {
+    if (!tab) return;
+    if (ui.sandboxExtLink) {
+      ui.sandboxExtLink.href = tab.url || 'https://live.lean-lang.org/?theme=dark&wordWrap=true';
+    }
+    if (ui.sandboxStatus) {
+      const lines = (tab.code || '').split('\n').length;
+      ui.sandboxStatus.textContent = `${tab.name} · ${lines} ${lines === 1 ? 'line' : 'lines'} · live.lean-lang.org`;
+    }
+  }
+
+  function loadTabIframe(tab, rawCode) {
+    const code = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
+    const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.sandbox.theme || 'dark');
+    tab.code = code;
+    tab.url = url;
+    tab.loadSeq = (tab.loadSeq || 0) + 1;
+    const seq = tab.loadSeq;
+
+    if (!tab.iframeEl) return;
+    // live.lean-lang.org only reads #code= on initial mount and ignores hash-only changes.
+    // Bouncing through about:blank forces a clean remount whenever new code is pushed.
+    const currentSrc = tab.iframeEl.getAttribute('src') || '';
+    if (!currentSrc || currentSrc === 'about:blank') {
+      tab.iframeEl.src = url;
+    } else {
+      tab.iframeEl.src = 'about:blank';
+      setTimeout(() => {
+        if (tab.loadSeq === seq && tab.iframeEl && tab.iframeEl.isConnected) {
+          tab.iframeEl.src = url;
+        }
+      }, 45);
+    }
+  }
+
+  function renderSandboxTabsBar() {
+    if (!ui.sandboxTabs) return;
+    ui.sandboxTabs.textContent = '';
+
+    for (const tab of state.sandbox.tabs) {
+      const btn = document.createElement('div');
+      btn.className = `lsb-sandbox-tab${tab.id === state.sandbox.activeTabId ? ' active' : ''}`;
+      btn.title = tab.kind === 'scratch'
+        ? 'Your personal scratchpad (never overwritten by Run)'
+        : tab.kind === 'preview'
+          ? 'Preview tab for docs & AI examples'
+          : tab.name;
+
+      const labelBtn = document.createElement('button');
+      labelBtn.type = 'button';
+      labelBtn.className = 'lsb-sandbox-tab-label';
+      const dot = document.createElement('span');
+      dot.className = `lsb-sandbox-tab-dot ${tab.kind}`;
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = tab.name;
+      labelBtn.append(dot, nameSpan);
+      labelBtn.addEventListener('click', () => activateSandboxTab(tab.id));
+      btn.appendChild(labelBtn);
+
+      if (state.sandbox.tabs.length > 1) {
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'lsb-sandbox-tab-close';
+        closeBtn.title = `Close ${tab.name} and free RAM`;
+        closeBtn.innerHTML = ICONS.close;
+        closeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeSandboxTab(tab.id);
+        });
+        btn.appendChild(closeBtn);
+      }
+
+      ui.sandboxTabs.appendChild(btn);
+    }
+
+    if (ui.sandboxAddTabBtn) {
+      const atMax = state.sandbox.tabs.length >= MAX_SANDBOX_TABS;
+      ui.sandboxAddTabBtn.disabled = atMax;
+      ui.sandboxAddTabBtn.title = atMax
+        ? `Max ${MAX_SANDBOX_TABS} live tabs open — close one (×) to free RAM`
+        : `New Lean file tab (${state.sandbox.tabs.length}/${MAX_SANDBOX_TABS})`;
+    }
+  }
+
+  function createSandboxTab({ kind, name, code }) {
+    const iframe = document.createElement('iframe');
+    iframe.className = 'lsb-sandbox-iframe';
+    iframe.title = `Lean 4 Live Sandbox — ${name}`;
+    iframe.allow = 'clipboard-read; clipboard-write';
+    ui.sandboxStage.appendChild(iframe);
+
+    const tab = {
+      id: uid('sbx'),
+      kind,
+      name,
+      code: '',
+      url: '',
+      iframeEl: iframe,
+      loadSeq: 0
+    };
+    state.sandbox.tabs.push(tab);
+    loadTabIframe(tab, code);
+    renderSandboxTabsBar();
+    return tab;
+  }
+
+  function activateSandboxTab(tabId) {
+    state.sandbox.activeTabId = tabId;
+    let activeTab = null;
+    for (const tab of state.sandbox.tabs) {
+      const isActive = tab.id === tabId;
+      if (tab.iframeEl) tab.iframeEl.classList.toggle('active', isActive);
+      if (isActive) activeTab = tab;
+    }
+    renderSandboxTabsBar();
+    if (activeTab) updateSandboxBarMeta(activeTab);
+  }
+
+  function closeSandboxTab(tabId) {
+    const idx = state.sandbox.tabs.findIndex((t) => t.id === tabId);
+    if (idx === -1) return;
+    const [removed] = state.sandbox.tabs.splice(idx, 1);
+    if (removed.iframeEl) {
+      try { removed.iframeEl.src = 'about:blank'; } catch (_) {}
+      removed.iframeEl.remove();
+    }
+
+    if (!state.sandbox.tabs.length) {
+      const fresh = createSandboxTab({ kind: 'scratch', name: 'Scratch.lean', code: DEFAULT_SANDBOX_CODE });
+      activateSandboxTab(fresh.id);
+    } else if (state.sandbox.activeTabId === tabId) {
+      const nextTab = state.sandbox.tabs[Math.max(0, idx - 1)];
+      activateSandboxTab(nextTab.id);
+    } else {
+      renderSandboxTabsBar();
+    }
+    showToast(`Closed ${removed.name} (RAM freed)`);
+  }
+
+  function openSandboxTab() {
+    updateSandboxThemeBtn();
+    if (!state.sandbox.tabs.length) {
+      const scratch = createSandboxTab({
+        kind: 'scratch',
+        name: 'Scratch.lean',
+        code: DEFAULT_SANDBOX_CODE
+      });
+      activateSandboxTab(scratch.id);
+    }
+    ensureSandboxDrawerOpen();
+  }
+
+  function getOrCreatePreviewTab(initialCode) {
+    let preview = state.sandbox.tabs.find((t) => t.kind === 'preview');
+    if (preview) return { tab: preview, created: false };
+
+    if (state.sandbox.tabs.length >= MAX_SANDBOX_TABS) {
+      // Never overwrite Scratch.lean; repurpose the last custom tab if at max
+      const victim = [...state.sandbox.tabs].reverse().find((t) => t.kind !== 'scratch');
+      if (victim) {
+        victim.kind = 'preview';
+        victim.name = 'Preview.lean';
+        return { tab: victim, created: false };
       }
     }
 
-    showToast('Loaded snippet in Lean 4 Sandbox');
+    preview = createSandboxTab({
+      kind: 'preview',
+      name: 'Preview.lean',
+      code: initialCode
+    });
+    return { tab: preview, created: true };
+  }
+
+  function runInSandbox(rawCode) {
+    const code = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
+    updateSandboxThemeBtn();
+
+    // Ensure Scratch.lean exists if this is the first open? No — keep RAM lean:
+    // only spawn Scratch.lean if the user opens it, or Preview.lean on Run!
+    const { tab, created } = getOrCreatePreviewTab(code);
+    if (!created) {
+      loadTabIframe(tab, code);
+    }
+    activateSandboxTab(tab.id);
+    ensureSandboxDrawerOpen();
+    showToast(`Running in ${tab.name}`);
+  }
+
+  function appendToSandbox(rawCode) {
+    const snippet = String(rawCode || '').replace(/\r\n/g, '\n').trim();
+    if (!snippet) return;
+    updateSandboxThemeBtn();
+
+    const existingPreview = state.sandbox.tabs.find((t) => t.kind === 'preview');
+    if (!existingPreview) {
+      runInSandbox(snippet);
+      return;
+    }
+
+    const base = (existingPreview.code || '').trim();
+    const combined = base && !base.endsWith(snippet) ? `${base}\n\n${snippet}` : (base || snippet);
+    loadTabIframe(existingPreview, combined);
+    activateSandboxTab(existingPreview.id);
+    ensureSandboxDrawerOpen();
+    const lines = combined.split('\n').length;
+    showToast(`Appended to ${existingPreview.name} (${lines} lines)`);
   }
 
   function extractCleanLeanBlockText(el) {
     const clone = el.cloneNode(true);
-    clone.querySelectorAll('.lsb-page-run-btn, .tactic-state, .hover-info, .tippy-box').forEach((n) => n.remove());
+    clone.querySelectorAll('.lsb-page-code-actions, .lsb-page-run-btn, .lsb-page-append-btn, .tactic-state, .hover-info, .tippy-box').forEach((n) => n.remove());
     return (clone.textContent || '').replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n').trim();
   }
 
@@ -2312,25 +2538,42 @@ def double (n : Nat) : Nat :=
         el.style.position = 'relative';
       }
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'lsb-page-run-btn';
-      btn.title = 'Run this Lean 4 snippet in Lean Lens Live Sandbox';
-      btn.innerHTML = `${ICONS.play}<span>Run</span>`;
-      btn.addEventListener('mousedown', (e) => {
-        e.stopPropagation();
+      const actions = document.createElement('span');
+      actions.className = 'lsb-page-code-actions';
+
+      const runBtn = document.createElement('button');
+      runBtn.type = 'button';
+      runBtn.className = 'lsb-page-run-btn';
+      runBtn.title = 'Run in Preview.lean (keeps your Scratch.lean untouched)';
+      runBtn.innerHTML = `${ICONS.play}<span>Run</span>`;
+
+      const appendBtn = document.createElement('button');
+      appendBtn.type = 'button';
+      appendBtn.className = 'lsb-page-append-btn';
+      appendBtn.title = 'Append to Preview.lean so dependent snippets run together';
+      appendBtn.innerHTML = ICONS.plus;
+
+      [actions, runBtn, appendBtn].forEach((node) => {
+        node.addEventListener('mousedown', (e) => e.stopPropagation());
+        node.addEventListener('mouseup', (e) => e.stopPropagation());
       });
-      btn.addEventListener('mouseup', (e) => {
-        e.stopPropagation();
-      });
-      btn.addEventListener('click', (e) => {
+
+      runBtn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
         const code = extractCleanLeanBlockText(el);
-        if (code) runInSandbox(code, 'From page');
+        if (code) runInSandbox(code);
       });
 
-      el.appendChild(btn);
+      appendBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const code = extractCleanLeanBlockText(el);
+        if (code) appendToSandbox(code);
+      });
+
+      actions.append(runBtn, appendBtn);
+      el.appendChild(actions);
     });
   }
 
@@ -2357,14 +2600,19 @@ def double (n : Nat) : Nat :=
     ui.drawer.querySelectorAll('.lsb-dtab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     ui.drawer.querySelectorAll('.lsb-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
     if (tab === 'sandbox') {
-      if (!state.sandbox.loaded) {
-        runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
-        return;
+      if (!state.sandbox.tabs.length) {
+        const scratch = createSandboxTab({
+          kind: 'scratch',
+          name: 'Scratch.lean',
+          code: DEFAULT_SANDBOX_CODE
+        });
+        activateSandboxTab(scratch.id);
       }
       if (state.drawerWidth < 620) {
         state.prevDrawerWidth = state.drawerWidth;
         applyDrawerWidth(Math.min(720, Math.floor(window.innerWidth * 0.52)), false);
       }
+      nudgePopoverAwayFromDrawer();
     }
     if (tab === 'vocab') renderVocabTab();
     if (tab === 'notes') renderNotesTab();
@@ -2858,7 +3106,7 @@ def double (n : Nat) : Nat :=
   document.addEventListener('mouseup', (e) => {
     if (state.mode !== 'read') return;
     if (e.target === uiHost || e.target === pinsHost) return;
-    if (e.target?.closest?.('.lsb-page-run-btn')) return;
+    if (e.target?.closest?.('.lsb-page-code-actions, .lsb-page-run-btn, .lsb-page-append-btn')) return;
     const path = e.composedPath ? e.composedPath() : [];
     if (path.includes(uiHost) || path.includes(pinsHost)) return;
 
@@ -2879,7 +3127,7 @@ def double (n : Nat) : Nat :=
     if (!state.popover.open) return;
     const path = e.composedPath ? e.composedPath() : [];
     if (path.includes(uiHost) || path.includes(pinsHost)) return;
-    if (e.target?.closest?.('mark.lsb-hl')) return;
+    if (e.target?.closest?.('mark.lsb-hl, .lsb-page-code-actions')) return;
     closeHighlightPopover();
   });
 
@@ -3307,6 +3555,15 @@ def double (n : Nat) : Nat :=
       .lsb-code-run-btn:hover {
         background: rgba(74, 222, 128, 0.22); border-color: rgba(74, 222, 128, 0.55); color: #dcfce7;
       }
+      .lsb-code-append-btn {
+        background: transparent; border: 1px solid rgba(255, 255, 255, 0.12); color: #a3a3a3;
+        border-radius: 5px; padding: 2px 7px; font-size: 11px; font-weight: 500; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 3px;
+        transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      }
+      .lsb-code-append-btn:hover {
+        background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.24); color: #f5f5f5;
+      }
       .lsb-code-copy-btn {
         background: transparent; border: 1px solid transparent; color: #a1a1aa;
         border-radius: 5px; padding: 2px 7px; font-size: 11px; cursor: pointer;
@@ -3670,9 +3927,59 @@ def double (n : Nat) : Nat :=
       }
 
       .lsb-pane[data-pane="sandbox"] { padding: 0; gap: 0; overflow: hidden; }
+      .lsb-sandbox-tabs-bar {
+        display: flex; align-items: center; gap: 4px;
+        padding: 5px 8px 0 8px; background: #000000;
+        border-bottom: 1px solid var(--border); flex-shrink: 0;
+      }
+      .lsb-sandbox-tabs {
+        display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0; overflow-x: auto;
+      }
+      .lsb-sandbox-tab {
+        display: inline-flex; align-items: center; gap: 2px;
+        background: #0c0c0c; color: var(--text-3);
+        border: 1px solid var(--border); border-bottom: none;
+        border-radius: 7px 7px 0 0; padding: 0 4px 0 0;
+        transition: background 0.12s ease, color 0.12s ease;
+      }
+      .lsb-sandbox-tab:hover { background: #141414; color: var(--text-2); }
+      .lsb-sandbox-tab.active {
+        background: #141414; color: var(--text-1);
+        border-color: var(--border-hover);
+        box-shadow: inset 0 2px 0 #4ade80;
+      }
+      .lsb-sandbox-tab-label {
+        background: none; border: none; color: inherit; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 6px 8px; font-size: 11.5px; font-weight: 500;
+        font-family: var(--mono); white-space: nowrap;
+      }
+      .lsb-sandbox-tab-dot {
+        width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+      }
+      .lsb-sandbox-tab-dot.scratch { background: #38bdf8; }
+      .lsb-sandbox-tab-dot.preview { background: #4ade80; }
+      .lsb-sandbox-tab-dot.custom { background: #a3a3a3; }
+      .lsb-sandbox-tab-close {
+        background: none; border: none; color: var(--text-3); cursor: pointer;
+        width: 20px; height: 20px; border-radius: 5px;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .lsb-sandbox-tab-close:hover { background: rgba(255, 255, 255, 0.1); color: #fb7185; }
+      .lsb-sandbox-add-tab {
+        background: transparent; border: 1px solid var(--border); color: var(--text-2);
+        width: 26px; height: 26px; border-radius: 6px; margin-bottom: 4px; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      }
+      .lsb-sandbox-add-tab:hover:not(:disabled) {
+        background: var(--bg-hover); color: var(--text-1); border-color: var(--border-hover);
+      }
+      .lsb-sandbox-add-tab:disabled { opacity: 0.35; cursor: not-allowed; }
+
       .lsb-sandbox-bar {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        padding: 8px 12px; background: #0a0a0a;
+        padding: 7px 12px; background: #0a0a0a;
         border-bottom: 1px solid var(--border); flex-shrink: 0;
       }
       .lsb-sandbox-status {
@@ -3681,10 +3988,14 @@ def double (n : Nat) : Nat :=
       }
       .lsb-sandbox-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
       .lsb-sandbox-ext { text-decoration: none; }
-      .lsb-sandbox-iframe {
-        flex: 1; width: 100%; height: 100%; border: none; background: #1e1e1e;
-        display: block;
+      .lsb-sandbox-stage {
+        flex: 1; position: relative; min-height: 0; background: #1e1e1e;
       }
+      .lsb-sandbox-iframe {
+        position: absolute; inset: 0; width: 100%; height: 100%; border: none;
+        background: #1e1e1e; display: none;
+      }
+      .lsb-sandbox-iframe.active { display: block; }
 
       .lsb-pane-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .lsb-pane-hint { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

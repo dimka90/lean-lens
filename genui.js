@@ -190,6 +190,7 @@
   const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
   const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
   const PLAY_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+  const PLUS_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
 
   function isLeanLang(rawLang) {
     const l = String(rawLang || '').toLowerCase().trim();
@@ -228,9 +229,18 @@
         }
       });
     });
+
+    el.querySelectorAll('[data-lsb-append]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = decodeURIComponent(btn.dataset.lsbAppend || '');
+        if (typeof callbacks.onAppendLean === 'function') {
+          callbacks.onAppendLean(raw);
+        }
+      });
+    });
   }
 
-  function createCodeCardEl(rawCode, rawLang, onCopy, onRunLean) {
+  function createCodeCardEl(rawCode, rawLang, onCopy, onRunLean, onAppendLean) {
     const wrap = document.createElement('div');
     wrap.className = 'lsb-code-card';
 
@@ -252,10 +262,20 @@
       const runBtn = document.createElement('button');
       runBtn.type = 'button';
       runBtn.className = 'lsb-code-run-btn';
-      runBtn.title = 'Run in Lean 4 Live Sandbox';
+      runBtn.title = 'Run in Preview.lean (keeps Scratch.lean untouched)';
       runBtn.innerHTML = `${PLAY_SVG}<span>Run</span>`;
       runBtn.addEventListener('click', () => onRunLean(rawCode));
       actions.appendChild(runBtn);
+
+      if (typeof onAppendLean === 'function') {
+        const appendBtn = document.createElement('button');
+        appendBtn.type = 'button';
+        appendBtn.className = 'lsb-code-append-btn';
+        appendBtn.title = 'Append to Preview.lean so dependent snippets run together';
+        appendBtn.innerHTML = `${PLUS_SVG}<span>Append</span>`;
+        appendBtn.addEventListener('click', () => onAppendLean(rawCode));
+        actions.appendChild(appendBtn);
+      }
     }
 
     const copyBtn = document.createElement('button');
@@ -528,7 +548,8 @@
         const label = displayLangLabel(block.lang);
         const encoded = encodeURIComponent(block.code);
         const runBtnHtml = isLeanLang(block.lang)
-          ? `<button type="button" class="lsb-code-run-btn" data-lsb-run="${encoded}" title="Run in Lean 4 Live Sandbox">${PLAY_SVG}<span>Run</span></button>`
+          ? `<button type="button" class="lsb-code-run-btn" data-lsb-run="${encoded}" title="Run in Preview.lean (keeps Scratch.lean untouched)">${PLAY_SVG}<span>Run</span></button>` +
+            `<button type="button" class="lsb-code-append-btn" data-lsb-append="${encoded}" title="Append to Preview.lean so dependent snippets run together">${PLUS_SVG}<span>Append</span></button>`
           : '';
         out.push(
           `<div class="lsb-code-card">` +
@@ -792,7 +813,7 @@
       const t = tabs[idx];
       body.textContent = '';
 
-      const codeCard = createCodeCardEl(t.code || '', t.lang || 'lean', callbacks.onCopy, callbacks.onRunLean);
+      const codeCard = createCodeCardEl(t.code || '', t.lang || 'lean', callbacks.onCopy, callbacks.onRunLean, callbacks.onAppendLean);
       body.appendChild(codeCard);
 
       if (t.note) {
@@ -897,7 +918,7 @@
       wrap.appendChild(lbl);
 
       if (st.code) {
-        wrap.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy, callbacks.onRunLean));
+        wrap.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy, callbacks.onRunLean, callbacks.onAppendLean));
       }
 
       const stepExplain = st.explain || st.content || '';
