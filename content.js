@@ -1537,57 +1537,154 @@
     ui.popSendBtn.innerHTML = ICONS.stop;
     ui.popSendBtn.title = 'Stop generating';
 
-    const port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+    const retryFn = () => {
+      // Remove the failed user+assistant pair and re-send cleanly
+      state.popover.messages.splice(-2, 2);
+      sendPopoverAiMessage(promptText, displayLabel);
+    };
+
+    function resetSendBtn() {
+      state.popover.streaming = false;
+      ui.popSendBtn.innerHTML = ICONS.send;
+      ui.popSendBtn.title = 'Send';
+    }
+
+    let port;
+    try {
+      port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+    } catch (err) {
+      resetSendBtn();
+      renderChatError(
+        activeBubble.contentEl,
+        'Lean Lens was reloaded in Chrome. Refresh this page once to reconnect.',
+        { showReloadBtn: true }
+      );
+      return;
+    }
+
     state.popover.port = port;
+    let settled = false;
+
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      settled = true;
+      state.popover.port = null;
+      resetSendBtn();
+      if (!assistantMsg.content.trim()) {
+        const lastErr = chrome.runtime.lastError?.message || '';
+        const isInvalidated = /invalidated|receiving end/i.test(lastErr);
+        renderChatError(
+          activeBubble.contentEl,
+          isInvalidated
+            ? 'Lean Lens was updated or reloaded. Refresh this tab to reconnect.'
+            : `Connection closed before a reply arrived${lastErr ? `: ${lastErr}` : ''}.`,
+          isInvalidated ? { showReloadBtn: true } : { onRetry: retryFn }
+        );
+      } else {
+        activeBubble.actionsEl.style.display = 'flex';
+      }
+    });
 
     port.onMessage.addListener((ev) => {
       if (ev.type === 'delta') {
         assistantMsg.content += ev.text;
         window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
         ui.popChat.scrollTop = ui.popChat.scrollHeight;
-      } else if (ev.type === 'done' || ev.type === 'aborted') {
-        state.popover.streaming = false;
-        ui.popSendBtn.innerHTML = ICONS.send;
-        ui.popSendBtn.title = 'Send';
-        activeBubble.actionsEl.style.display = 'flex';
+      } else if (ev.type === 'done') {
+        settled = true;
+        resetSendBtn();
+        if (!assistantMsg.content.trim()) {
+          const reason = ev.finishReason === 'content_filter'
+            ? 'The provider filtered this response.'
+            : 'The model returned an empty response (it may have timed out or been blocked by SERV Guard).';
+          renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
+        } else {
+          activeBubble.actionsEl.style.display = 'flex';
+        }
+        try { port.disconnect(); } catch (_) {}
+        state.popover.port = null;
+      } else if (ev.type === 'aborted') {
+        settled = true;
+        resetSendBtn();
+        if (!assistantMsg.content.trim()) {
+          activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
+        } else {
+          activeBubble.actionsEl.style.display = 'flex';
+        }
         try { port.disconnect(); } catch (_) {}
         state.popover.port = null;
       } else if (ev.type === 'error') {
-        state.popover.streaming = false;
-        ui.popSendBtn.innerHTML = ICONS.send;
-        ui.popSendBtn.title = 'Send';
-        renderChatError(activeBubble.contentEl, ev.message, ev.code === 'NO_API_KEY');
+        settled = true;
+        resetSendBtn();
+        renderChatError(activeBubble.contentEl, ev.message, {
+          showSettingsBtn: ev.code === 'NO_API_KEY',
+          onRetry: ev.code === 'NO_API_KEY' ? null : retryFn
+        });
         try { port.disconnect(); } catch (_) {}
         state.popover.port = null;
       }
     });
 
-    port.postMessage({
-      type: 'chat',
-      messages: state.popover.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
-      pageContext: {
-        title: getPageTitle(),
-        url: location.href,
-        selectedText: state.popover.selectedText,
-        surroundingText: state.popover.surroundingText
-      }
-    });
+    try {
+      port.postMessage({
+        type: 'chat',
+        messages: state.popover.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
+        pageContext: {
+          title: getPageTitle(),
+          url: location.href,
+          selectedText: state.popover.selectedText,
+          surroundingText: state.popover.surroundingText
+        }
+      });
+    } catch (err) {
+      settled = true;
+      resetSendBtn();
+      renderChatError(
+        activeBubble.contentEl,
+        'Lean Lens was reloaded in Chrome. Refresh this page once to reconnect.',
+        { showReloadBtn: true }
+      );
+    }
   }
 
-  function renderChatError(el, message, showSettingsBtn) {
+  function renderChatError(el, message, opts = {}) {
+    const options = typeof opts === 'boolean' ? { showSettingsBtn: opts } : (opts || {});
     el.textContent = '';
     const box = document.createElement('div');
     box.className = 'lsb-err-box';
-    box.textContent = message;
-    if (showSettingsBtn) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'lsb-genui-primary-btn';
-      btn.style.marginTop = '8px';
-      btn.textContent = 'Open AI Settings';
-      btn.addEventListener('click', () => openDrawer('settings'));
-      box.appendChild(document.createElement('br'));
-      box.appendChild(btn);
+    const textDiv = document.createElement('div');
+    textDiv.textContent = message;
+    box.appendChild(textDiv);
+
+    if (options.showSettingsBtn || options.showReloadBtn || options.onRetry) {
+      const btnRow = document.createElement('div');
+      btnRow.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;';
+
+      if (options.showReloadBtn) {
+        const reloadBtn = document.createElement('button');
+        reloadBtn.type = 'button';
+        reloadBtn.className = 'lsb-genui-primary-btn';
+        reloadBtn.textContent = 'Refresh Page';
+        reloadBtn.addEventListener('click', () => location.reload());
+        btnRow.appendChild(reloadBtn);
+      }
+      if (typeof options.onRetry === 'function') {
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'lsb-genui-primary-btn';
+        retryBtn.textContent = 'Retry';
+        retryBtn.addEventListener('click', () => options.onRetry());
+        btnRow.appendChild(retryBtn);
+      }
+      if (options.showSettingsBtn) {
+        const setBtn = document.createElement('button');
+        setBtn.type = 'button';
+        setBtn.className = 'lsb-genui-mini-btn';
+        setBtn.textContent = 'Open AI Settings';
+        setBtn.addEventListener('click', () => openDrawer('settings'));
+        btnRow.appendChild(setBtn);
+      }
+      box.appendChild(btnRow);
     }
     el.appendChild(box);
   }
@@ -2074,40 +2171,112 @@
     ui.drawerSendBtn.innerHTML = ICONS.stop;
     ui.drawerSendBtn.title = 'Stop generating';
 
-    const port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+    const retryFn = () => {
+      state.drawerChat.messages.splice(-2, 2);
+      sendDrawerAiMessage(promptText, displayLabel);
+    };
+
+    function resetDrawerSendBtn() {
+      state.drawerChat.streaming = false;
+      ui.drawerSendBtn.innerHTML = ICONS.send;
+      ui.drawerSendBtn.title = 'Send';
+    }
+
+    let port;
+    try {
+      port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+    } catch (err) {
+      resetDrawerSendBtn();
+      renderChatError(
+        activeBubble.contentEl,
+        'Lean Lens was reloaded in Chrome. Refresh this page once to reconnect.',
+        { showReloadBtn: true }
+      );
+      return;
+    }
+
     state.drawerChat.port = port;
+    let settled = false;
+
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      settled = true;
+      state.drawerChat.port = null;
+      resetDrawerSendBtn();
+      if (!assistantMsg.content.trim()) {
+        const lastErr = chrome.runtime.lastError?.message || '';
+        const isInvalidated = /invalidated|receiving end/i.test(lastErr);
+        renderChatError(
+          activeBubble.contentEl,
+          isInvalidated
+            ? 'Lean Lens was updated or reloaded. Refresh this tab to reconnect.'
+            : `Connection closed before a reply arrived${lastErr ? `: ${lastErr}` : ''}.`,
+          isInvalidated ? { showReloadBtn: true } : { onRetry: retryFn }
+        );
+      } else {
+        activeBubble.actionsEl.style.display = 'flex';
+      }
+    });
 
     port.onMessage.addListener((ev) => {
       if (ev.type === 'delta') {
         assistantMsg.content += ev.text;
         window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
         ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
-      } else if (ev.type === 'done' || ev.type === 'aborted') {
-        state.drawerChat.streaming = false;
-        ui.drawerSendBtn.innerHTML = ICONS.send;
-        ui.drawerSendBtn.title = 'Send';
-        activeBubble.actionsEl.style.display = 'flex';
+      } else if (ev.type === 'done') {
+        settled = true;
+        resetDrawerSendBtn();
+        if (!assistantMsg.content.trim()) {
+          const reason = ev.finishReason === 'content_filter'
+            ? 'The provider filtered this response.'
+            : 'The model returned an empty response (it may have timed out or been blocked by SERV Guard).';
+          renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
+        } else {
+          activeBubble.actionsEl.style.display = 'flex';
+        }
+        try { port.disconnect(); } catch (_) {}
+        state.drawerChat.port = null;
+      } else if (ev.type === 'aborted') {
+        settled = true;
+        resetDrawerSendBtn();
+        if (!assistantMsg.content.trim()) {
+          activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
+        } else {
+          activeBubble.actionsEl.style.display = 'flex';
+        }
         try { port.disconnect(); } catch (_) {}
         state.drawerChat.port = null;
       } else if (ev.type === 'error') {
-        state.drawerChat.streaming = false;
-        ui.drawerSendBtn.innerHTML = ICONS.send;
-        ui.drawerSendBtn.title = 'Send';
-        renderChatError(activeBubble.contentEl, ev.message, ev.code === 'NO_API_KEY');
+        settled = true;
+        resetDrawerSendBtn();
+        renderChatError(activeBubble.contentEl, ev.message, {
+          showSettingsBtn: ev.code === 'NO_API_KEY',
+          onRetry: ev.code === 'NO_API_KEY' ? null : retryFn
+        });
         try { port.disconnect(); } catch (_) {}
         state.drawerChat.port = null;
       }
     });
 
-    port.postMessage({
-      type: 'chat',
-      messages: state.drawerChat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
-      pageContext: {
-        title: getPageTitle(),
-        url: location.href,
-        surroundingText: getPageExcerpt()
-      }
-    });
+    try {
+      port.postMessage({
+        type: 'chat',
+        messages: state.drawerChat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
+        pageContext: {
+          title: getPageTitle(),
+          url: location.href,
+          surroundingText: getPageExcerpt()
+        }
+      });
+    } catch (err) {
+      settled = true;
+      resetDrawerSendBtn();
+      renderChatError(
+        activeBubble.contentEl,
+        'Lean Lens was reloaded in Chrome. Refresh this page once to reconnect.',
+        { showReloadBtn: true }
+      );
+    }
   }
 
   // ---------------- Vocab Deck & Page Notes Tabs ----------------

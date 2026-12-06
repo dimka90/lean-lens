@@ -167,12 +167,18 @@ chrome.runtime.onConnect.addListener((port) => {
 
     if (controller) controller.abort();
     controller = new AbortController();
+    let timedOut = false;
+    let connectTimer = setTimeout(() => {
+      timedOut = true;
+      if (controller) controller.abort();
+    }, 45000);
 
     try {
       const settings = await getSettings();
       const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(settings.baseUrl || '');
 
       if (!settings.apiKey && !isLocal) {
+        clearTimeout(connectTimer);
         port.postMessage({
           type: 'error',
           code: 'NO_API_KEY',
@@ -227,6 +233,8 @@ chrome.runtime.onConnect.addListener((port) => {
         }
       }
 
+      clearTimeout(connectTimer);
+
       if (!resp.ok) {
         let errText = '';
         try {
@@ -249,9 +257,16 @@ chrome.runtime.onConnect.addListener((port) => {
       // Graceful fallback if endpoint returned non-streaming JSON
       if (contentType.includes('application/json')) {
         const json = await resp.json();
+        if (json?.error) {
+          port.postMessage({
+            type: 'error',
+            message: `API error: ${json.error.message || JSON.stringify(json.error).slice(0, 260)}`
+          });
+          return;
+        }
         const text = json?.choices?.[0]?.message?.content || '';
         if (text) port.postMessage({ type: 'delta', text });
-        port.postMessage({ type: 'done' });
+        port.postMessage({ type: 'done', hasContent: Boolean(text) });
         return;
       }
 
@@ -259,44 +274,79 @@ chrome.runtime.onConnect.addListener((port) => {
       const reader = resp.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
+      let receivedAnyText = false;
+      let finishReason = '';
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+      // Idle watchdog while reading chunks (45s without any chunk aborts cleanly)
+      let idleTimer = setTimeout(() => {
+        timedOut = true;
+        if (controller) controller.abort();
+      }, 45000);
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() || '';
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
 
-        for (const rawLine of lines) {
-          const line = rawLine.trim();
-          if (!line || line.startsWith(':')) continue;
-          if (!line.startsWith('data:')) continue;
+          clearTimeout(idleTimer);
+          idleTimer = setTimeout(() => {
+            timedOut = true;
+            if (controller) controller.abort();
+          }, 45000);
 
-          const dataStr = line.slice(5).trim();
-          if (dataStr === '[DONE]') {
-            port.postMessage({ type: 'done' });
-            return;
-          }
-          try {
-            const parsed = JSON.parse(dataStr);
-            const delta =
-              parsed?.choices?.[0]?.delta?.content ??
-              parsed?.choices?.[0]?.message?.content ??
-              '';
-            if (delta) {
-              port.postMessage({ type: 'delta', text: delta });
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split(/\r?\n/);
+          buffer = lines.pop() || '';
+
+          for (const rawLine of lines) {
+            const line = rawLine.trim();
+            if (!line || line.startsWith(':')) continue;
+            if (!line.startsWith('data:')) continue;
+
+            const dataStr = line.slice(5).trim();
+            if (dataStr === '[DONE]') {
+              port.postMessage({ type: 'done', hasContent: receivedAnyText, finishReason });
+              return;
             }
-          } catch (_) {
-            // Ignore partial/keepalive frames
+            try {
+              const parsed = JSON.parse(dataStr);
+              if (parsed?.error) {
+                port.postMessage({
+                  type: 'error',
+                  message: `API error: ${parsed.error.message || JSON.stringify(parsed.error).slice(0, 260)}`
+                });
+                return;
+              }
+              const choice = parsed?.choices?.[0];
+              if (choice?.finish_reason) finishReason = choice.finish_reason;
+              const delta = choice?.delta?.content ?? choice?.message?.content ?? '';
+              if (delta) {
+                receivedAnyText = true;
+                port.postMessage({ type: 'delta', text: delta });
+              }
+            } catch (_) {
+              // Ignore partial/keepalive frames
+            }
           }
         }
+      } finally {
+        clearTimeout(idleTimer);
       }
 
-      port.postMessage({ type: 'done' });
+      port.postMessage({ type: 'done', hasContent: receivedAnyText, finishReason });
     } catch (err) {
+      clearTimeout(connectTimer);
       if (err && err.name === 'AbortError') {
-        try { port.postMessage({ type: 'aborted' }); } catch (_) {}
+        try {
+          if (timedOut) {
+            port.postMessage({
+              type: 'error',
+              message: 'Request timed out after 45s. Check your connection or try a faster model in Settings.'
+            });
+          } else {
+            port.postMessage({ type: 'aborted' });
+          }
+        } catch (_) {}
         return;
       }
       try {
@@ -306,6 +356,7 @@ chrome.runtime.onConnect.addListener((port) => {
         });
       } catch (_) {}
     } finally {
+      clearTimeout(connectTimer);
       controller = null;
     }
   });
