@@ -349,8 +349,134 @@
       summary: 'Lean 4\'s native documentation & book authoring system used to build `lean-lang.org` books (like *Functional Programming in Lean*) with type-checked code snippets.',
       analogy: 'Like mdBook or Docusaurus, except every code snippet in the book is actually compiled and verified by Lean!',
       example: '-- Powers https://lean-lang.org/functional_programming_in_lean/'
+    },
+    // ---------------- Lean 4 Syntax Symbols ----------------
+    {
+      term: '|',
+      aliases: ['pipe', 'bar', 'vertical bar'],
+      category: 'Symbol',
+      summary: 'Separates alternatives ("OR" cases): used in `inductive` definitions to list each constructor, and in `match` expressions to list each pattern branch.',
+      analogy: 'Like `|` in TypeScript union types (`A | B`) or `case` branches in a Go/TS `switch` statement.',
+      example: 'inductive Role where\n  | owner\n  | editor\n  | viewer'
+    },
+    {
+      term: ':=',
+      aliases: ['walrus', 'assign', 'definition operator'],
+      category: 'Symbol',
+      summary: 'Means **"is defined as"** (or assigns a field value inside a struct literal `{ x := 1.0 }`). Unlike `=`, which is a mathematical equality statement (`Prop`), `:=` binds a value or implementation.',
+      analogy: 'Like `:=` in Go (short declaration) or `=` for variable assignment in TypeScript — whereas plain `=` in Lean is mathematical equality (`2 + 2 = 4`).',
+      example: 'def fee : Nat := 30\ndef origin : Point := { x := 0.0, y := 0.0 }'
+    },
+    {
+      term: ':',
+      aliases: ['colon', 'has type'],
+      category: 'Symbol',
+      summary: 'Read aloud as **"has type"**. For example, `(n : Nat)` means "`n` has type `Nat`", and `f : A → B` means "`f` has type function from `A` to `B`".',
+      analogy: 'Exact same as `: Type` in TypeScript (`n: number`). Math notation writes `x ∈ ℕ`; type theory writes `x : Nat`.',
+      example: 'def double (x : Nat) : Nat := x + x'
+    },
+    {
+      term: '→',
+      aliases: ['->', 'arrow', 'function arrow'],
+      category: 'Symbol',
+      summary: 'The **function type arrow** ("takes ... and returns ..."). `A → B` is the type of functions taking an `A` and returning a `B`. Type `\\to` + Space in VS Code.',
+      analogy: 'Like `=>` in a TypeScript function type `(a: A) => B`, or `func(A) B` in Go. In math: `f : A → B`.',
+      example: '#check (Nat.succ)  -- Nat → Nat'
+    },
+    {
+      term: '=>',
+      aliases: ['fat arrow', 'mapsto'],
+      category: 'Symbol',
+      summary: 'Separates a pattern (or anonymous function parameter) on the left from the result expression on the right. Used in `match` branches and `fun x => ...`.',
+      analogy: 'Like `=>` in TypeScript arrow functions (`x => x + 1`) or Rust `match` arms (`Some(x) => x`).',
+      example: 'match n with\n| 0 => true\n| _ => false'
+    },
+    {
+      term: '∀',
+      aliases: ['forall', 'for all'],
+      category: 'Symbol',
+      summary: 'The **universal quantifier**: read as **"for every"** or **"for all"**. For example, `∀ n : Nat, n + 0 = n` claims that `n + 0 = n` holds for every natural number `n`. Type `\\forall` + Space in VS Code.',
+      analogy: 'Like a property test that holds for 100% of possible inputs, checked mathematically at compile time.',
+      example: 'theorem id_add : ∀ n : Nat, n + 0 = n := by\n  intro n; rfl'
+    },
+    {
+      term: '∃',
+      aliases: ['exists', 'there exists'],
+      category: 'Symbol',
+      summary: 'The **existential quantifier**: read as **"there exists"** at least one value satisfying a property. Type `\\exists` + Space in VS Code.',
+      analogy: 'To prove `∃ x, P x`, you provide a concrete witness value `x` plus a proof that `P x` is true (like returning a struct `{ value, proof }`).',
+      example: 'theorem even_exists : ∃ n : Nat, n + n = 10 :=\n  ⟨5, rfl⟩'
+    },
+    {
+      term: '≤',
+      aliases: ['<=', 'less than or equal'],
+      category: 'Symbol',
+      summary: 'Less than or equal to (a `Prop` relation). You can write either `<=` in ASCII or `≤` (`\\le` + Space in VS Code).',
+      analogy: 'Like `<=` in Go/TS/Solidity, except in Lean `a ≤ b` is a logical proposition (`Prop`) that can be proved or decided in an `if`.',
+      example: 'theorem ex (a b : Nat) : a ≤ a + b := by omega'
+    },
+    {
+      term: '≠',
+      aliases: ['!=', 'not equal'],
+      category: 'Symbol',
+      summary: 'Logical inequality (`Not (a = b)`). Type `\\ne` + Space in VS Code. Distinct from `!=` which returns a runtime `Bool`.',
+      analogy: 'In Lean, `a ≠ b` is a provable proposition (`Prop`), while `a != b` computes a runtime `Bool`.',
+      example: 'theorem one_ne_zero : 1 ≠ 0 := by omega'
+    },
+    {
+      term: '::',
+      aliases: ['cons operator', 'double colon'],
+      category: 'Symbol',
+      summary: 'Two uses in Lean: (1) Prepends one element onto the front of a `List` (`1 :: [2, 3]` = `[1, 2, 3]`), and (2) Overrides a structure\'s default constructor name (`structure Point where point :: ...`).',
+      analogy: 'For lists, like `[1, ...rest]` in TypeScript or `append([]int{1}, rest...)` in Go (in O(1) time!).',
+      example: '#eval 1 :: [2, 3]  -- [1, 2, 3]'
+    },
+    {
+      term: '++',
+      aliases: ['append operator'],
+      category: 'Symbol',
+      summary: 'Concatenates two `String`s, `List`s, or `Array`s (uses the `Append` type class).',
+      analogy: 'Like `+` for strings or `.concat()` / `[...a, ...b]` for arrays in TypeScript.',
+      example: '#eval "Hello, " ++ "Lean!"\n#eval [1, 2] ++ [3, 4]  -- [1, 2, 3, 4]'
+    },
+    {
+      term: '←',
+      aliases: ['<-', 'left arrow', 'bind arrow'],
+      category: 'Symbol',
+      summary: 'Inside a `do` block, `let x ← action` runs an `IO` / `Option` / `Monad` action and unwraps its result into `x`. In `rw [← h]`, reverses a rewrite direction (right-to-left). Type `\\<-` + Space.',
+      analogy: 'Inside `do`, works just like `const x = await action()` in TypeScript or `x, err := action()` with automatic error propagation in Go!',
+      example: 'def greet : IO Unit := do\n  let name ← (← IO.getStdin).getLine\n  IO.println s!"Hi {name}"'
+    },
+    {
+      term: '·',
+      aliases: ['cdot', 'centered dot', 'section dot'],
+      category: 'Symbol',
+      summary: 'Placeholder for an anonymous function argument: `(· + 1)` is shorthand for `(fun x => x + 1)`. Type `\\.` + Space in VS Code.',
+      analogy: 'Ultra-short lambda like `x => x + 1` in TypeScript without naming `x`.',
+      example: '#eval [1, 2, 3].map (· * 10)  -- [10, 20, 30]'
+    },
+    {
+      term: '⟨ ⟩',
+      aliases: ['⟨', '⟩', '< >', 'anonymous constructor'],
+      category: 'Symbol',
+      summary: 'Anonymous constructor brackets (`\\<` and `\\>` in VS Code): builds a struct, tuple, or existential proof when Lean already knows the expected type.',
+      analogy: 'Like a positional struct literal `Point{1.0, 2.0}` in Go without repeating the type name.',
+      example: 'def p : Point := ⟨1.5, 2.5⟩'
     }
   ];
+
+  // Exact raw symbol table (checked BEFORE stripping punctuation!)
+  const RAW_SYMBOL_INDEX = new Map();
+  for (const entry of ENTRIES) {
+    if (entry.category === 'Symbol') {
+      RAW_SYMBOL_INDEX.set(entry.term.trim(), entry);
+      if (Array.isArray(entry.aliases)) {
+        for (const a of entry.aliases) {
+          RAW_SYMBOL_INDEX.set(a.trim(), entry);
+        }
+      }
+    }
+  }
 
   function normalize(str) {
     return String(str || '')
@@ -363,17 +489,27 @@
   // Build fast lookup map from normalized term + aliases
   const INDEX = new Map();
   for (const entry of ENTRIES) {
-    INDEX.set(normalize(entry.term), entry);
+    const nt = normalize(entry.term);
+    if (nt) INDEX.set(nt, entry);
     if (Array.isArray(entry.aliases)) {
       for (const alias of entry.aliases) {
-        INDEX.set(normalize(alias), entry);
+        const na = normalize(alias);
+        if (na) INDEX.set(na, entry);
       }
     }
   }
 
   function lookup(rawText) {
-    const q = normalize(rawText);
-    if (!q || q.length > 60) return null;
+    const rawTrimmed = String(rawText || '').trim();
+    if (!rawTrimmed || rawTrimmed.length > 60) return null;
+
+    // 0. Exact Lean symbol match (e.g. `|`, `:=`, `:`, `→`, `=>`, `∀`, `≤`, `::`)
+    if (RAW_SYMBOL_INDEX.has(rawTrimmed)) {
+      return RAW_SYMBOL_INDEX.get(rawTrimmed);
+    }
+
+    const q = normalize(rawTrimmed);
+    if (!q) return null;
 
     // 1. Exact match
     if (INDEX.has(q)) return INDEX.get(q);
