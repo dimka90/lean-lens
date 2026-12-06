@@ -176,19 +176,38 @@ chrome.runtime.onConnect.addListener((port) => {
         headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
       }
 
-      const body = {
-        model: settings.model || 'gpt-5.4-mini',
-        messages: fullMessages,
-        stream: true,
-        temperature: 0.35
-      };
+      const modelId = settings.model || 'gpt-5.4-mini';
+      const isReasoningFamily = /^(gpt-5|o1|o3|o4)/i.test(modelId);
 
-      const resp = await fetch(endpoint, {
+      const body = {
+        model: modelId,
+        messages: fullMessages,
+        stream: true
+      };
+      if (!isReasoningFamily) {
+        body.temperature = 0.35;
+      }
+
+      let resp = await fetch(endpoint, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),
         signal: controller.signal
       });
+
+      // Auto-retry once without temperature if a provider/model rejects custom temperature
+      if (!resp.ok && resp.status === 400 && 'temperature' in body) {
+        const probeText = await resp.clone().text().catch(() => '');
+        if (/temperature/i.test(probeText)) {
+          delete body.temperature;
+          resp = await fetch(endpoint, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(body),
+            signal: controller.signal
+          });
+        }
+      }
 
       if (!resp.ok) {
         let errText = '';
@@ -381,16 +400,20 @@ async function testConnection(overrideSettings) {
           { role: 'system', content: 'You are a connection check. Reply with exactly: OK' },
           { role: 'user', content: 'ping' }
         ],
-        max_tokens: 16,
         stream: false
       })
     },
-    12000
+    15000
   );
 
   if (!resp.ok) {
     const txt = await resp.text().catch(() => '');
-    return { ok: false, message: `HTTP ${resp.status}: ${txt.slice(0, 200) || resp.statusText}` };
+    let msg = txt;
+    try {
+      const j = JSON.parse(txt);
+      msg = j.error?.message || j.message || txt;
+    } catch (_) {}
+    return { ok: false, message: `HTTP ${resp.status}: ${msg.slice(0, 220) || resp.statusText}` };
   }
 
   const data = await resp.json().catch(() => null);
