@@ -140,6 +140,7 @@ def double (n : Nat) : Nat :=
     completed: {},
     popover: {
       open: false,
+      interacted: false,
       selectedText: '',
       surroundingText: '',
       range: null,
@@ -1222,6 +1223,11 @@ def double (n : Nat) : Nat :=
     ui.popLinkLean = pop.querySelector('.lsb-link-lean');
     ui.popLinkGoogle = pop.querySelector('.lsb-link-google');
 
+    // Once the user touches, scrolls, or types inside the popover, keep it open until × or Esc
+    pop.addEventListener('pointerdown', () => { state.popover.interacted = true; });
+    pop.addEventListener('wheel', () => { state.popover.interacted = true; }, { passive: true });
+    ui.popInput.addEventListener('input', () => { state.popover.interacted = true; });
+
     // Drag popover by header
     const head = pop.querySelector('.lsb-pop-head');
     head.addEventListener('pointerdown', (e) => {
@@ -1403,6 +1409,7 @@ def double (n : Nat) : Nat :=
     const resolvedHlId = existingHighlightId || findHighlightIdInRange(range);
     state.popover = {
       open: true,
+      interacted: false,
       selectedText,
       surroundingText,
       range: range ? range.cloneRange() : null,
@@ -1944,6 +1951,7 @@ def double (n : Nat) : Nat :=
   // ---------------- Global Selection & Keyboard Listeners ----------------
   document.addEventListener("mouseup", (e) => {
     if (state.mode !== "read") return;
+    if (state.popover.streaming) return;
     if (e.target === uiHost || e.target === pinsHost) return;
     if (e.target?.closest?.(".lsb-page-code-actions, .lsb-page-run-btn")) return;
     const path = e.composedPath ? e.composedPath() : [];
@@ -1963,6 +1971,8 @@ def double (n : Nat) : Nat :=
 
   document.addEventListener("mousedown", (e) => {
     if (!state.popover.open) return;
+    // Never dismiss while the user is actively using or reading the popover — only × or Esc closes it
+    if (state.popover.interacted || state.popover.messages.length > 0 || state.popover.streaming) return;
     const path = e.composedPath ? e.composedPath() : [];
     if (path.includes(uiHost) || path.includes(pinsHost)) return;
     if (e.target?.closest?.("mark.lsb-hl, .lsb-page-run-btn")) return;
