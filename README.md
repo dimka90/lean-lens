@@ -25,8 +25,8 @@ Built for software engineers learning Lean 4 (with built-in **Rust**, **Go**, an
     - `stepper` — interactive step-by-step evaluation tracer (`← Prev` / `Next Step →`)
     - `quiz` — quick understanding checks with instant feedback and *"Ask tutor to explain why"*
     - `diagram` — visual slot & currying flow cards
-- **Live Lean 4 Sandbox (`Alt + R`)** — Click **▶ Run** on any Lean 4 code block on `lean-lang.org` or inside any AI tutor / glossary / compare / stepper card to load it directly into an embedded [`live.lean-lang.org`](https://live.lean-lang.org/) playground right inside the resizable study drawer. Read and highlight the chapter on the left while editing and running real Lean 4 with Monaco + live Infoview on the right.
-- **Study Drawer (`Alt + S`)** — 5 tabs: **Tutor**, **Run (Live Lean 4 Sandbox)**, **Vocab Deck**, **Page Notes & Chapter Progress** (with 1-click Markdown export), and **Setup**.
+- **Native Chrome Side Panel (`Alt + S`)** — Runs your **Tutor**, **Live Lean 4 Sandbox**, **Vocab Deck**, **Page Notes & Chapter Progress**, and **Setup** in Chrome's built-in Side Panel. Chrome pushes the docs page cleanly to the left with zero text overlap, and your chat + live Lean 4 Monaco session stay open without reloading when you navigate across chapters.
+- **Live Lean 4 Sandbox (`Alt + R`)** — Click **▶ Run** on any Lean 4 code block on `lean-lang.org` or inside any AI tutor / glossary / compare / stepper card to append it directly into `Preview.lean` inside the Side Panel with zero iframe reload, VS Code Dark Modern syntax colors, a separate protected `Scratch.lean` tab (up to 3 live tabs), and a 1-click **Clear** button.
 - **Works on Any Docs Site** — Auto-enabled on `lean-lang.org`, `leanprover.github.io`, and `leanprover-community.github.io`. Click the Lean Lens toolbar icon to enable on Go, Solidity, Rust, Cairo, or any other docs page.
 
 ---
@@ -66,9 +66,9 @@ Also works out of the box with **LM Studio** (`http://localhost:1234/v1`), **Oll
 | `Alt + D` | Toggle Color Pen / Draw Mode |
 | `Alt + N` | Drop a Sticky Note Pin |
 | `Alt + H` | Hide / Show all ink and sticky notes |
-| `Alt + A` | Open Slide-Out GenUI AI Tutor |
-| `Alt + R` | Open Live Lean 4 Sandbox |
-| `Alt + S` | Toggle Study Drawer |
+| `Alt + A` | Open AI Tutor in Side Panel |
+| `Alt + R` | Open Live Lean 4 Sandbox in Side Panel |
+| `Alt + S` | Open Lean Lens Side Panel |
 | `Ctrl + Z` / `Ctrl + Y` | Undo / Redo drawing stroke (in Draw Mode) |
 | `Esc` | Close popup / exit Draw or Pin Mode / close drawer |
 
@@ -78,12 +78,16 @@ Also works out of the box with **LM Studio** (`http://localhost:1234/v1`), **Oll
 
 ```text
 lean-lens/
-├── manifest.json       # Chrome Manifest V3 configuration
+├── manifest.json       # Chrome Manifest V3 configuration (including Side Panel)
 ├── dark-theme.css      # Native Verso dark & sepia themes + highlight marks
 ├── glossary.js         # Offline Lean 4 & FP glossary (with Rust/Go/TS analogies)
 ├── genui.js            # MV3 CSP-safe GenUI block parser, markdown, and widget renderer
-├── background.js       # Streaming SSE service worker, web lookup, opt-in tab injector
-├── content.js          # Shadow DOM dock, SVG pen board, sticky notes, highlights, AI chat
+├── background.js       # Streaming SSE service worker, Side Panel hub, web lookup, tab injector
+├── content.js          # Shadow DOM dock, SVG pen board, sticky notes, highlights, popover
+├── sidepanel.html      # Native Chrome Side Panel shell
+├── sidepanel.css       # Pitch-black OLED Side Panel styles + VS Code Dark+ cards
+├── sidepanel.js        # Persistent Tutor, chat history, multi-tab Lean 4 sandbox, vocab, notes, setup
+├── sandbox-bridge.js   # MAIN-world live.lean-lang.org bridge (zero-reload append & Dark Modern theme)
 ├── popup.html          # Browser toolbar popup UI
 ├── popup.js            # Toolbar popup controller
 ├── icons/              # 16px, 48px, 128px ∀ PNG icons
