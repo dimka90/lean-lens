@@ -156,6 +156,35 @@ test('genui unwraps single-key wrapper widgets like {"quiz": {...}}', () => {
   assert.deepEqual(segs[0].spec.options, ['4', '5']);
 });
 
+test('genui normalizes compare left/right and diagram item aliases', () => {
+  const sample = `\`\`\`json
+{
+  "type": "compare",
+  "left": { "language": "typescript", "label": "TypeScript / Rust", "code": "let paths: List<List<Point>>;" },
+  "right": { "language": "lean", "label": "Lean 4", "code": "def paths : List (List Point)" }
+}
+\`\`\`
+
+\`\`\`genui
+{
+  "type": "diagram",
+  "title": "Currying",
+  "items": [{ "label": "add 4", "tag": "1 arg", "description": "Nat → Nat" }]
+}
+\`\`\``;
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 2);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.tabs.length, 2);
+  assert.equal(segs[0].spec.tabs[0].label, 'TypeScript / Rust');
+  assert.equal(segs[0].spec.tabs[0].lang, 'typescript');
+  assert.equal(segs[0].spec.tabs[1].lang, 'lean');
+  assert.equal(segs[1].type, 'genui');
+  assert.equal(segs[1].spec.nodes[0].title, 'add 4');
+  assert.equal(segs[1].spec.nodes[0].badge, '1 arg');
+  assert.equal(segs[1].spec.nodes[0].body, 'Nat → Nat');
+});
+
 test('genui scanner handles triple-backtick code fences nested inside JSON strings', () => {
   const nested = `\`\`\`genui
 {

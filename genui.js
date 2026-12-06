@@ -470,19 +470,99 @@
     return segments;
   }
 
+  function normalizeCompareTab(entry, fallbackLabel) {
+    if (!entry || typeof entry !== 'object') return null;
+    const code = String(entry.code ?? entry.snippet ?? entry.content ?? '');
+    if (!code.trim()) return null;
+    const lang = String(entry.language || entry.lang || entry.label || entry.title || entry.name || fallbackLabel || 'lean').trim();
+    const label = String(entry.label || entry.title || entry.lang || entry.language || entry.name || fallbackLabel || lang).trim();
+    const note = String(entry.note ?? entry.explanation ?? entry.description ?? '').trim();
+    return { lang, label, code, note };
+  }
+
   function normalizeGenuiSpec(parsed) {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return parsed;
-    if (typeof parsed.type === 'string') return parsed;
-    // Unwrap single-key wrapper objects models sometimes emit, e.g. {"quiz": { ... }}
-    const keys = Object.keys(parsed);
-    if (keys.length === 1) {
-      const k = keys[0];
-      const inner = parsed[k];
-      if (GENUI_TYPES.has(k.toLowerCase()) && inner && typeof inner === 'object' && !Array.isArray(inner)) {
-        return { type: k.toLowerCase(), ...inner };
+    let spec = parsed;
+    if (typeof spec.type !== 'string') {
+      // Unwrap single-key wrapper objects models sometimes emit, e.g. {"quiz": { ... }}
+      const keys = Object.keys(spec);
+      if (keys.length === 1) {
+        const k = keys[0];
+        const inner = spec[k];
+        if (GENUI_TYPES.has(k.toLowerCase()) && inner && typeof inner === 'object' && !Array.isArray(inner)) {
+          spec = { type: k.toLowerCase(), ...inner };
+        }
       }
     }
-    return parsed;
+    if (typeof spec.type !== 'string') return spec;
+
+    const kind = spec.type.toLowerCase();
+    if (kind === 'compare') {
+      const rawList = Array.isArray(spec.tabs)
+        ? spec.tabs
+        : Array.isArray(spec.items)
+          ? spec.items
+          : Array.isArray(spec.languages)
+            ? spec.languages
+            : Array.isArray(spec.examples)
+              ? spec.examples
+              : Array.isArray(spec.panels)
+                ? spec.panels
+                : [];
+      let tabs = rawList.map((e, i) => normalizeCompareTab(e, `Tab ${i + 1}`)).filter(Boolean);
+      if (!tabs.length && (spec.left || spec.right || spec.before || spec.after)) {
+        const pairs = [
+          normalizeCompareTab(spec.left || spec.before, 'Before'),
+          normalizeCompareTab(spec.right || spec.after, 'After')
+        ].filter(Boolean);
+        tabs = pairs;
+      }
+      if (tabs.length) {
+        return { ...spec, tabs };
+      }
+    }
+
+    if (kind === 'diagram' || kind === 'slots') {
+      const rawNodes = Array.isArray(spec.nodes)
+        ? spec.nodes
+        : Array.isArray(spec.steps)
+          ? spec.steps
+          : Array.isArray(spec.items)
+            ? spec.items
+            : Array.isArray(spec.boxes)
+              ? spec.boxes
+              : [];
+      if (rawNodes.length) {
+        const nodes = rawNodes.map((n) => ({
+          title: String(n?.title ?? n?.label ?? n?.name ?? n?.code ?? ''),
+          badge: String(n?.badge ?? n?.tag ?? n?.value ?? ''),
+          body: String(n?.body ?? n?.description ?? n?.text ?? n?.detail ?? n?.note ?? '')
+        }));
+        return { ...spec, nodes };
+      }
+    }
+
+    if (kind === 'stepper' || kind === 'trace') {
+      const rawSteps = Array.isArray(spec.steps) ? spec.steps : Array.isArray(spec.items) ? spec.items : [];
+      if (rawSteps.length && !Array.isArray(spec.steps)) {
+        return { ...spec, steps: rawSteps };
+      }
+    }
+
+    if (kind === 'prompt_input' || kind === 'input' || kind === 'choices') {
+      const rawOpts = Array.isArray(spec.options)
+        ? spec.options
+        : Array.isArray(spec.choices)
+          ? spec.choices
+          : Array.isArray(spec.buttons)
+            ? spec.buttons
+            : [];
+      if (rawOpts.length && !Array.isArray(spec.options)) {
+        return { ...spec, options: rawOpts };
+      }
+    }
+
+    return spec;
   }
 
   function formatInlineCode(str) {
@@ -867,7 +947,7 @@
       if (t.note) {
         const note = document.createElement('div');
         note.className = 'lsb-genui-note';
-        note.textContent = t.note;
+        note.innerHTML = formatInlineCode(t.note);
         body.appendChild(note);
       }
     }
@@ -876,7 +956,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'lsb-genui-tab';
-      btn.textContent = t.lang || `Tab ${idx + 1}`;
+      btn.textContent = t.label || t.lang || `Tab ${idx + 1}`;
       btn.addEventListener('click', () => renderTab(idx));
       tabBar.appendChild(btn);
     });
@@ -969,7 +1049,7 @@
         wrap.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy, callbacks.onRunLean));
       }
 
-      const stepExplain = st.explain || st.content || '';
+      const stepExplain = st.explain || st.content || st.description || st.text || st.note || '';
       if (stepExplain) {
         const exp = document.createElement('div');
         exp.className = 'lsb-genui-step-explain';
