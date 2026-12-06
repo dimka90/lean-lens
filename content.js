@@ -2394,6 +2394,7 @@
   function getUiStyles() {
     return `
       :host {
+        color-scheme: dark;
         --bg-base: #0a0c10;
         --bg-panel: #101218;
         --bg-surface: #161922;
@@ -2409,13 +2410,19 @@
         --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       }
 
-      * { box-sizing: border-box; font-family: var(--sans); }
+      * {
+        box-sizing: border-box;
+        font-family: var(--sans);
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+      }
 
-      /* Refined thin scrollbars */
+      /* Refined thin dark scrollbars (never inherit light page scrollbars) */
       ::-webkit-scrollbar { width: 6px; height: 6px; }
       ::-webkit-scrollbar-track { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
-      ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.25); }
+      ::-webkit-scrollbar-corner { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
 
       .lsb-capture { position: fixed; inset: 0; pointer-events: none; z-index: 1; touch-action: none; }
       .lsb-capture.active { pointer-events: auto; cursor: crosshair; }
@@ -2697,7 +2704,7 @@
       .lsb-code-copy-btn.copied { color: #4ade80; }
 
       .lsb-code-block {
-        margin: 0; padding: 10px 12px; overflow-x: auto;
+        margin: 0; padding: 10px 12px; overflow: hidden;
         font-family: var(--mono); font-size: 12.4px; line-height: 1.6;
         color: #e2e8f0; background: transparent;
       }
@@ -2708,7 +2715,7 @@
         min-width: 18px; text-align: right; color: #4b5563;
         user-select: none; flex-shrink: 0; font-size: 11.5px;
       }
-      .lsb-lc { white-space: pre; flex: 1; }
+      .lsb-lc { white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word; flex: 1; min-width: 0; }
 
       /* Syntax Token Palette (One Dark / Tokyo Night Hybrid) */
       .tok-comment { color: #64748b; font-style: italic; }
@@ -2877,7 +2884,7 @@
       .lsb-drawer-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
       .lsb-pane { display: none; flex-direction: column; flex: 1; overflow-y: auto; padding: 14px; gap: 12px; }
       .lsb-pane.active { display: flex; }
-      .lsb-pane[data-pane="ai"] { padding-bottom: 0; }
+      .lsb-pane[data-pane="ai"] { overflow: hidden; padding-bottom: 0; }
       .lsb-pane[data-pane="ai"] .lsb-drawer-form { margin: 0 -14px; }
 
       .lsb-pane-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
