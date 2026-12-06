@@ -61,10 +61,14 @@ function toAnthropicMessages(rawMessages) {
 function buildSystemPrompt(settings, pageContext) {
   const langs = settings.analogyLanguages || 'Rust, Go, TypeScript';
   const isPopover = pageContext?.surface === 'popover';
+  const rawSelected = String(pageContext?.selectedText || '').trim();
+  const isBigSelection =
+    rawSelected.length >= 240 ||
+    /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(rawSelected);
   const title = pageContext?.title ? `Current page title: ${pageContext.title}` : '';
   const url = pageContext?.url ? `Current URL: ${pageContext.url}` : '';
-  const selected = pageContext?.selectedText
-    ? `Highlighted text the learner is asking about:\n${pageContext.selectedText}`
+  const selected = rawSelected
+    ? `Highlighted text the learner is asking about:\n${rawSelected}`
     : '';
   const surrounding = pageContext?.surroundingText
     ? `Surrounding context from the page:\n${pageContext.surroundingText.slice(0, 1200)}`
@@ -203,15 +207,23 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
 `;
 
   const surfaceGuide = isPopover
-    ? `### Response Length & Format (COMPACT HIGHLIGHT POPOVER: CRITICAL)
-- The learner highlighted a snippet while reading and opened a small inline popover. **Keep your answer brief, natural, and effortless to read (roughly 50–120 words unless they ask a follow-up to go deeper).**
-- **NEVER write an essay, a multi-section numbered outline (1., 2., 3., 4.), or nested bullet-point walls.** Do NOT rewrite every obvious sentence of the highlight or define elementary programming terms the reader already knows.
+    ? isBigSelection
+      ? `### Response Length & Format (HIGHLIGHTED CODE / MULTI-PART PASSAGE: CRITICAL)
+- The learner intentionally highlighted a full multi-part section (code, explanation, and/or evaluation steps). **Do NOT squash this into 3 rushed sentences or skip parts they highlighted.**
+- Walk cleanly through **every part of what they highlighted** in order, using a calm, conversational voice (short, breathable 1–2 sentence paragraphs, NOT dry nested bullet outlines):
+  1. Start with the plain-English idea of what the passage or function is doing.
+  2. Explain every line and non-obvious symbol of any highlighted Lean code (such as \`match ... with\`, \`|\`, \`=>\`, constructor patterns, and where bound names like \`k\` come from).
+  3. If the highlight includes evaluation steps (like \`pred 5 ⟹ pred (Nat.succ 4) ⟹ ...\`), walk through each step clearly so the learner sees how one step turns into the next.
+- If you show a runnable Lean 4 code snippet, make it **self-contained** (include the \`def\` above \`#eval\`) so clicking Run works without undefined-name errors.`
+      : `### Response Length & Format (COMPACT HIGHLIGHT POPOVER: CRITICAL)
+- The learner highlighted a short sentence or phrase while reading. **Keep your answer brief, natural, and effortless to read (roughly 50–120 words unless they ask a follow-up to go deeper).**
+- **NEVER write an essay, a multi-section numbered outline (1., 2., 3., 4.), or nested bullet-point walls.** Do NOT rewrite obvious parts or define elementary programming terms the reader already knows.
 - Go straight to the **core non-obvious or math-oriented phrase** in 2–4 short, breathable conversational paragraphs (1–2 sentences each) so the sentence makes immediate sense.
-- Only AFTER explaining the wording in plain English, include **at most one tiny 1–3 line Lean 4 example** if it genuinely makes the point click faster.`
+- Only AFTER explaining the wording, include **at most one tiny self-contained Lean 4 example** if it genuinely makes the point click faster.`
     : `### Response Length & Format (1-ON-1 SIDE PANEL TUTOR)
 - Match your length to what the learner asked: a quick question about one sentence or symbol gets a tight, calm explanation; a full section breakdown (like a whole chapter or pasted passage) gets a spacious, paced step-by-step walkthrough.
 - **Write like a calm human tutor speaking across a desk, NOT a bullet-point essay.** Use short, breathable 1–2 sentence paragraphs with natural pacing (for example: Why?, Notice what happens here.) and avoid dry nested bullet outlines.
-- For multi-concept walkthroughs: open with 1–2 sentences stating the central idea, build step by step from familiar concepts to new ones, explain the plain-English and math intuition BEFORE showing each small 1–4 line Lean 4 snippet, drop in a crisp \`diagram\` where a visual helps, and end with one small interactive \`quiz\` check.
+- For multi-concept walkthroughs: open with 1–2 sentences stating the central idea, build step by step from familiar concepts to new ones, explain the plain-English and math intuition BEFORE showing each small self-contained Lean 4 snippet, drop in a crisp \`diagram\` where a visual helps, and end with one small interactive \`quiz\` check.
 - If a snippet hints at a harder follow-up topic (like currying \`Nat → Nat → Nat\`, universes, or monads), park it calmly in one closing line so you never overwhelm the learner.`;
 
   const customBlock = settings.customInstructions?.trim()

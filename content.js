@@ -1363,16 +1363,26 @@ def double (n : Nat) : Nat :=
       saveToVocabDeck(term, summary, analogy);
     });
 
+    function buildExplainPrompt(term) {
+      const isBig =
+        term.length >= 240 ||
+        /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
+      if (isBig) {
+        return `Walk me through everything in this highlighted section clearly and conversationally (short breathable paragraphs, no dry bullet-point walls). Cover the core idea, break down each part of the highlighted Lean code and symbols, and trace through every evaluation step shown:\n\n${term}`;
+      }
+      return `Explain the core point of this highlighted text briefly and naturally (no essay or bullet outline), focusing on any tricky or math-oriented phrase so it clicks immediately:\n\n${term}`;
+    }
+
     pop.querySelectorAll('.lsb-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const kind = chip.dataset.prompt;
         const term = state.popover.selectedText;
         const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
-          explain: `Explain the core point of this highlighted text in short, natural plain English (no essay or bullet outline). Focus on any tricky or math-oriented phrase so it clicks fast, with at most one tiny Lean 4 example if helpful: ${term}`,
-          symbols: `Explain the tricky math wording or symbols (such as |, :=, :, →, =>, ∀, ≤) in this text clearly and briefly, with one small concrete example: ${term}`,
-          analogy: `Briefly summarize what this means in 1–2 plain sentences, then compare Lean 4 side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags): ${term}`,
-          trace: `Briefly explain what this means in 1–2 plain sentences, then trace it step by step using a fenced \`\`\`genui JSON \`stepper\` card (NEVER XML tags): ${term}`
+          explain: buildExplainPrompt(term),
+          symbols: `Explain the tricky math wording or symbols (such as |, :=, :, →, =>, ∀, ≤) in this text clearly and briefly, with one small concrete example:\n\n${term}`,
+          analogy: `Briefly summarize what this means in 1–2 plain sentences, then compare Lean 4 side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags):\n\n${term}`,
+          trace: `Briefly explain what this means in 1–2 plain sentences, then trace it step by step using a fenced \`\`\`genui JSON \`stepper\` card (NEVER XML tags):\n\n${term}`
         };
         sendPopoverAiMessage(prompts[kind] || prompts.explain, chip.textContent.trim());
       });
@@ -1422,15 +1432,16 @@ def double (n : Nat) : Nat :=
       webLookup: null
     };
 
-    ui.popTerm.textContent = selectedText.length > 44 ? selectedText.slice(0, 41) + '...' : selectedText;
+    const flatSelected = selectedText.replace(/\s+/g, ' ').trim();
+    ui.popTerm.textContent = flatSelected.length > 44 ? flatSelected.slice(0, 41) + '...' : flatSelected;
     updatePopoverHighlightUi();
     ui.popChat.textContent = '';
     ui.popInput.value = '';
     ui.popSendBtn.innerHTML = ICONS.send;
     ui.popSendBtn.title = 'Send';
 
-    ui.popLinkLean.href = `https://lean-lang.org/doc/reference/latest/?q=${encodeURIComponent(selectedText.slice(0, 120))}`;
-    ui.popLinkGoogle.href = `https://www.google.com/search?q=${encodeURIComponent(`lean 4 ${selectedText.slice(0, 120)}`)}`;
+    ui.popLinkLean.href = `https://lean-lang.org/doc/reference/latest/?q=${encodeURIComponent(flatSelected.slice(0, 120))}`;
+    ui.popLinkGoogle.href = `https://www.google.com/search?q=${encodeURIComponent(`lean 4 ${flatSelected.slice(0, 120)}`)}`;
 
     const popW = Math.min(state.popoverWidth || 480, window.innerWidth - 20);
     ui.popover.style.width = `${popW}px`;
@@ -1474,7 +1485,7 @@ def double (n : Nat) : Nat :=
           }
         });
       } else {
-        const preview = selectedText.length > 140 ? selectedText.slice(0, 137) + '...' : selectedText;
+        const preview = flatSelected.length > 140 ? flatSelected.slice(0, 137) + '...' : flatSelected;
         ui.popInstant.innerHTML = `<div class="lsb-instant-quote">${window.LSB_GENUI.escapeHtml(preview)}</div>`;
       }
     }
@@ -1483,10 +1494,13 @@ def double (n : Nat) : Nat :=
       state.settings.autoExplainOnSelect &&
       (state.settings.apiKey || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(state.settings.baseUrl))
     ) {
-      sendPopoverAiMessage(
-        `Explain the core idea of this highlighted text briefly in natural plain English (no essay or bullet list). Focus on unpacking the non-obvious or math-oriented phrase so it clicks immediately: ${selectedText}`,
-        'Auto-explain'
-      );
+      const isBig =
+        selectedText.length >= 240 ||
+        /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(selectedText);
+      const autoPrompt = isBig
+        ? `Walk me through everything in this highlighted section clearly and conversationally (short breathable paragraphs, no dry bullet-point walls). Cover the core idea, break down each part of the highlighted Lean code and symbols, and trace through every evaluation step shown:\n\n${selectedText}`
+        : `Explain the core point of this highlighted text briefly and naturally (no essay or bullet outline), focusing on any tricky or math-oriented phrase so it clicks immediately:\n\n${selectedText}`;
+      sendPopoverAiMessage(autoPrompt, 'Auto-explain');
     }
   }
 
@@ -1960,7 +1974,13 @@ def double (n : Nat) : Nat :=
     setTimeout(() => {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
-      const text = sel.toString().replace(/\s+/g, " ").trim();
+      const text = sel
+        .toString()
+        .replace(/\r\n/g, "\n")
+        .replace(/[ \t]+/g, " ")
+        .replace(/ *\n */g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
       if (!text || text.length < 1 || text.length > 4000) return;
       const range = sel.getRangeAt(0);
       const rect = range.getBoundingClientRect();
