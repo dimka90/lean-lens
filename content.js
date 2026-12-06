@@ -44,8 +44,19 @@
     plus: svgIcon('<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>', 13),
     send: svgIcon('<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>', 14),
     stop: svgIcon('<rect x="6" y="6" width="12" height="12" rx="2"/>', 13),
+    play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12)
   };
+
+  const DEFAULT_SANDBOX_CODE = `-- Lean 4 Live Sandbox (powered by live.lean-lang.org)
+-- Edit any line below and watch the Infoview update live!
+
+def double (n : Nat) : Nat :=
+    n + n
+
+#eval double 21
+#check (double)
+`;
 
   const PROVIDER_PRESETS = {
     openserv: {
@@ -143,6 +154,11 @@
       messages: [],
       streaming: false,
       port: null
+    },
+    sandbox: {
+      loaded: false,
+      code: '',
+      url: ''
     }
   };
 
@@ -1136,6 +1152,13 @@
     aiDockBtn.title = 'Open AI Tutor (Alt+A)';
     aiDockBtn.addEventListener('click', () => openDrawer('ai'));
 
+    const runDockBtn = document.createElement('button');
+    runDockBtn.type = 'button';
+    runDockBtn.className = 'lsb-dock-btn lsb-dock-run';
+    runDockBtn.innerHTML = ICONS.play;
+    runDockBtn.title = 'Open Live Lean 4 Sandbox (Alt+R)';
+    runDockBtn.addEventListener('click', () => openSandboxTab());
+
     const drawerBtn = document.createElement('button');
     drawerBtn.type = 'button';
     drawerBtn.className = 'lsb-dock-btn';
@@ -1146,7 +1169,7 @@
       else openDrawer(state.drawerTab);
     });
 
-    dock.append(ui.themeBtn, ui.drawBtn, ui.pinBtn, ui.hideBtn, divider, aiDockBtn, drawerBtn);
+    dock.append(ui.themeBtn, ui.drawBtn, ui.pinBtn, ui.hideBtn, divider, aiDockBtn, runDockBtn, drawerBtn);
     ui.drawSubbar = subbar;
     dockWrap.append(subbar, dock);
     shadow.appendChild(dockWrap);
@@ -1476,10 +1499,15 @@
     `;
     if (g.example) {
       card.appendChild(
-        window.LSB_GENUI.createCodeCardEl(g.example, 'lean', (txt) => {
-          copyToClipboard(txt);
-          showToast('Code copied');
-        })
+        window.LSB_GENUI.createCodeCardEl(
+          g.example,
+          'lean',
+          (txt) => {
+            copyToClipboard(txt);
+            showToast('Code copied');
+          },
+          (code) => runInSandbox(code)
+        )
       );
     }
     container.appendChild(card);
@@ -1726,7 +1754,8 @@
           onCopy: (txt) => {
             copyToClipboard(txt);
             showToast('Code copied');
-          }
+          },
+          onRunLean: (code) => runInSandbox(code)
         };
 
         if (m.content) {
@@ -1798,6 +1827,7 @@
       </div>
       <div class="lsb-drawer-tabs">
         <button type="button" class="lsb-dtab active" data-tab="ai">${ICONS.sparkles}<span>Tutor</span></button>
+        <button type="button" class="lsb-dtab" data-tab="sandbox">${ICONS.play}<span>Run</span></button>
         <button type="button" class="lsb-dtab" data-tab="vocab">${ICONS.vocab}<span>Vocab</span></button>
         <button type="button" class="lsb-dtab" data-tab="notes">${ICONS.notes}<span>Notes</span></button>
         <button type="button" class="lsb-dtab" data-tab="settings">${ICONS.settings}<span>Setup</span></button>
@@ -1828,6 +1858,18 @@
             <input type="text" class="lsb-drawer-input" placeholder="Ask about any concept, symbol, or code..." />
             <button type="submit" class="lsb-send-btn lsb-drawer-send">${ICONS.send}</button>
           </form>
+        </div>
+
+        <!-- Tab 2: Live Lean 4 Sandbox -->
+        <div class="lsb-pane" data-pane="sandbox">
+          <div class="lsb-sandbox-bar">
+            <span class="lsb-sandbox-status">Lean 4 Live Sandbox · live.lean-lang.org</span>
+            <div class="lsb-sandbox-actions">
+              <button type="button" class="lsb-mini-act lsb-sandbox-starter" title="Load starter Lean 4 example">Starter</button>
+              <a class="lsb-mini-act lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark" target="_blank" rel="noopener" title="Open in full browser tab">Full tab ${ICONS.extLink}</a>
+            </div>
+          </div>
+          <iframe class="lsb-sandbox-iframe" title="Lean 4 Live Sandbox" allow="clipboard-read; clipboard-write"></iframe>
         </div>
 
         <!-- Tab 2: Vocab Deck -->
@@ -1932,6 +1974,13 @@
     ui.notesList = drawer.querySelector('.lsb-notes-list');
     ui.completeCb = drawer.querySelector('.lsb-complete-cb');
     ui.progressMeta = drawer.querySelector('.lsb-progress-meta');
+    ui.sandboxStatus = drawer.querySelector('.lsb-sandbox-status');
+    ui.sandboxExtLink = drawer.querySelector('.lsb-sandbox-ext');
+    ui.sandboxIframe = drawer.querySelector('.lsb-sandbox-iframe');
+
+    drawer.querySelector('.lsb-sandbox-starter').addEventListener('click', () => {
+      runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
+    });
 
     ui.ctxTitle.textContent = getPageTitle().slice(0, 38);
 
@@ -2123,6 +2172,107 @@
     renderQuickModelChips(ui.setProvider.value);
   }
 
+  function openSandboxTab() {
+    if (!state.sandbox.loaded) {
+      runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
+    } else {
+      if (state.drawerWidth < 620) {
+        state.prevDrawerWidth = state.drawerWidth;
+        applyDrawerWidth(Math.min(720, Math.floor(window.innerWidth * 0.52)), false);
+      }
+      openDrawer('sandbox');
+    }
+  }
+
+  function runInSandbox(rawCode, label = '') {
+    const code = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
+    const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.theme);
+
+    if (state.popover.open) {
+      closeHighlightPopover();
+    }
+
+    if (state.drawerWidth < 620) {
+      state.prevDrawerWidth = state.drawerWidth;
+      applyDrawerWidth(Math.min(720, Math.floor(window.innerWidth * 0.52)), false);
+    }
+
+    state.sandbox.code = code;
+    state.sandbox.url = url;
+    state.sandbox.loaded = true;
+
+    if (ui.sandboxExtLink) {
+      ui.sandboxExtLink.href = url;
+    }
+    if (ui.sandboxStatus) {
+      const lines = code.split('\n').length;
+      const meta = label ? `${label} · ` : '';
+      ui.sandboxStatus.textContent = `${meta}${lines} ${lines === 1 ? 'line' : 'lines'} · live.lean-lang.org`;
+    }
+
+    state.drawerOpen = true;
+    ui.drawer.classList.add('open');
+    switchDrawerTab('sandbox');
+
+    if (ui.sandboxIframe) {
+      if (ui.sandboxIframe.src === url) {
+        ui.sandboxIframe.src = 'about:blank';
+        setTimeout(() => {
+          if (ui.sandboxIframe && state.sandbox.url === url) {
+            ui.sandboxIframe.src = url;
+          }
+        }, 35);
+      } else {
+        ui.sandboxIframe.src = url;
+      }
+    }
+
+    showToast('Loaded snippet in Lean 4 Sandbox');
+  }
+
+  function extractCleanLeanBlockText(el) {
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('.lsb-page-run-btn, .tactic-state, .hover-info, .tippy-box').forEach((n) => n.remove());
+    return (clone.textContent || '').replace(/\u00a0/g, ' ').replace(/\r\n/g, '\n').trim();
+  }
+
+  function enhancePageLeanBlocks() {
+    const selectors = 'code.hl.lean.block, pre.language-lean, pre.lean:not(.lean-output)';
+    document.querySelectorAll(selectors).forEach((el) => {
+      if (el.dataset.lsbRunWired) return;
+      if (el.classList.contains('lean-output')) return;
+      if (el.closest('.lean-output, .eval-steps, .tactic-state, .tippy-box')) return;
+
+      const sample = extractCleanLeanBlockText(el);
+      if (!sample || sample.length < 3) return;
+
+      el.dataset.lsbRunWired = '1';
+      if (getComputedStyle(el).position === 'static') {
+        el.style.position = 'relative';
+      }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lsb-page-run-btn';
+      btn.title = 'Run this Lean 4 snippet in Lean Lens Live Sandbox';
+      btn.innerHTML = `${ICONS.play}<span>Run</span>`;
+      btn.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+      });
+      btn.addEventListener('mouseup', (e) => {
+        e.stopPropagation();
+      });
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const code = extractCleanLeanBlockText(el);
+        if (code) runInSandbox(code, 'From page');
+      });
+
+      el.appendChild(btn);
+    });
+  }
+
   function openDrawer(tab = 'ai') {
     state.drawerOpen = true;
     ui.drawer.classList.add('open');
@@ -2138,6 +2288,16 @@
     state.drawerTab = tab;
     ui.drawer.querySelectorAll('.lsb-dtab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     ui.drawer.querySelectorAll('.lsb-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
+    if (tab === 'sandbox') {
+      if (!state.sandbox.loaded) {
+        runInSandbox(DEFAULT_SANDBOX_CODE, 'Starter snippet');
+        return;
+      }
+      if (state.drawerWidth < 620) {
+        state.prevDrawerWidth = state.drawerWidth;
+        applyDrawerWidth(Math.min(720, Math.floor(window.innerWidth * 0.52)), false);
+      }
+    }
     if (tab === 'vocab') renderVocabTab();
     if (tab === 'notes') renderNotesTab();
     if (tab === 'settings') populateSettingsForm();
@@ -2474,6 +2634,7 @@
   document.addEventListener('mouseup', (e) => {
     if (state.mode !== 'read') return;
     if (e.target === uiHost || e.target === pinsHost) return;
+    if (e.target?.closest?.('.lsb-page-run-btn')) return;
     const path = e.composedPath ? e.composedPath() : [];
     if (path.includes(uiHost) || path.includes(pinsHost)) return;
 
@@ -2526,6 +2687,9 @@
     } else if (e.altKey && e.key.toLowerCase() === 'a') {
       e.preventDefault();
       openDrawer('ai');
+    } else if (e.altKey && e.key.toLowerCase() === 'r') {
+      e.preventDefault();
+      openSandboxTab();
     } else if (e.altKey && e.key.toLowerCase() === 's') {
       e.preventDefault();
       if (state.drawerOpen) closeDrawer();
@@ -2559,7 +2723,8 @@
       return;
     }
     if (msg.type === 'LSB_OPEN_DRAWER') {
-      openDrawer(msg.tab || 'ai');
+      if (msg.tab === 'sandbox') openSandboxTab();
+      else openDrawer(msg.tab || 'ai');
       sendResponse({ ok: true });
       return;
     }
@@ -2573,6 +2738,7 @@
     renderAllStrokes();
     renderAllPins();
     restoreAllHighlights();
+    enhancePageLeanBlocks();
     updateReadingProgress();
   })();
 
@@ -2659,6 +2825,8 @@
       }
       .lsb-dock-ai { color: var(--text-1); background: rgba(255, 255, 255, 0.06); }
       .lsb-dock-ai:hover { background: rgba(255, 255, 255, 0.12); }
+      .lsb-dock-run { color: #4ade80; }
+      .lsb-dock-run:hover { background: rgba(74, 222, 128, 0.14); color: #86efac; }
       .lsb-sub-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
       .lsb-color-dot {
@@ -2881,6 +3049,16 @@
         color: #cccccc; letter-spacing: 0.01em;
       }
       .lsb-code-lines-meta { font-size: 10.5px; color: #858585; }
+      .lsb-code-head-actions { display: flex; align-items: center; gap: 4px; }
+      .lsb-code-run-btn {
+        background: rgba(74, 222, 128, 0.1); border: 1px solid rgba(74, 222, 128, 0.28); color: #86efac;
+        border-radius: 5px; padding: 2px 8px; font-size: 11px; font-weight: 500; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 4px;
+        transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      }
+      .lsb-code-run-btn:hover {
+        background: rgba(74, 222, 128, 0.22); border-color: rgba(74, 222, 128, 0.55); color: #dcfce7;
+      }
       .lsb-code-copy-btn {
         background: transparent; border: 1px solid transparent; color: #a1a1aa;
         border-radius: 5px; padding: 2px 7px; font-size: 11px; cursor: pointer;
@@ -3087,6 +3265,7 @@
       }
       .lsb-drawer.open { transform: translateX(0); }
       .lsb-drawer.resizing { transition: none; user-select: none; }
+      .lsb-drawer.resizing iframe { pointer-events: none; }
 
       .lsb-drawer-resizer {
         position: absolute; top: 0; left: -3px; bottom: 0; width: 7px;
@@ -3116,15 +3295,15 @@
       .lsb-drawer-head-btns { display: flex; gap: 5px; align-items: center; }
 
       .lsb-drawer-tabs {
-        display: grid; grid-template-columns: repeat(4, 1fr);
-        padding: 6px 10px 0 10px; gap: 4px;
+        display: grid; grid-template-columns: repeat(5, 1fr);
+        padding: 6px 8px 0 8px; gap: 2px;
         background: var(--bg-panel); border-bottom: 1px solid var(--border);
       }
       .lsb-dtab {
         background: transparent; border: none; color: var(--text-3);
-        padding: 8px 4px 9px 4px; font-size: 12px; font-weight: 500; cursor: pointer;
+        padding: 8px 2px 9px 2px; font-size: 11.5px; font-weight: 500; cursor: pointer;
         border-bottom: 2px solid transparent;
-        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 4px;
         transition: color 0.12s ease;
       }
       .lsb-dtab:hover { color: var(--text-1); }
@@ -3135,6 +3314,22 @@
       .lsb-pane.active { display: flex; }
       .lsb-pane[data-pane="ai"] { overflow: hidden; padding-bottom: 0; }
       .lsb-pane[data-pane="ai"] .lsb-drawer-form { margin: 0 -14px; }
+      .lsb-pane[data-pane="sandbox"] { padding: 0; gap: 0; overflow: hidden; }
+      .lsb-sandbox-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 8px 12px; background: var(--bg-surface);
+        border-bottom: 1px solid var(--border); flex-shrink: 0;
+      }
+      .lsb-sandbox-status {
+        font-size: 11.5px; color: var(--text-2);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .lsb-sandbox-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .lsb-sandbox-ext { text-decoration: none; }
+      .lsb-sandbox-iframe {
+        flex: 1; width: 100%; height: 100%; border: none; background: #1e1e1e;
+        display: block;
+      }
 
       .lsb-pane-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
       .lsb-pane-hint { font-size: 12px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

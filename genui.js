@@ -189,8 +189,48 @@
 
   const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
   const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+  const PLAY_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
 
-  function createCodeCardEl(rawCode, rawLang, onCopy) {
+  function isLeanLang(rawLang) {
+    const l = String(rawLang || '').toLowerCase().trim();
+    return l === 'lean' || l === 'lean4' || l === 'lean 4';
+  }
+
+  function buildPlaygroundUrl(code, theme = 'dark') {
+    const mode = theme === 'light' ? 'light' : 'dark';
+    const encoded = encodeURIComponent(String(code || '')).replace(/[()]/g, (c) => '%' + c.charCodeAt(0).toString(16));
+    return `https://live.lean-lang.org/?theme=${mode}&wordWrap=true#code=${encoded}`;
+  }
+
+  function wireCodeBlockActions(el, callbacks = {}) {
+    el.querySelectorAll('[data-lsb-copy]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = decodeURIComponent(btn.dataset.lsbCopy || '');
+        if (typeof callbacks.onCopy === 'function') {
+          callbacks.onCopy(raw);
+        } else if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(raw).catch(() => {});
+        }
+        btn.innerHTML = `${CHECK_SVG}<span>Copied</span>`;
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
+          btn.classList.remove('copied');
+        }, 1400);
+      });
+    });
+
+    el.querySelectorAll('[data-lsb-run]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const raw = decodeURIComponent(btn.dataset.lsbRun || '');
+        if (typeof callbacks.onRunLean === 'function') {
+          callbacks.onRunLean(raw);
+        }
+      });
+    });
+  }
+
+  function createCodeCardEl(rawCode, rawLang, onCopy, onRunLean) {
     const wrap = document.createElement('div');
     wrap.className = 'lsb-code-card';
 
@@ -204,6 +244,19 @@
     left.className = 'lsb-code-head-left';
     left.innerHTML = `<span class="lsb-code-lang-pill">${escapeHtml(label)}</span>` +
       (lineCount >= 2 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '');
+
+    const actions = document.createElement('div');
+    actions.className = 'lsb-code-head-actions';
+
+    if (isLeanLang(rawLang) && typeof onRunLean === 'function') {
+      const runBtn = document.createElement('button');
+      runBtn.type = 'button';
+      runBtn.className = 'lsb-code-run-btn';
+      runBtn.title = 'Run in Lean 4 Live Sandbox';
+      runBtn.innerHTML = `${PLAY_SVG}<span>Run</span>`;
+      runBtn.addEventListener('click', () => onRunLean(rawCode));
+      actions.appendChild(runBtn);
+    }
 
     const copyBtn = document.createElement('button');
     copyBtn.type = 'button';
@@ -223,7 +276,8 @@
       }, 1400);
     });
 
-    head.append(left, copyBtn);
+    actions.appendChild(copyBtn);
+    head.append(left, actions);
 
     const pre = document.createElement('pre');
     pre.className = 'lsb-code-block';
@@ -473,6 +527,9 @@
         const { html, lineCount } = buildHighlightedCodeHtml(block.code, block.lang);
         const label = displayLangLabel(block.lang);
         const encoded = encodeURIComponent(block.code);
+        const runBtnHtml = isLeanLang(block.lang)
+          ? `<button type="button" class="lsb-code-run-btn" data-lsb-run="${encoded}" title="Run in Lean 4 Live Sandbox">${PLAY_SVG}<span>Run</span></button>`
+          : '';
         out.push(
           `<div class="lsb-code-card">` +
             `<div class="lsb-code-head">` +
@@ -480,7 +537,10 @@
                 `<span class="lsb-code-lang-pill">${escapeHtml(label)}</span>` +
                 (lineCount >= 2 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '') +
               `</div>` +
-              `<button type="button" class="lsb-code-copy-btn" data-lsb-copy="${encoded}">${COPY_SVG}<span>Copy</span></button>` +
+              `<div class="lsb-code-head-actions">` +
+                runBtnHtml +
+                `<button type="button" class="lsb-code-copy-btn" data-lsb-copy="${encoded}">${COPY_SVG}<span>Copy</span></button>` +
+              `</div>` +
             `</div>` +
             `<pre class="lsb-code-block"><code>${html}</code></pre>` +
           `</div>`
@@ -550,19 +610,7 @@
         const div = document.createElement('div');
         div.className = 'lsb-md';
         div.innerHTML = renderMarkdownHtml(seg.content);
-        // Wire interactive copy buttons inside rendered code blocks
-        div.querySelectorAll('[data-lsb-copy]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const raw = decodeURIComponent(btn.dataset.lsbCopy || '');
-            if (typeof callbacks.onCopy === 'function') callbacks.onCopy(raw);
-            btn.innerHTML = `${CHECK_SVG}<span>Copied</span>`;
-            btn.classList.add('copied');
-            setTimeout(() => {
-              btn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
-              btn.classList.remove('copied');
-            }, 1400);
-          });
-        });
+        wireCodeBlockActions(div, callbacks);
         container.appendChild(div);
       } else if (seg.type === 'genui_streaming') {
         const loader = document.createElement('div');
@@ -744,7 +792,7 @@
       const t = tabs[idx];
       body.textContent = '';
 
-      const codeCard = createCodeCardEl(t.code || '', t.lang || 'lean', callbacks.onCopy);
+      const codeCard = createCodeCardEl(t.code || '', t.lang || 'lean', callbacks.onCopy, callbacks.onRunLean);
       body.appendChild(codeCard);
 
       if (t.note) {
@@ -849,7 +897,7 @@
       wrap.appendChild(lbl);
 
       if (st.code) {
-        wrap.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy));
+        wrap.appendChild(createCodeCardEl(st.code, st.lang || 'lean', callbacks.onCopy, callbacks.onRunLean));
       }
 
       const stepExplain = st.explain || st.content || '';
@@ -857,18 +905,7 @@
         const exp = document.createElement('div');
         exp.className = 'lsb-genui-step-explain';
         exp.innerHTML = renderMarkdownHtml(stepExplain);
-        exp.querySelectorAll('[data-lsb-copy]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const raw = decodeURIComponent(btn.dataset.lsbCopy || '');
-            if (typeof callbacks.onCopy === 'function') callbacks.onCopy(raw);
-            btn.innerHTML = `${CHECK_SVG}<span>Copied</span>`;
-            btn.classList.add('copied');
-            setTimeout(() => {
-              btn.innerHTML = `${COPY_SVG}<span>Copy</span>`;
-              btn.classList.remove('copied');
-            }, 1400);
-          });
-        });
+        wireCodeBlockActions(exp, callbacks);
         wrap.appendChild(exp);
       }
 
@@ -1038,6 +1075,8 @@
     highlightLineHtml,
     buildHighlightedCodeHtml,
     createCodeCardEl,
+    buildPlaygroundUrl,
+    isLeanLang,
     escapeHtml
   };
 

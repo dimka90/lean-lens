@@ -415,3 +415,59 @@ html[data-lsb-theme="sepia"] mark.lsb-hl[data-lsb-color="mint"] {
   pointer-events: none;
   z-index: 48;
 }
+
+/* ==========================================================================
+   Inline "Run" Button on Page Lean 4 Code Blocks (Light, Dark & Sepia)
+   ========================================================================== */
+[data-lsb-run-wired="1"] {
+  padding-right: 4.6rem !important;
+}
+
+.lsb-page-run-btn {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.45;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0.6;
+  color: #15803d;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(21, 128, 61, 0.28);
+  transition: opacity 0.14s ease, background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+[data-lsb-run-wired="1"]:hover .lsb-page-run-btn,
+.lsb-page-run-btn:focus-visible {
+  opacity: 1;
+}
+
+.lsb-page-run-btn:hover {
+  opacity: 1;
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(21, 128, 61, 0.55);
+  color: #14532d;
+}
+
+html[data-lsb-theme="dark"] .lsb-page-run-btn,
+html[data-lsb-theme="sepia"] .lsb-page-run-btn {
+  color: #86efac;
+  background: rgba(16, 20, 30, 0.82);
+  border-color: rgba(74, 222, 128, 0.28);
+}
+
+html[data-lsb-theme="dark"] .lsb-page-run-btn:hover,
+html[data-lsb-theme="sepia"] .lsb-page-run-btn:hover {
+  color: #dcfce7;
+  background: rgba(74, 222, 128, 0.2);
+  border-color: rgba(74, 222, 128, 0.6);
+}
