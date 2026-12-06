@@ -993,9 +993,12 @@ def double (n : Nat) : Nat :=
 
     port.onMessage.addListener((ev) => {
       if (ev.type === 'delta') {
+        const wasNearBottom = ui.drawerChat.scrollHeight - ui.drawerChat.scrollTop - ui.drawerChat.clientHeight < 90;
         assistantMsg.content += ev.text;
         window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
-        ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
+        if (wasNearBottom) {
+          ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
+        }
       } else if (ev.type === 'done') {
         settled = true;
         resetSendBtn();
@@ -1005,8 +1008,12 @@ def double (n : Nat) : Nat :=
             : 'The model returned an empty response.';
           renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
         } else {
+          const wasNearBottom = ui.drawerChat.scrollHeight - ui.drawerChat.scrollTop - ui.drawerChat.clientHeight < 110;
           activeBubble.actionsEl.style.display = 'flex';
           persistCurrentChat();
+          if (wasNearBottom) {
+            ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
+          }
         }
         try { port.disconnect(); } catch (_) {}
         state.chat.port = null;

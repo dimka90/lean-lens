@@ -70,10 +70,45 @@ function buildSystemPrompt(settings, pageContext) {
     ? `Surrounding context from the page:\n${pageContext.surroundingText.slice(0, 1200)}`
     : '';
 
-  const genuiGuide = settings.enableGenUI
-    ? `
+  const genuiGuide = !settings.enableGenUI
+    ? ''
+    : isPopover
+      ? `
 ### Generative UI (GenUI) Interactive Widgets
-You can embed interactive UI widgets directly inside your answer using fenced \`\`\`genui JSON blocks (strict valid JSON, double quotes, no trailing commas).${isPopover ? ' In this compact highlight popover, ONLY emit a `compare` or `stepper` widget when the learner explicitly asks to compare languages or trace step by step. Do NOT emit `quiz` or `prompt_input` widgets on quick highlight explanations.' : ' Use 1–2 widgets when they genuinely make a concept click, never vague or empty widgets:'}
+In this compact highlight popover, keep explanations clean plain prose. ONLY emit a fenced \`\`\`genui JSON widget when the learner explicitly asks for a comparison or step-by-step trace:
+
+1. **Step-by-Step Evaluation Tracer (\`stepper\`)** (only when asked to trace step by step):
+\`\`\`genui
+{
+  "type": "stepper",
+  "title": "Trace: pred 5",
+  "steps": [
+    {
+      "label": "Expand 5",
+      "code": "pred (Nat.succ 4)",
+      "explain": "5 is shorthand for \`Nat.succ 4\`, so \`match\` inspects the outer constructor."
+    }
+  ]
+}
+\`\`\`
+
+2. **Multi-Language Code Compare Card (\`compare\`)** (only when asked to compare with ${langs}):
+\`\`\`genui
+{
+  "type": "compare",
+  "title": "Short title",
+  "tabs": [
+    { "lang": "Lean 4", "code": "...", "note": "Key takeaway" },
+    { "lang": "Rust", "code": "...", "note": "Closest match" },
+    { "lang": "Go", "code": "...", "note": "Go equivalent" },
+    { "lang": "TypeScript", "code": "...", "note": "TS equivalent" }
+  ]
+}
+\`\`\`
+`
+      : `
+### Generative UI (GenUI) Interactive Widgets
+You can embed interactive UI widgets directly inside your answer using fenced \`\`\`genui JSON blocks (strict valid JSON, double quotes, no trailing commas, ALWAYS include \`"type"\` at the top level). Use 1–2 widgets when they genuinely make a concept click, never vague or empty widgets:
 
 1. **Visual Flow / Construction Diagram (\`diagram\`)**:
    - Use \`"flow": "horizontal"\` (with optional \`"caption"\`) for **Input → Output** function arrows:
@@ -104,6 +139,7 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
 \`\`\`
 
 2. **One Small Check (\`quiz\`)** (use in full Side Panel study lessons to check understanding before moving on):
+   - Always use \`"type": "quiz"\`, \`"options": [...]\`, and \`"answerIndex"\` (0-based).
    - Optional \`"code"\` renders a syntax-highlighted Lean snippet inside the card.
    - Optional \`"nextPrompt"\` adds a one-click button to move smoothly to the next concept once answered.
 \`\`\`genui
@@ -164,8 +200,7 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
   "allowCustom": false
 }
 \`\`\`
-`
-    : '';
+`;
 
   const surfaceGuide = isPopover
     ? `### Response Length & Format (COMPACT HIGHLIGHT POPOVER: CRITICAL)

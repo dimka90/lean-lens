@@ -1210,6 +1210,7 @@ def double (n : Nat) : Nat :=
 
     ui.popover = pop;
     ui.popTerm = pop.querySelector('.lsb-pop-term');
+    ui.popBody = pop.querySelector('.lsb-pop-body');
     ui.popInstant = pop.querySelector('.lsb-pop-instant');
     ui.popChat = pop.querySelector('.lsb-pop-chat');
     ui.popForm = pop.querySelector('.lsb-pop-foot');
@@ -1628,9 +1629,13 @@ def double (n : Nat) : Nat :=
 
     port.onMessage.addListener((ev) => {
       if (ev.type === 'delta') {
+        const scroller = ui.popBody || ui.popChat;
+        const wasNearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90);
         assistantMsg.content += ev.text;
         window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
-        ui.popChat.scrollTop = ui.popChat.scrollHeight;
+        if (scroller && wasNearBottom) {
+          scroller.scrollTop = scroller.scrollHeight;
+        }
       } else if (ev.type === 'done') {
         settled = true;
         resetSendBtn();
@@ -1640,7 +1645,12 @@ def double (n : Nat) : Nat :=
             : 'The model returned an empty response (it may have timed out or been blocked by SERV Guard).';
           renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
         } else {
+          const scroller = ui.popBody || ui.popChat;
+          const wasNearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 110);
           activeBubble.actionsEl.style.display = 'flex';
+          if (scroller && wasNearBottom) {
+            scroller.scrollTop = scroller.scrollHeight;
+          }
         }
         try { port.disconnect(); } catch (_) {}
         state.popover.port = null;
@@ -1806,7 +1816,11 @@ def double (n : Nat) : Nat :=
       }
     }
 
-    container.scrollTop = container.scrollHeight;
+    const scroller = container === ui.popChat && ui.popBody ? ui.popBody : container;
+    if (scroller) {
+      scroller.scrollTop = scroller.scrollHeight;
+      requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
+    }
     return nodes;
   }
 

@@ -424,7 +424,8 @@
         const partialBody = text.slice(bodyStart);
         const looksGenui =
           fenceLang === 'genui' ||
-          /"type"\s*:\s*"(prompt_input|input|choices|compare|stepper|trace|quiz|diagram|slots)"/i.test(partialBody);
+          /"type"\s*:\s*"(prompt_input|input|choices|compare|stepper|trace|quiz|diagram|slots)"/i.test(partialBody) ||
+          /^\s*\{\s*"(prompt_input|compare|stepper|trace|quiz|diagram|slots)"\s*:\s*\{/i.test(partialBody);
         if (looksGenui) {
           const before = text.slice(lastIndex, fullStart).trim();
           if (before) segments.push({ type: 'markdown', content: before });
@@ -436,7 +437,7 @@
       }
 
       const jsonStr = text.slice(bodyStart, found.bodyEnd).trim();
-      const parsed = tryParseJson(jsonStr);
+      const parsed = normalizeGenuiSpec(tryParseJson(jsonStr));
       const isGenui =
         parsed &&
         typeof parsed === 'object' &&
@@ -467,6 +468,25 @@
     if (tail) segments.push({ type: 'markdown', content: tail });
 
     return segments;
+  }
+
+  function normalizeGenuiSpec(parsed) {
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return parsed;
+    if (typeof parsed.type === 'string') return parsed;
+    // Unwrap single-key wrapper objects models sometimes emit, e.g. {"quiz": { ... }}
+    const keys = Object.keys(parsed);
+    if (keys.length === 1) {
+      const k = keys[0];
+      const inner = parsed[k];
+      if (GENUI_TYPES.has(k.toLowerCase()) && inner && typeof inner === 'object' && !Array.isArray(inner)) {
+        return { type: k.toLowerCase(), ...inner };
+      }
+    }
+    return parsed;
+  }
+
+  function formatInlineCode(str) {
+    return escapeHtml(str).replace(/`([^`]+)`/g, '<code class="lsb-inline-code">$1</code>');
   }
 
   function tryParseJson(str) {
@@ -1006,7 +1026,16 @@
 
   // ---- Widget 4: Quick-Check Quiz (`quiz`) ----
   function buildQuizWidget(spec, callbacks) {
-    const options = Array.isArray(spec.options) ? spec.options : [];
+    const rawOptions = Array.isArray(spec.options)
+      ? spec.options
+      : Array.isArray(spec.choices)
+        ? spec.choices
+        : Array.isArray(spec.answers)
+          ? spec.answers
+          : [];
+    const options = rawOptions.map((opt) =>
+      typeof opt === 'string' ? opt : String(opt?.label ?? opt?.text ?? opt?.value ?? opt ?? '')
+    );
     if (!options.length) return buildFallbackWidget(spec);
 
     const card = document.createElement('div');
@@ -1014,7 +1043,7 @@
 
     const header = document.createElement('div');
     header.className = 'lsb-genui-head';
-    header.innerHTML = `<span class="lsb-genui-tag">Check</span><span class="lsb-genui-title">${escapeHtml(spec.question || 'Quick check')}</span>`;
+    header.innerHTML = `<span class="lsb-genui-tag">Check</span><span class="lsb-genui-title">${formatInlineCode(spec.question || spec.prompt || 'Quick check')}</span>`;
     card.appendChild(header);
 
     if (spec.code) {
@@ -1041,7 +1070,21 @@
     feedback.className = 'lsb-genui-quiz-feedback';
     feedback.style.display = 'none';
 
-    const correctIdx = typeof spec.answerIndex === 'number' ? spec.answerIndex : 0;
+    let correctIdx = 0;
+    if (typeof spec.answerIndex === 'number') {
+      correctIdx = spec.answerIndex;
+    } else if (typeof spec.correctIndex === 'number') {
+      correctIdx = spec.correctIndex;
+    } else if (typeof spec.correctAnswerIndex === 'number') {
+      correctIdx = spec.correctAnswerIndex;
+    } else if (typeof spec.answer === 'number') {
+      correctIdx = spec.answer;
+    } else if (typeof spec.answer === 'string') {
+      const foundIdx = options.findIndex((o) => o.trim().toLowerCase() === spec.answer.trim().toLowerCase());
+      if (foundIdx >= 0) correctIdx = foundIdx;
+    }
+    if (correctIdx < 0 || correctIdx >= options.length) correctIdx = 0;
+
     let selectedIdx = -1;
     let answered = false;
 
@@ -1049,7 +1092,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'lsb-genui-quiz-opt';
-      btn.textContent = String(opt);
+      btn.innerHTML = formatInlineCode(opt);
       btn.addEventListener('click', () => {
         if (answered) return;
         selectedIdx = i;
@@ -1080,7 +1123,7 @@
 
       const msg = document.createElement('div');
       msg.className = isCorrect ? 'lsb-quiz-ok' : 'lsb-quiz-no';
-      msg.textContent = (isCorrect ? 'Correct. ' : 'Not quite. ') + (spec.explanation || '');
+      msg.innerHTML = (isCorrect ? 'Correct. ' : 'Not quite. ') + formatInlineCode(spec.explanation || '');
       feedback.appendChild(msg);
 
       const followBtns = document.createElement('div');

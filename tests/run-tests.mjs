@@ -146,6 +146,16 @@ test('genui auto-upgrades ```json blocks with known GenUI types while preserving
   assert.equal(segs[1].type, 'markdown');
 });
 
+test('genui unwraps single-key wrapper widgets like {"quiz": {...}}', () => {
+  const sample = '```json\n{"quiz":{"question":"What is pred 5?","options":["4","5"],"answerIndex":0}}\n```';
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 1);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.type, 'quiz');
+  assert.equal(segs[0].spec.question, 'What is pred 5?');
+  assert.deepEqual(segs[0].spec.options, ['4', '5']);
+});
+
 test('genui scanner handles triple-backtick code fences nested inside JSON strings', () => {
   const nested = `\`\`\`genui
 {
