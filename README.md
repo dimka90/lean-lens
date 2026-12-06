@@ -25,7 +25,8 @@ Built for software engineers learning Lean 4 (with built-in **Rust**, **Go**, an
     - `stepper` — interactive step-by-step evaluation tracer (`← Prev` / `Next Step →`)
     - `quiz` — quick understanding checks with instant feedback and *"Ask tutor to explain why"*
     - `diagram` — visual slot & currying flow cards
-- **Study Drawer (`Alt + S`)** — 4 tabs: **✨ Tutor**, **📚 Vocab Deck**, **📝 Page Notes & Chapter Progress** (with 1-click Markdown export), and **⚙️ Setup**.
+- **Live Lean 4 Sandbox (`Alt + R`)** — Click **▶ Run** on any Lean 4 code block on `lean-lang.org` or inside any AI tutor / glossary / compare / stepper card to load it directly into an embedded [`live.lean-lang.org`](https://live.lean-lang.org/) playground right inside the resizable study drawer. Read and highlight the chapter on the left while editing and running real Lean 4 with Monaco + live Infoview on the right.
+- **Study Drawer (`Alt + S`)** — 5 tabs: **Tutor**, **Run (Live Lean 4 Sandbox)**, **Vocab Deck**, **Page Notes & Chapter Progress** (with 1-click Markdown export), and **Setup**.
 - **Works on Any Docs Site** — Auto-enabled on `lean-lang.org`, `leanprover.github.io`, and `leanprover-community.github.io`. Click the Lean Lens toolbar icon to enable on Go, Solidity, Rust, Cairo, or any other docs page.
 
 ---
@@ -66,6 +67,7 @@ Also works out of the box with **LM Studio** (`http://localhost:1234/v1`), **Oll
 | `Alt + N` | Drop a Sticky Note Pin |
 | `Alt + H` | Hide / Show all ink and sticky notes |
 | `Alt + A` | Open Slide-Out GenUI AI Tutor |
+| `Alt + R` | Open Live Lean 4 Sandbox |
 | `Alt + S` | Toggle Study Drawer |
 | `Ctrl + Z` / `Ctrl + Y` | Undo / Redo drawing stroke (in Draw Mode) |
 | `Esc` | Close popup / exit Draw or Pin Mode / close drawer |
