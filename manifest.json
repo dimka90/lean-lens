@@ -1,0 +1,59 @@
+{
+  "manifest_version": 3,
+  "name": "Lean Lens",
+  "version": "1.0.0",
+  "description": "Dark mode, interactive color pen & sticky notes board, persistent highlights, offline Lean 4 glossary, and inline multi-turn GenUI AI tutor (SERV Reasoning / OpenAI-compatible / Local LLM) for lean-lang.org and technical docs.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://inference-api.openserv.ai/*",
+    "https://api.openai.com/*",
+    "https://openrouter.ai/*",
+    "https://api.dictionaryapi.dev/*",
+    "https://en.wikipedia.org/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Lean Lens — Study Board & GenUI Tutor",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://lean-lang.org/*",
+        "https://leanprover.github.io/*",
+        "https://leanprover-community.github.io/*"
+      ],
+      "css": [
+        "dark-theme.css"
+      ],
+      "js": [
+        "glossary.js",
+        "genui.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
