@@ -242,6 +242,15 @@ test('genui.renderMarkdownHtml renders LaTeX display/inline math as crisp Unicod
   assert.ok(!html.includes('\\rightarrow'));
 });
 
+test('genui.renderMarkdownHtml preserves numbered list indices across code blocks', () => {
+  const html = genui.renderMarkdownHtml(
+    '1. First idea\n\n```lean\ndef x := 1\n```\n\n2. Second idea\n\n3. Third idea'
+  );
+  assert.ok(html.includes('<ol class="lsb-md-list"><li>First idea</li></ol>'));
+  assert.ok(html.includes('<ol class="lsb-md-list" start="2"><li>Second idea</li></ol>'));
+  assert.ok(html.includes('<ol class="lsb-md-list" start="3"><li>Third idea</li></ol>'));
+});
+
 // 5. Live Lean 4 Sandbox tests
 test('genui.buildPlaygroundUrl encodes code and respects dark/light themes', () => {
   const darkUrl = genui.buildPlaygroundUrl('def f (x : Nat) := x + 1', 'dark');

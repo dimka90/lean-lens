@@ -626,11 +626,16 @@
         continue;
       }
 
-      const olMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+      const olMatch = trimmed.match(/^(\d+)\.\s+(.*)$/);
       if (olMatch) {
         if (inUl) { out.push('</ul>'); inUl = false; }
-        if (!inOl) { out.push('<ol class="lsb-md-list">'); inOl = true; }
-        out.push(`<li>${inlineFmt(olMatch[1])}</li>`);
+        if (!inOl) {
+          const startNum = Number(olMatch[1]);
+          const startAttr = startNum > 1 ? ` start="${startNum}"` : '';
+          out.push(`<ol class="lsb-md-list"${startAttr}>`);
+          inOl = true;
+        }
+        out.push(`<li>${inlineFmt(olMatch[2])}</li>`);
         continue;
       }
 

@@ -1182,7 +1182,7 @@ def double (n : Nat) : Nat :=
       <div class="lsb-pop-body">
         <div class="lsb-pop-instant"></div>
         <div class="lsb-pop-chips">
-          <button type="button" class="lsb-chip" data-prompt="explain">Explain + Lean 4 example</button>
+          <button type="button" class="lsb-chip" data-prompt="explain">Explain simply</button>
           <button type="button" class="lsb-chip" data-prompt="symbols">Symbols &amp; Math</button>
           <button type="button" class="lsb-chip" data-prompt="analogy">Rust / Go / TS</button>
           <button type="button" class="lsb-chip" data-prompt="trace">Step-by-step</button>
@@ -1362,10 +1362,10 @@ def double (n : Nat) : Nat :=
         const term = state.popover.selectedText;
         const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
-          explain: `Explain this clearly in plain English in the context of the passage. Teach ONE concept at a time: show a small 3–6 line Lean 4 code block and finish explaining it completely right underneath BEFORE moving to the next concept/code block. Explain unfamiliar symbols and include a small math example if math is involved: "${term}"`,
-          symbols: `Break down EVERY Lean symbol, operator, or notation appearing here (such as |, :=, :, →, =>, ∀, ≤) in plain English, show a small Lean 4 example using them, and walk through a concrete mathematical / numerical example if math is involved: "${term}"`,
-          analogy: `Explain "${term}" by comparing a concrete Lean 4 example side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags).`,
-          trace: `Break down and trace "${term}" step by step using a fenced \`\`\`genui JSON block with "type": "stepper" (NEVER XML tags like <stepper> or <br/>). Include a short Lean 4 code example and clear explanation on the steps.`
+          explain: `First translate this highlighted text into simple, everyday English and unpack any dense, technical, or math-oriented phrases so the meaning of the sentence itself is crystal clear. Only AFTER explaining the text in plain words, show a short 1–4 line Lean 4 example if it helps make the idea concrete: ${term}`,
+          symbols: `First explain any math ideas or wording in plain English, then break down every Lean symbol, operator, or notation appearing here (such as |, :=, :, →, =>, ∀, ≤) with a small concrete numerical or Lean 4 example: ${term}`,
+          analogy: `First summarize what this means in 1–2 plain English sentences, then compare a concrete Lean 4 example side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags): ${term}`,
+          trace: `First explain what this means in plain English, then break it down step by step using a fenced \`\`\`genui JSON block with "type": "stepper" (NEVER XML tags like <stepper> or <br/>): ${term}`
         };
         sendPopoverAiMessage(prompts[kind] || prompts.explain, chip.textContent.trim());
       });
@@ -1476,7 +1476,7 @@ def double (n : Nat) : Nat :=
       (state.settings.apiKey || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(state.settings.baseUrl))
     ) {
       sendPopoverAiMessage(
-        `Explain "${selectedText}" clearly in context, including any symbols or math intuition involved.`,
+        `First explain what this highlighted text actually means in simple, everyday English, unpacking any dense, technical, or math-oriented phrases so the sentence itself makes full sense. Only AFTER explaining it in plain words, add a short concrete Lean 4 example if it helps: ${selectedText}`,
         'Auto-explain'
       );
     }
