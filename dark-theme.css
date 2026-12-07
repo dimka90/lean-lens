@@ -436,6 +436,16 @@ html[data-lsb-theme="sepia"] #lsb-reading-progress {
   padding-right: 4.6rem !important;
 }
 
+/* Light-mode code block frame so the Run button stays visually anchored to its code */
+html:not([data-lsb-theme="dark"]):not([data-lsb-theme="sepia"]) code.hl.lean.block[data-lsb-run-wired="1"],
+html:not([data-lsb-theme="dark"]):not([data-lsb-theme="sepia"]) pre.language-lean[data-lsb-run-wired="1"],
+html:not([data-lsb-theme="dark"]):not([data-lsb-theme="sepia"]) pre.lean[data-lsb-run-wired="1"] {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 4.6rem 10px 14px !important;
+}
+
 .lsb-page-run-btn {
   position: absolute;
   top: 6px;

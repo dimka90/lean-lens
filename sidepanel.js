@@ -20,6 +20,7 @@
     moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
     sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
+    restart: svgIcon('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>', 12),
     eye: svgIcon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 14),
     eyeOff: svgIcon('<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.52 13.52 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>', 14)
   };
@@ -178,6 +179,7 @@ def double (n : Nat) : Nat :=
     sandboxTabs: document.querySelector('.lsb-sandbox-tabs'),
     sandboxAddTabBtn: document.querySelector('.lsb-sandbox-add-tab'),
     sandboxStatus: document.querySelector('.lsb-sandbox-status'),
+    sandboxRestartBtn: document.querySelector('.lsb-sandbox-restart'),
     sandboxThemeBtn: document.querySelector('.lsb-sandbox-theme'),
     sandboxClearBtn: document.querySelector('.lsb-sandbox-clear'),
     sandboxStarterBtn: document.querySelector('.lsb-sandbox-starter'),
@@ -209,6 +211,7 @@ def double (n : Nat) : Nat :=
   };
 
   ui.sandboxExtLink.innerHTML = ICONS.extLink;
+  if (ui.sandboxRestartBtn) ui.sandboxRestartBtn.innerHTML = ICONS.restart;
   if (ui.toggleKeyBtn) ui.toggleKeyBtn.innerHTML = ICONS.eye;
 
   // ---------------- Helpers ----------------
@@ -662,6 +665,25 @@ def double (n : Nat) : Nat :=
     activateSandboxTab(tab.id);
     showToast(`Opened ${tab.name}`);
   });
+
+  if (ui.sandboxRestartBtn) {
+    ui.sandboxRestartBtn.addEventListener('click', async () => {
+      const active = getActiveSandboxTab();
+      if (!active) return;
+      const live = await sendSandboxBridgeCommand(active, { action: 'get' }, 900);
+      if (live?.ok) {
+        active.code = live.code;
+        active.url = window.LSB_GENUI.buildPlaygroundUrl(live.code, state.sandbox.theme || 'dark');
+      }
+      const res = await sendSandboxBridgeCommand(active, { action: 'restart' }, 1200);
+      if (res?.ok) {
+        showToast(`Restarting Lean server in ${active.name}...`);
+      } else {
+        loadTabIframe(active, active.code || DEFAULT_SANDBOX_CODE, { allowEmpty: true });
+        showToast(`Reloading ${active.name}...`);
+      }
+    });
+  }
 
   ui.sandboxThemeBtn.addEventListener('click', async () => {
     state.sandbox.theme = state.sandbox.theme === 'dark' ? 'light' : 'dark';

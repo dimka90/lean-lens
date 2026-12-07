@@ -131,12 +131,6 @@
         nav .dropdown-content .nav-link {
           padding: 6px 10px !important;
         }
-        html.lsb-dark-modern nav img[alt*="Lean" i],
-        html.lsb-dark-modern nav .logo,
-        html.lsb-dark-modern nav svg.logo {
-          filter: invert(0.88);
-          opacity: 0.85;
-        }
       `;
       (document.head || document.documentElement).appendChild(style);
     }
@@ -239,6 +233,20 @@
         styledInstances.add(leanMonaco);
         const ok = applyModernVSCodeTheme(leanMonaco, desiredMode);
         reply({ ok });
+      } else {
+        reply({ ok: false, reason: 'leanmonaco_not_ready' });
+      }
+      return;
+    }
+
+    if (msg.action === 'restart') {
+      if (leanMonaco && typeof leanMonaco.restart === 'function') {
+        try {
+          leanMonaco.restart();
+          reply({ ok: true });
+        } catch (_) {
+          reply({ ok: false, reason: 'restart_failed' });
+        }
       } else {
         reply({ ok: false, reason: 'leanmonaco_not_ready' });
       }
