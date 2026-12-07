@@ -86,9 +86,10 @@ test('genui syntax highlighter tokenizes Lean 4, Rust, Go, and TypeScript safely
   assert.ok(lean.html.includes('tok-bracket'));
   assert.ok(lean.html.includes('tok-builtin'));
   assert.ok(lean.html.includes('tok-symbol'));
-  assert.ok(lean.html.includes('lsb-ln'));
+  assert.ok(!lean.html.includes('lsb-ln'), 'Short 1-3 line snippets omit line numbers for a cleaner look');
 
   const rust = genui.buildHighlightedCodeHtml('#[derive(Debug)]\nenum Role {\n    Owner,\n    Editor,\n}\nfn main() { println!("hi"); }', 'rust');
+  assert.ok(rust.html.includes('lsb-ln'), '4+ line snippets include line numbers');
   assert.ok(rust.html.includes('tok-command'));
   assert.ok(rust.html.includes('tok-keyword'));
   assert.ok(rust.html.includes('tok-type'));

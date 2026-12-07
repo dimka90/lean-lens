@@ -1505,13 +1505,13 @@ def double (n : Nat) : Nat :=
         term.length >= 240 ||
         /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
       if (isBig) {
-        return `Explain this highlighted section in smooth, unhurried conversational sentences (1 short thought per line, never stiff textbook paraphrasing). Start with the core idea and why it matters, keep any small function intact in one complete runnable block (no unrelated extras like deriving Repr), and trace concrete values:\n\n${term}`;
+        return `Explain this highlighted section calmly using 1 small complete example per code box, with only 1–3 short conversational lines between boxes:\n\n${term}`;
       }
-      return `Explain this highlighted text in 3–4 smooth, conversational sentences (show why it exists rather than just rewording the book, no bullet wall), followed by one ultra-simple complete Lean 4 example (no unrelated extras like deriving Repr or .mk) with 2 concrete inputs:\n\n${term}`;
+      return `Explain this highlighted text smoothly using 1–3 short conversational lines between small 1–2 line Lean 4 example boxes (never cram multiple examples into one big box):\n\n${term}`;
     }
 
     function buildDeepDivePrompt(term) {
-      return `Teach me this highlighted text slowly from first principles in smooth, airy 1-sentence steps: start with a 1-line > central idea callout, anchor in basic types, show the problem/repetition first so I feel why we need it, introduce the simplest 2–4 line Lean solution (zero unrelated extras), zoom into each piece calmly, and show concrete substitution with 2 inputs:\n\n${term}`;
+      return `Teach me this highlighted text slowly from first principles (1-line > central idea, feel the problem first, simplest complete Lean solution, 1 tiny example per box with 1–3 short conversational lines between boxes, and concrete substitution):\n\n${term}`;
     }
 
     pop.querySelectorAll('.lsb-chip').forEach((chip) => {
@@ -1644,8 +1644,8 @@ def double (n : Nat) : Nat :=
         selectedText.length >= 240 ||
         /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(selectedText);
       const autoPrompt = isBig
-        ? `Explain this highlighted section in smooth, unhurried conversational sentences (1 short thought per line, never stiff textbook paraphrasing). Start with the core idea and why it matters, keep any small function intact in one complete runnable block (no unrelated extras like deriving Repr), and trace concrete values:\n\n${selectedText}`
-        : `Explain this highlighted text in 3–4 smooth, conversational sentences (show why it exists rather than just rewording the book, no bullet wall), followed by one ultra-simple complete Lean 4 example (no unrelated extras like deriving Repr or .mk) with 2 concrete inputs:\n\n${selectedText}`;
+        ? `Explain this highlighted section calmly using 1 small complete example per code box, with only 1–3 short conversational lines between boxes:\n\n${selectedText}`
+        : `Explain this highlighted text smoothly using 1–3 short conversational lines between small 1–2 line Lean 4 example boxes (never cram multiple examples into one big box):\n\n${selectedText}`;
       sendPopoverAiMessage(autoPrompt, 'Auto-explain');
     }
   }
@@ -2622,16 +2622,16 @@ def double (n : Nat) : Nat :=
       .lsb-ext-link:hover, .lsb-ext-btn:hover { color: var(--text-1); }
 
       /* Markdown Typography */
-      .lsb-md-p { margin: 0 0 11px 0; line-height: 1.66; }
+      .lsb-md-p { margin: 0 0 13px 0; line-height: 1.68; }
       .lsb-md-p:last-child { margin-bottom: 0; }
-      .lsb-md-h { margin: 18px 0 8px 0; color: var(--text-1); font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+      .lsb-md-h { margin: 20px 0 9px 0; color: var(--text-1); font-size: 14.8px; font-weight: 600; letter-spacing: -0.01em; }
       .lsb-md-h:first-child { margin-top: 0; }
-      .lsb-md-hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
-      .lsb-md-list { margin: 4px 0 12px 0; padding-left: 18px; }
-      .lsb-md-list li { margin-bottom: 5px; line-height: 1.6; }
+      .lsb-md-hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+      .lsb-md-list { margin: 4px 0 13px 0; padding-left: 18px; }
+      .lsb-md-list li { margin-bottom: 5px; line-height: 1.62; }
       .lsb-md-quote {
-        margin: 10px 0 12px 0; padding: 9px 13px; border-left: 2px solid rgba(255, 255, 255, 0.45);
-        background: rgba(255, 255, 255, 0.03); border-radius: 0 7px 7px 0; color: #f4f4f5; line-height: 1.6;
+        margin: 12px 0 14px 0; padding: 9px 14px; border-left: 2px solid rgba(255, 255, 255, 0.45);
+        background: rgba(255, 255, 255, 0.03); border-radius: 0 8px 8px 0; color: #f4f4f5; line-height: 1.62;
       }
       .lsb-inline-code {
         font-family: var(--mono);
@@ -2642,8 +2642,8 @@ def double (n : Nat) : Nat :=
 
       /* VS Code Dark+ Code Editor Card */
       .lsb-code-card {
-        margin: 10px 0; border-radius: 8px; overflow: hidden;
-        background: #1e1e1e; border: 1px solid #303033;
+        margin: 14px 0; border-radius: 10px; overflow: hidden;
+        background: #1e1e1e; border: 1px solid #2e2e32;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
       }
       .lsb-code-head {

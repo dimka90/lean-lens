@@ -161,7 +161,7 @@
     }
     const widenLeanIndent = langKey === 'lean' && minIndent === 2;
 
-    const showLineNums = lines.length >= 2;
+    const showLineNums = lines.length >= 4;
     const rows = lines.map((line, i) => {
       const leadMatch = line.match(/^( +)/);
       const rawLead = leadMatch ? leadMatch[1] : '';
@@ -233,7 +233,7 @@
     const left = document.createElement('div');
     left.className = 'lsb-code-head-left';
     left.innerHTML = `<span class="lsb-code-lang-pill">${escapeHtml(label)}</span>` +
-      (lineCount >= 2 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '');
+      (lineCount >= 4 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '');
 
     const actions = document.createElement('div');
     actions.className = 'lsb-code-head-actions';
@@ -813,7 +813,7 @@
             `<div class="lsb-code-head">` +
               `<div class="lsb-code-head-left">` +
                 `<span class="lsb-code-lang-pill">${escapeHtml(label)}</span>` +
-                (lineCount >= 2 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '') +
+                (lineCount >= 4 ? `<span class="lsb-code-lines-meta">${lineCount} lines</span>` : '') +
               `</div>` +
               `<div class="lsb-code-head-actions">` +
                 runBtnHtml +
