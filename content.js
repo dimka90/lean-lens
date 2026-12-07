@@ -1507,7 +1507,7 @@ def double (n : Nat) : Nat :=
       if (isBig) {
         return `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and concrete values right away, never splitting one function into broken fragments or placeholder stubs):\n\n${term}`;
       }
-      return `Explain the core point of this highlighted text briefly and naturally (2–3 short sentences, then one complete runnable Lean 4 example if helpful, no essay or bullet wall):\n\n${term}`;
+      return `Explain this highlighted text clearly and naturally in 3–4 short sentences (covering both what it means and why it works that way, no essay or bullet wall), plus one complete runnable Lean 4 example if helpful:\n\n${term}`;
     }
 
     function buildDeepDivePrompt(term) {
@@ -1645,7 +1645,7 @@ def double (n : Nat) : Nat :=
         /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(selectedText);
       const autoPrompt = isBig
         ? `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and concrete values right away, never splitting one function into broken fragments or placeholder stubs):\n\n${selectedText}`
-        : `Explain the core point of this highlighted text briefly and naturally (2–3 short sentences, then one complete runnable Lean 4 example if helpful, no essay or bullet wall):\n\n${selectedText}`;
+        : `Explain this highlighted text clearly and naturally in 3–4 short sentences (covering both what it means and why it works that way, no essay or bullet wall), plus one complete runnable Lean 4 example if helpful:\n\n${selectedText}`;
       sendPopoverAiMessage(autoPrompt, 'Auto-explain');
     }
   }
@@ -2335,16 +2335,21 @@ def double (n : Nat) : Nat :=
       * {
         box-sizing: border-box;
         font-family: var(--sans);
-        scrollbar-width: thin;
-        scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+        scrollbar-width: auto;
+        scrollbar-color: rgba(255, 255, 255, 0.36) rgba(255, 255, 255, 0.04);
       }
 
-      /* Refined thin dark scrollbars (never inherit light page scrollbars) */
-      ::-webkit-scrollbar { width: 6px; height: 6px; }
-      ::-webkit-scrollbar-track { background: transparent; }
+      /* Clearly visible, easy-to-grab dark scrollbars */
+      ::-webkit-scrollbar { width: 10px; height: 8px; }
+      ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 999px; }
       ::-webkit-scrollbar-corner { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 999px; }
-      ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
+      ::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.36);
+        border: 2px solid transparent;
+        background-clip: content-box;
+        border-radius: 999px;
+      }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.58); background-clip: content-box; }
 
       .lsb-capture { position: fixed; inset: 0; pointer-events: none; z-index: 1; touch-action: none; }
       .lsb-capture.active { pointer-events: auto; cursor: crosshair; }
@@ -2474,15 +2479,16 @@ def double (n : Nat) : Nat :=
       .lsb-icon-btn:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-hover); }
 
       .lsb-pop-body {
-        padding: 12px; overflow-y: auto; flex: 1;
+        padding: 12px 10px 12px 12px; margin-right: 4px;
+        overflow-y: auto; flex: 1;
         display: flex; flex-direction: column; gap: 10px;
       }
       .lsb-pop-edge-l, .lsb-pop-edge-r {
-        position: absolute; top: 10px; bottom: 14px; width: 6px;
+        position: absolute; top: 10px; bottom: 14px; width: 4px;
         cursor: col-resize; z-index: 34;
       }
-      .lsb-pop-edge-l { left: -2px; }
-      .lsb-pop-edge-r { right: -2px; }
+      .lsb-pop-edge-l { left: 0; }
+      .lsb-pop-edge-r { right: 0; }
       .lsb-pop-edge-l:hover, .lsb-pop-edge-r:hover { background: rgba(56, 189, 248, 0.35); }
       .lsb-pop-edge-b {
         position: absolute; left: 10px; right: 16px; bottom: -2px; height: 6px;

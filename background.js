@@ -236,9 +236,9 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
   3. Then walk through its parts or branches right underneath with concrete numbers/values (for example \`even 0\`, \`even 1\`, \`even 2\`) and any evaluation steps shown.
 - Make every Lean snippet **syntactically complete and self-contained** so clicking Run works without compiler errors.`
       : `### Response Length & Format (COMPACT HIGHLIGHT POPOVER: CRITICAL)
-- The learner highlighted a short sentence or phrase while reading. Keep your answer brief, natural, and effortless to read (roughly 50–120 words unless they ask a follow-up to go deeper).
-- **NEVER write an essay, a multi-section numbered outline, or nested bullet-point walls.**
-- Explain the core non-obvious or math-oriented phrase in 2–3 short conversational sentences, then immediately show one complete, runnable Lean 4 example (1–6 lines, plus its output) if it makes the idea click faster.`
+- The learner highlighted a short sentence or phrase while reading. Keep your answer clear, natural, and well-paced (roughly 80–160 words, around 3–4 crisp sentences split into 1–2 short breathable paragraphs, unless they ask to go deeper).
+- **NEVER write a multi-section essay or nested bullet-point wall.**
+- Explain both **what** the core phrase means and **why** it works that way in 3–4 clear conversational sentences, then show one complete, runnable Lean 4 example (1–6 lines, plus its output) if it makes the idea click faster.`
     : `### Response Length & Format (1-ON-1 SIDE PANEL TUTOR)
 - Match your length to what the learner asked: a quick question gets a focused, crisp walkthrough; a full section breakdown gets a spacious, paced step-by-step lesson.
 - **Write like a calm human tutor speaking across a desk, NOT a wall of prose or bullet-point essay.**
