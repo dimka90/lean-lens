@@ -12,6 +12,7 @@ const DEFAULT_SETTINGS = {
   analogyLanguages: 'Rust, Go, TypeScript',
   enableGenUI: true,
   autoExplainOnSelect: false,
+  explainDepth: 'simple',
   customInstructions: ''
 };
 
@@ -61,7 +62,10 @@ function toAnthropicMessages(rawMessages) {
 function buildSystemPrompt(settings, pageContext) {
   const langs = settings.analogyLanguages || 'Rust, Go, TypeScript';
   const isPopover = pageContext?.surface === 'popover';
-  const isDeepRequest = pageContext?.depth === 'deep';
+  const defaultDeep = settings.explainDepth === 'deep';
+  const isDeepRequest =
+    pageContext?.depth === 'deep' ||
+    (pageContext?.depth !== 'simple' && defaultDeep);
   const rawSelected = String(pageContext?.selectedText || '').trim();
   const isBigSelection =
     rawSelected.length >= 240 ||
@@ -263,12 +267,18 @@ def grid : List (List Nat) := [[1, 2], [3, 4]]
       : `### Mode: Quick Highlight Explanation
 - Keep the explanation crisp and airy (roughly 3–5 short conversational lines total, split cleanly around 1–2 tiny complete Lean boxes).
 - Put **each small example in its own 1–2 line box** separated by 1–2 gentle bridging lines (\`For example:\`, \`What if we want text instead?\`), NEVER 6+ lines of prose in a row or 3 examples crammed into one big box followed by a wall of text.`
-    : `### Mode: 1-on-1 Side Panel Tutor
-- Scale smoothly to the question: short questions stay tight and crisp; full concepts or chapters follow the **First-Principles Story Arc**:
+    : defaultDeep
+      ? `### Mode: 1-on-1 Side Panel Tutor (Deep Mode)
+- Follow the **First-Principles Story Arc** by default whenever teaching a concept or section:
   1. 1-line \`>\` central idea callout, then \`Let's build up to that.\`
   2. Anchor in basic types (\`Nat\`, \`String\`, \`Bool\`), then make the learner **feel the problem** first (\`Do you see the problem?\`).
   3. Show the **simplest complete Lean 4 solution** (no unrelated extras), zoom into each new piece calmly, and show concrete substitutions in separate tiny boxes.
   4. Use a compact \`diagram\` when a visual clarifies the flow. Do NOT add a quiz at the end unless the learner explicitly asks for a quiz.
+- Keep quick confirmations short, and when the learner answers a practice question, gently verify each piece (showing the exact type or small math like \`5 × 4 = 20\`) before a short confirming follow-up.`
+      : `### Mode: 1-on-1 Side Panel Tutor (Simple Mode)
+- Keep explanations crisp, calm, and airy by default: 1–3 short conversational lines between separate 1–2 line complete Lean boxes.
+- If the learner asks for a deep dive or full chapter walkthrough, expand smoothly into the **First-Principles Story Arc** (1-line \`>\` central idea callout, anchor in basic types, feel the problem first, simplest complete Lean 4 solution, concrete substitutions).
+- Use a compact \`diagram\` when a visual clarifies the flow. Do NOT add a quiz at the end unless the learner explicitly asks for a quiz.
 - When the learner answers a practice question, gently verify each piece (showing the exact type or small math like \`5 × 4 = 20\`) before a short confirming follow-up.`;
 
   const customBlock = settings.customInstructions?.trim()

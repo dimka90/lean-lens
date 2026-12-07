@@ -119,6 +119,7 @@ def double (n : Nat) : Nat :=
     analogyLanguages: 'Rust, Go, TypeScript',
     enableGenUI: true,
     autoExplainOnSelect: false,
+    explainDepth: 'simple',
     customInstructions: ''
   };
 
@@ -1289,6 +1290,21 @@ def double (n : Nat) : Nat :=
     shadow.appendChild(dockWrap);
   }
 
+  // ---------------- Shared Highlight Prompt Builders ----------------
+  function buildExplainPrompt(term) {
+    const isBig =
+      term.length >= 240 ||
+      /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
+    if (isBig) {
+      return `Explain this highlighted section calmly using 1 small complete example per code box, with only 1–3 short conversational lines between boxes:\n\n${term}`;
+    }
+    return `Explain this highlighted text smoothly using 1–3 short conversational lines between small 1–2 line Lean 4 example boxes (never cram multiple examples into one big box):\n\n${term}`;
+  }
+
+  function buildDeepDivePrompt(term) {
+    return `Teach me this highlighted text slowly from first principles (1-line > central idea, feel the problem first, simplest complete Lean solution, 1 tiny example per box with 1–3 short conversational lines between boxes, and concrete substitution):\n\n${term}`;
+  }
+
   // ---------------- Build Highlight Lookup + Multi-Turn AI Popover ----------------
   function buildHighlightPopover() {
     const pop = document.createElement('div');
@@ -1500,20 +1516,6 @@ def double (n : Nat) : Nat :=
       saveToVocabDeck(term, summary, analogy);
     });
 
-    function buildExplainPrompt(term) {
-      const isBig =
-        term.length >= 240 ||
-        /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
-      if (isBig) {
-        return `Explain this highlighted section calmly using 1 small complete example per code box, with only 1–3 short conversational lines between boxes:\n\n${term}`;
-      }
-      return `Explain this highlighted text smoothly using 1–3 short conversational lines between small 1–2 line Lean 4 example boxes (never cram multiple examples into one big box):\n\n${term}`;
-    }
-
-    function buildDeepDivePrompt(term) {
-      return `Teach me this highlighted text slowly from first principles (1-line > central idea, feel the problem first, simplest complete Lean solution, 1 tiny example per box with 1–3 short conversational lines between boxes, and concrete substitution):\n\n${term}`;
-    }
-
     pop.querySelectorAll('.lsb-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const kind = chip.dataset.prompt;
@@ -1529,7 +1531,7 @@ def double (n : Nat) : Nat :=
         sendPopoverAiMessage(
           prompts[kind] || prompts.explain,
           chip.textContent.trim(),
-          { depth: kind === 'deep' ? 'deep' : 'auto' }
+          { depth: kind === 'deep' ? 'deep' : 'simple' }
         );
       });
     });
@@ -1640,13 +1642,15 @@ def double (n : Nat) : Nat :=
       state.settings.autoExplainOnSelect &&
       (state.settings.apiKey || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(state.settings.baseUrl))
     ) {
-      const isBig =
-        selectedText.length >= 240 ||
-        /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(selectedText);
-      const autoPrompt = isBig
-        ? `Explain this highlighted section calmly using 1 small complete example per code box, with only 1–3 short conversational lines between boxes:\n\n${selectedText}`
-        : `Explain this highlighted text smoothly using 1–3 short conversational lines between small 1–2 line Lean 4 example boxes (never cram multiple examples into one big box):\n\n${selectedText}`;
-      sendPopoverAiMessage(autoPrompt, 'Auto-explain');
+      const isDeepDefault = state.settings.explainDepth === 'deep';
+      const autoPrompt = isDeepDefault
+        ? buildDeepDivePrompt(selectedText)
+        : buildExplainPrompt(selectedText);
+      sendPopoverAiMessage(
+        autoPrompt,
+        isDeepDefault ? 'Auto-explain · Deep' : 'Auto-explain · Simple',
+        { depth: isDeepDefault ? 'deep' : 'simple' }
+      );
     }
   }
 
@@ -1714,12 +1718,21 @@ def double (n : Nat) : Nat :=
 
   function sendPopoverAiMessage(promptText, displayLabel, opts = {}) {
     abortPopoverStream();
-    const wantsDeep =
-      opts.depth === 'deep' ||
-      /\b(deep\s*dive|go\s+deeper|more\s+detail|in\s+detail|explain\s+more|don'?t\s+understand|elaborate|break\s+it\s+down)\b/i.test(
-        String(displayLabel || promptText || '')
-      );
-    const depth = wantsDeep ? 'deep' : 'auto';
+    const explicitDepth = opts.depth === 'deep' || opts.depth === 'simple' ? opts.depth : null;
+    const rawMsg = String(displayLabel || promptText || '');
+    const regexWantsDeep =
+      /\b(deep\s*dive|go\s+deeper|more\s+detail|in\s+detail|explain\s+more|don'?t\s+understand|elaborate|break\s+it\s+down)\b/i.test(rawMsg);
+    const regexWantsSimple =
+      /\b(simply|simple|briefly|short|quick|tldr|tl;dr|summarize|summary)\b/i.test(rawMsg);
+    const depth =
+      explicitDepth ||
+      (regexWantsDeep
+        ? 'deep'
+        : regexWantsSimple
+          ? 'simple'
+          : state.settings.explainDepth === 'deep'
+            ? 'deep'
+            : 'simple');
     // Clean up any previous unfinished empty turn so stacked "Thinking..." bubbles never appear
     const msgs = state.popover.messages;
     if (msgs.length >= 2 && msgs[msgs.length - 1].role === 'assistant' && !msgs[msgs.length - 1].content.trim()) {
@@ -1734,11 +1747,7 @@ def double (n : Nat) : Nat :=
       onFollowUp: (text) => sendPopoverAiMessage(text, text),
       onGoDeeper: () => {
         const term = state.popover.selectedText;
-        sendPopoverAiMessage(
-          `Teach me this highlighted text slowly from first principles in smooth, airy 1-sentence steps: start with a 1-line > central idea callout, anchor in basic types, show the problem/repetition first so I feel why we need it, introduce the simplest 2–4 line Lean solution (zero unrelated extras), zoom into each piece calmly, and show concrete substitution with 2 inputs:\n\n${term}`,
-          'Go deeper',
-          { depth: 'deep' }
-        );
+        sendPopoverAiMessage(buildDeepDivePrompt(term), 'Go deeper', { depth: 'deep' });
       },
       onPinAnswer: (answerText) => {
         const rect = state.popover.anchorRect;

@@ -378,4 +378,15 @@ test('genui adds Run button only to Lean 4 code blocks and not Rust/Go/TS blocks
   assert.ok(html.includes('lsb-code-run-btn'));
 });
 
+test('Simple / Deep default explanation mode is wired across Setup, Content, and Background', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
+  assert.ok(html.includes('data-depth="simple"'));
+  assert.ok(html.includes('data-depth="deep"'));
+
+  for (const file of ['background.js', 'sidepanel.js', 'content.js']) {
+    const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    assert.ok(src.includes("explainDepth: 'simple'"), `Expected explainDepth default in ${file}`);
+  }
+});
+
 console.log(`\nAll ${passed} tests passed!`);

@@ -123,6 +123,7 @@ def double (n : Nat) : Nat :=
     analogyLanguages: 'Rust, Go, TypeScript',
     enableGenUI: true,
     autoExplainOnSelect: false,
+    explainDepth: 'simple',
     customInstructions: ''
   };
 
@@ -206,6 +207,7 @@ def double (n : Nat) : Nat :=
     setLangs: document.querySelector('.lsb-set-langs'),
     setGenui: document.querySelector('.lsb-set-genui'),
     setAuto: document.querySelector('.lsb-set-auto'),
+    depthBtns: Array.from(document.querySelectorAll('.lsb-seg-btn')),
     setCustom: document.querySelector('.lsb-set-custom'),
     connStatus: document.querySelector('.lsb-conn-status')
   };
@@ -1291,6 +1293,29 @@ def double (n : Nat) : Nat :=
   });
 
   // ---------------- Settings Tab ----------------
+  let lastSavedSettingsJson = '';
+
+  function getDepthSelection() {
+    const active = ui.depthBtns.find((btn) => btn.classList.contains('active'));
+    return active?.dataset.depth === 'deep' ? 'deep' : 'simple';
+  }
+
+  function setDepthSelection(depth) {
+    const target = depth === 'deep' ? 'deep' : 'simple';
+    ui.depthBtns.forEach((btn) => {
+      const isActive = btn.dataset.depth === target;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    });
+  }
+
+  async function savePreferencePatch(patch, toastMsg) {
+    state.settings = { ...state.settings, ...patch };
+    lastSavedSettingsJson = JSON.stringify(state.settings);
+    await saveGlobal('lsb_settings', state.settings);
+    if (toastMsg) showToast(toastMsg);
+  }
+
   function readSettingsForm() {
     return {
       provider: ui.setProvider.value,
@@ -1300,6 +1325,7 @@ def double (n : Nat) : Nat :=
       analogyLanguages: ui.setLangs.value.trim() || 'Rust, Go, TypeScript',
       enableGenUI: ui.setGenui.checked,
       autoExplainOnSelect: ui.setAuto.checked,
+      explainDepth: getDepthSelection(),
       customInstructions: ui.setCustom.value
     };
   }
@@ -1404,6 +1430,7 @@ def double (n : Nat) : Nat :=
     ui.setLangs.value = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
     ui.setGenui.checked = state.settings.enableGenUI !== false;
     ui.setAuto.checked = Boolean(state.settings.autoExplainOnSelect);
+    setDepthSelection(state.settings.explainDepth);
     ui.setCustom.value = state.settings.customInstructions || '';
     renderQuickModelChips(ui.setProvider.value);
     renderAnalogyLangChips();
@@ -1432,6 +1459,31 @@ def double (n : Nat) : Nat :=
   ui.setUrl.addEventListener('input', () => updateAdvancedPreview());
   ui.setLangs.addEventListener('input', () => syncLangChipStates());
 
+  ui.setGenui.addEventListener('change', () => {
+    savePreferencePatch(
+      { enableGenUI: ui.setGenui.checked },
+      ui.setGenui.checked ? 'Interactive cards enabled' : 'Interactive cards off'
+    );
+  });
+
+  ui.setAuto.addEventListener('change', () => {
+    savePreferencePatch(
+      { autoExplainOnSelect: ui.setAuto.checked },
+      ui.setAuto.checked ? 'Auto-explain enabled' : 'Auto-explain off'
+    );
+  });
+
+  ui.depthBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const depth = btn.dataset.depth === 'deep' ? 'deep' : 'simple';
+      setDepthSelection(depth);
+      savePreferencePatch(
+        { explainDepth: depth },
+        depth === 'deep' ? 'Explanation mode: Deep' : 'Explanation mode: Simple'
+      );
+    });
+  });
+
   if (ui.toggleKeyBtn) {
     ui.toggleKeyBtn.addEventListener('click', () => {
       const isPw = ui.setKey.type === 'password';
@@ -1445,6 +1497,7 @@ def double (n : Nat) : Nat :=
   document.querySelector('.lsb-settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     state.settings = readSettingsForm();
+    lastSavedSettingsJson = JSON.stringify(state.settings);
     await saveGlobal('lsb_settings', state.settings);
     showToast('Settings saved locally');
     ui.connStatus.textContent = 'Saved locally in Chrome storage.';
@@ -1454,6 +1507,7 @@ def double (n : Nat) : Nat :=
   document.querySelector('.lsb-test-conn').addEventListener('click', async () => {
     const tempSettings = readSettingsForm();
     state.settings = tempSettings;
+    lastSavedSettingsJson = JSON.stringify(state.settings);
     await saveGlobal('lsb_settings', state.settings);
     ui.connStatus.textContent = 'Testing connection...';
     ui.connStatus.className = 'lsb-conn-status';
@@ -1480,8 +1534,11 @@ def double (n : Nat) : Nat :=
       if (state.activeTab === 'notes') renderNotesTab();
     }
     if (changes.lsb_settings) {
-      state.settings = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
-      if (state.activeTab === 'settings') populateSettingsForm();
+      const next = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
+      state.settings = next;
+      if (JSON.stringify(next) !== lastSavedSettingsJson && state.activeTab === 'settings') {
+        populateSettingsForm();
+      }
     }
   });
 
