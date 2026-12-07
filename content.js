@@ -1505,13 +1505,13 @@ def double (n : Nat) : Nat :=
         term.length >= 240 ||
         /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
       if (isBig) {
-        return `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a tiny 1–3 line concrete Lean example or output right away, then the next piece, never a long wall of prose before showing an example):\n\n${term}`;
+        return `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and concrete values right away, never splitting one function into broken fragments or placeholder stubs):\n\n${term}`;
       }
-      return `Explain the core point of this highlighted text briefly and naturally (2–3 short sentences, then one tiny concrete Lean example if helpful, no essay or bullet wall):\n\n${term}`;
+      return `Explain the core point of this highlighted text briefly and naturally (2–3 short sentences, then one complete runnable Lean 4 example if helpful, no essay or bullet wall):\n\n${term}`;
     }
 
     function buildDeepDivePrompt(term) {
-      return `Give me a thorough, patient deep-dive explanation of this highlighted text in small interleaved steps (1–2 short sentences, then a tiny concrete Lean 4 example and output, then the next piece). Unpack every key word, symbol, and math intuition behind it, show why it matters in Lean 4, include a compact diagram if it helps, and end with one quick check:\n\n${term}`;
+      return `Give me a thorough, patient deep-dive explanation of this highlighted text in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and output, never splitting a single function into broken stubs). Unpack every key word, symbol, and math intuition behind it, show why it matters in Lean 4, include a compact diagram if it helps, and end with one quick check:\n\n${term}`;
     }
 
     pop.querySelectorAll('.lsb-chip').forEach((chip) => {
@@ -1644,8 +1644,8 @@ def double (n : Nat) : Nat :=
         selectedText.length >= 240 ||
         /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(selectedText);
       const autoPrompt = isBig
-        ? `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a tiny 1–3 line concrete Lean example or output right away, then the next piece, never a long wall of prose before showing an example):\n\n${selectedText}`
-        : `Explain the core point of this highlighted text briefly and naturally (2–3 short sentences, then one tiny concrete Lean example if helpful, no essay or bullet wall):\n\n${selectedText}`;
+        ? `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and concrete values right away, never splitting one function into broken fragments or placeholder stubs):\n\n${selectedText}`
+        : `Explain the core point of this highlighted text briefly and naturally (2–3 short sentences, then one complete runnable Lean 4 example if helpful, no essay or bullet wall):\n\n${selectedText}`;
       sendPopoverAiMessage(autoPrompt, 'Auto-explain');
     }
   }
