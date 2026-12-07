@@ -103,26 +103,46 @@
       <!-- Tab 3: Vocab Deck -->
       <section class="lsb-pane" data-pane="vocab">
         <div class="lsb-pane-toolbar">
-          <input type="search" class="lsb-search-input lsb-vocab-search" placeholder="Filter saved terms..." />
-          <button type="button" class="lsb-mini-act lsb-export-vocab">Export .md</button>
+          <div class="lsb-search-wrap">
+            <svg class="lsb-search-ico" width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" class="lsb-search-input lsb-vocab-search" placeholder="Filter saved terms..." />
+          </div>
+          <button type="button" class="lsb-mini-act lsb-export-vocab">
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export</span>
+          </button>
         </div>
         <div class="lsb-vocab-list"></div>
       </section>
 
       <!-- Tab 4: Page Notes, Highlights & Progress -->
       <section class="lsb-pane" data-pane="notes">
-        <div class="lsb-progress-card">
-          <label class="lsb-check-row">
+        <label class="lsb-progress-card">
+          <div class="lsb-progress-left">
+            <span class="lsb-set-ico lsb-progress-ico" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </span>
+            <div class="lsb-switch-copy">
+              <span class="lsb-switch-title">Mark this chapter complete</span>
+              <span class="lsb-progress-meta"></span>
+            </div>
+          </div>
+          <span class="lsb-switch">
             <input type="checkbox" class="lsb-complete-cb" />
-            <span>Mark this chapter complete</span>
-          </label>
-          <div class="lsb-progress-meta"></div>
-        </div>
+            <span class="lsb-switch-track"></span>
+          </span>
+        </label>
         <div class="lsb-pane-toolbar">
-          <span class="lsb-pane-hint">Notes &amp; Highlights on <strong class="lsb-notes-page-title">current page</strong></span>
+          <span class="lsb-pane-hint">Page Marks · <strong class="lsb-notes-page-title">current page</strong></span>
           <div class="lsb-ai-toolbar-actions">
-            <button type="button" class="lsb-mini-act lsb-clear-all-hl" style="display:none" title="Clear all highlights on this page">Clear</button>
-            <button type="button" class="lsb-mini-act lsb-export-notes">Export .md</button>
+            <button type="button" class="lsb-mini-act lsb-clear-all-hl" style="display:none" title="Clear all highlights on this page">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              <span>Clear</span>
+            </button>
+            <button type="button" class="lsb-mini-act lsb-export-notes">
+              <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>Export</span>
+            </button>
           </div>
         </div>
         <div class="lsb-notes-list"></div>

@@ -787,7 +787,7 @@ def double (n : Nat) : Nat :=
       acceptNode(node) {
         if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
         const p = node.parentElement;
-        if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, script, style, mark.lsb-hl')) {
+        if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, .lsb-page-run-btn, script, style, mark.lsb-hl')) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -881,7 +881,7 @@ def double (n : Nat) : Nat :=
         acceptNode(node) {
           if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
           const p = node.parentElement;
-          if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, script, style, mark.lsb-hl')) {
+          if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, .lsb-page-run-btn, script, style, mark.lsb-hl')) {
             return NodeFilter.FILTER_REJECT;
           }
           try {
@@ -916,8 +916,72 @@ def double (n : Nat) : Nat :=
     }
   }
 
+  function extractCleanRangeText(range) {
+    if (!range || range.collapsed) return '';
+    try {
+      const frag = range.cloneContents();
+      frag.querySelectorAll('.lsb-page-code-actions, .lsb-page-run-btn, .tactic-state, .hover-info, .tippy-box, script, style').forEach((n) => n.remove());
+      const BLOCK_TAGS = new Set(['P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'BLOCKQUOTE', 'SECTION', 'ARTICLE', 'TR', 'DT', 'DD', 'BR']);
+      const parts = [];
+      function walk(node, inPre) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const t = (node.nodeValue || '').replace(/\u00a0/g, ' ');
+          if (t) parts.push(t);
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+        const tag = node.tagName || '';
+        const isBlock = BLOCK_TAGS.has(tag) || (tag === 'CODE' && node.classList?.contains('block'));
+        if (tag === 'BR') {
+          parts.push('\n');
+          return;
+        }
+        if (isBlock && parts.length && !parts[parts.length - 1].endsWith('\n')) {
+          parts.push('\n');
+        }
+        const nextPre = inPre || tag === 'PRE' || (tag === 'CODE' && node.classList?.contains('block'));
+        for (const child of node.childNodes) {
+          walk(child, nextPre);
+        }
+        if (isBlock && parts.length && !parts[parts.length - 1].endsWith('\n')) {
+          parts.push('\n');
+        }
+      }
+      walk(frag, false);
+      return parts
+        .join('')
+        .replace(/\r\n/g, '\n')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    } catch (_) {
+      return range.toString().replace(/\r\n/g, '\n').trim();
+    }
+  }
+
+  function trimAtWordBoundary(str, maxLen) {
+    const clean = String(str || '').replace(/\s+/g, ' ').trim();
+    if (clean.length <= maxLen) return clean;
+    const slice = clean.slice(0, maxLen);
+    const lastSpace = slice.lastIndexOf(' ');
+    const cut = lastSpace > Math.floor(maxLen * 0.6) ? slice.slice(0, lastSpace) : slice;
+    return cut.replace(/[,;:\-–—]+$/, '').trim() + '…';
+  }
+
+  function cleanVocabSummary(raw, maxLen = 4000) {
+    let text = String(raw || '').replace(/```genui[\s\S]*?```/g, '').trim();
+    if (text.length > maxLen) {
+      const slice = text.slice(0, maxLen);
+      const cutAt = Math.max(slice.lastIndexOf('\n\n'), slice.lastIndexOf('. '));
+      text = (cutAt > maxLen * 0.5 ? slice.slice(0, cutAt + 1) : slice.slice(0, slice.lastIndexOf(' ') || maxLen)).trim();
+      const fenceCount = (text.match(/```/g) || []).length;
+      if (fenceCount % 2 === 1) text += '\n```';
+    }
+    return text;
+  }
+
   function applyHighlightToRange(range, color, fallbackQuote = '') {
-    const rawQuote = (range && !range.collapsed ? range.toString() : fallbackQuote || '').trim();
+    const rawQuote = (range && !range.collapsed ? extractCleanRangeText(range) : fallbackQuote || '').trim();
     const quote = rawQuote.replace(/\s+/g, ' ').trim();
     if (!quote) return null;
 
@@ -1505,13 +1569,13 @@ def double (n : Nat) : Nat :=
     });
 
     ui.popSaveBtn.addEventListener('click', () => {
-      const term = state.popover.selectedText.slice(0, 120);
+      const term = trimAtWordBoundary(state.popover.selectedText, 84);
       const lastAssistant = [...state.popover.messages].reverse().find((m) => m.role === 'assistant');
       const summary =
-        (lastAssistant && lastAssistant.content.replace(/```genui[\s\S]*?```/g, '').trim().slice(0, 420)) ||
+        (lastAssistant && cleanVocabSummary(lastAssistant.content)) ||
         state.popover.glossaryEntry?.summary ||
         state.popover.webLookup?.summary ||
-        state.popover.surroundingText.slice(0, 260);
+        trimAtWordBoundary(state.popover.surroundingText, 280);
       const analogy = state.popover.glossaryEntry?.analogy || '';
       saveToVocabDeck(term, summary, analogy);
     });
@@ -1759,8 +1823,8 @@ def double (n : Nat) : Nat :=
         showToast('Pinned explanation to page');
       },
       onSaveAnswer: (answerText) => {
-        const clean = answerText.replace(/```genui[\s\S]*?```/g, '').trim().slice(0, 460);
-        saveToVocabDeck(state.popover.selectedText.slice(0, 120), clean, '');
+        const clean = cleanVocabSummary(answerText);
+        saveToVocabDeck(trimAtWordBoundary(state.popover.selectedText, 84), clean, '');
       }
     });
 
@@ -2155,15 +2219,9 @@ def double (n : Nat) : Nat :=
     setTimeout(() => {
       const sel = window.getSelection();
       if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
-      const text = sel
-        .toString()
-        .replace(/\r\n/g, "\n")
-        .replace(/[ \t]+/g, " ")
-        .replace(/ *\n */g, "\n")
-        .replace(/\n{3,}/g, "\n\n")
-        .trim();
-      if (!text || text.length < 1 || text.length > 4000) return;
       const range = sel.getRangeAt(0);
+      const text = extractCleanRangeText(range);
+      if (!text || text.length < 1 || text.length > 4000) return;
       const rect = range.getBoundingClientRect();
       if (!rect || (rect.width === 0 && rect.height === 0)) return;
       openHighlightPopover(text, getSurroundingText(range), range, rect, null);

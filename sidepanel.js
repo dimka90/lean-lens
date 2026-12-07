@@ -20,6 +20,7 @@
     moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
     sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
+    arrowUpRight: svgIcon('<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>', 12),
     restart: svgIcon('<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>', 12),
     eye: svgIcon('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 14),
     eyeOff: svgIcon('<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.52 13.52 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>', 14)
@@ -1111,6 +1112,26 @@ def double (n : Nat) : Nat :=
     sendAiMessage(q, q);
   });
 
+  function sanitizeSavedSummary(raw) {
+    let text = String(raw || '').replace(/```genui[\s\S]*?```/g, '').trim();
+    if (!text) return '';
+    // Repair any unclosed code fence left over from older truncated saves
+    const fences = text.match(/```/g) || [];
+    if (fences.length % 2 === 1) {
+      text += '\n```';
+    }
+    return text;
+  }
+
+  function formatHighlightDisplay(raw) {
+    return String(raw || '')
+      .replace(/([A-Za-z0-9_)\]}])Run([A-Z])/g, '$1\n$2')
+      .replace(/(\bdatatype:|\bfollows:)(def|inductive|structure|theorem|example)\b/g, '$1\n$2')
+      .replace(/\r\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
   // ---------------- Vocab Deck Tab ----------------
   function renderVocabTab() {
     const q = (ui.vocabSearch.value || '').trim().toLowerCase();
@@ -1120,23 +1141,27 @@ def double (n : Nat) : Nat :=
     ui.vocabList.textContent = '';
 
     if (!list.length) {
-      ui.vocabList.innerHTML = '<div class="lsb-empty">No saved terms yet.<br/>Highlight any word or symbol on the page and click <strong>+ Deck</strong>.</div>';
+      ui.vocabList.innerHTML = q
+        ? '<div class="lsb-empty">No saved terms match your filter.</div>'
+        : '<div class="lsb-empty">No saved terms yet.<br/>Highlight any concept or symbol on a page and click <strong>+ Deck</strong>.</div>';
       return;
     }
 
     for (const v of list) {
       const card = document.createElement('div');
-      card.className = 'lsb-item-card';
+      card.className = 'lsb-item-card lsb-vocab-card';
 
       const head = document.createElement('div');
       head.className = 'lsb-item-head';
       const title = document.createElement('strong');
+      title.className = 'lsb-vocab-title';
       title.textContent = v.term;
+
       const del = document.createElement('button');
       del.type = 'button';
-      del.className = 'lsb-icon-btn';
+      del.className = 'lsb-card-close-btn';
       del.innerHTML = ICONS.close;
-      del.title = 'Remove';
+      del.title = 'Remove from deck';
       del.addEventListener('click', async () => {
         state.vocab = state.vocab.filter((x) => x.id !== v.id);
         await saveGlobal('lsb_vocab', state.vocab);
@@ -1144,17 +1169,35 @@ def double (n : Nat) : Nat :=
       });
       head.append(title, del);
 
+      const summaryMd = sanitizeSavedSummary(v.summary);
       const body = document.createElement('div');
-      body.className = 'lsb-item-body';
-      body.textContent = v.summary || '—';
+      body.className = 'lsb-vocab-body';
+
+      const isLong = summaryMd.length > 340 || (summaryMd.match(/```/g) || []).length >= 4;
+      if (isLong) body.classList.add('is-clamped');
+
+      if (summaryMd && window.LSB_GENUI?.renderMessageInto) {
+        window.LSB_GENUI.renderMessageInto(body, summaryMd, {
+          onCopy: (txt) => {
+            copyToClipboard(txt);
+            showToast('Code copied');
+          },
+          onRunLean: (code) => runInSandbox(code)
+        });
+      } else {
+        body.textContent = summaryMd || 'No explanation saved yet.';
+      }
       card.append(head, body);
 
       if (v.analogy) {
         const an = document.createElement('div');
         an.className = 'lsb-item-analogy';
-        an.textContent = `Analogy: ${v.analogy}`;
+        an.textContent = v.analogy;
         card.appendChild(an);
       }
+
+      const foot = document.createElement('div');
+      foot.className = 'lsb-card-foot';
 
       if (v.pageUrl) {
         const link = document.createElement('a');
@@ -1162,10 +1205,42 @@ def double (n : Nat) : Nat :=
         link.href = v.pageUrl;
         link.target = '_blank';
         link.rel = 'noopener';
-        link.textContent = `From: ${v.pageTitle || v.pageUrl}`;
-        card.appendChild(link);
+        link.innerHTML = `<span>${window.LSB_GENUI.escapeHtml(v.pageTitle || v.pageUrl)}</span>${ICONS.arrowUpRight}`;
+        foot.appendChild(link);
+      } else {
+        foot.appendChild(document.createElement('span'));
       }
 
+      const footActs = document.createElement('div');
+      footActs.className = 'lsb-card-foot-acts';
+
+      if (isLong) {
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'lsb-expand-link';
+        toggleBtn.textContent = 'Expand';
+        toggleBtn.addEventListener('click', () => {
+          const clamped = body.classList.toggle('is-clamped');
+          toggleBtn.textContent = clamped ? 'Expand' : 'Collapse';
+        });
+        footActs.appendChild(toggleBtn);
+      }
+
+      if (summaryMd) {
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'lsb-card-mini-btn';
+        copyBtn.title = 'Copy explanation';
+        copyBtn.innerHTML = `${ICONS.copy}<span>Copy</span>`;
+        copyBtn.addEventListener('click', () => {
+          copyToClipboard(summaryMd);
+          showToast('Explanation copied');
+        });
+        footActs.appendChild(copyBtn);
+      }
+
+      foot.appendChild(footActs);
+      card.appendChild(foot);
       ui.vocabList.appendChild(card);
     }
   }
@@ -1189,63 +1264,114 @@ def double (n : Nat) : Nat :=
   function renderNotesTab() {
     const totalDone = Object.keys(state.completed).length;
     const pk = state.activePage.pageKey;
+    const pins = state.activePage.pins || [];
+    const highlights = state.activePage.highlights || [];
     ui.completeCb.disabled = !pk;
     ui.completeCb.checked = Boolean(pk && state.completed[pk]);
-    ui.progressMeta.textContent = `${totalDone} chapter${totalDone === 1 ? '' : 's'} completed · ${state.activePage.strokesCount} ink strokes on this page`;
+
+    const parts = [
+      `${totalDone} chapter${totalDone === 1 ? '' : 's'} done`,
+      `${highlights.length} highlight${highlights.length === 1 ? '' : 's'}`
+    ];
+    if (state.activePage.strokesCount > 0) {
+      parts.push(`${state.activePage.strokesCount} stroke${state.activePage.strokesCount === 1 ? '' : 's'}`);
+    }
+    ui.progressMeta.textContent = parts.join(' · ');
 
     ui.notesList.textContent = '';
 
-    const pins = state.activePage.pins || [];
-    const highlights = state.activePage.highlights || [];
     if (ui.clearAllHlBtn) {
       ui.clearAllHlBtn.style.display = highlights.length > 0 ? 'inline-flex' : 'none';
     }
 
     if (!pins.length && !highlights.length) {
-      ui.notesList.innerHTML = '<div class="lsb-empty">No sticky notes or highlights on this page yet.<br/>Press <strong>Alt + N</strong> on the page to drop a note, or highlight text to mark it.</div>';
+      ui.notesList.innerHTML = '<div class="lsb-empty">No sticky notes or highlights on this page yet.<br/>Press <strong>Alt + N</strong> to drop a note, or highlight text to mark it.</div>';
       return;
     }
 
     for (const pin of pins) {
       const card = document.createElement('div');
-      card.className = 'lsb-item-card clickable';
-      card.style.borderLeft = `2.5px solid ${pin.color || '#facc15'}`;
-      card.innerHTML = '<div class="lsb-item-head"><strong>Sticky Note</strong></div>';
+      card.className = 'lsb-item-card lsb-note-card clickable';
+
+      const head = document.createElement('div');
+      head.className = 'lsb-item-head';
+      const badge = document.createElement('span');
+      badge.className = 'lsb-note-badge badge-pin';
+      badge.innerHTML = `${ICONS.pin}<span>Sticky Note</span>`;
+      const jump = document.createElement('span');
+      jump.className = 'lsb-note-jump';
+      jump.innerHTML = `<span>Jump</span>${ICONS.arrowUpRight}`;
+      head.append(badge, jump);
+
       const body = document.createElement('div');
-      body.className = 'lsb-item-body';
+      body.className = 'lsb-note-quote';
       body.textContent = pin.text || '(Empty note)';
-      card.appendChild(body);
+      card.append(head, body);
+
       card.addEventListener('click', () => {
         sendToActivePage({ type: 'LSB_SCROLL_TO_PIN', pinId: pin.id });
       });
       ui.notesList.appendChild(card);
     }
 
-    const hlColors = { yellow: '#facc15', blue: '#38bdf8', coral: '#fb7185', mint: '#4ade80' };
-    const hlLabels = { yellow: 'Key Idea', blue: 'Revisit', coral: 'Revisit', mint: 'Mastered' };
+    const hlMeta = {
+      yellow: { label: 'Key Idea', cls: 'badge-yellow' },
+      blue: { label: 'Revisit', cls: 'badge-blue' },
+      coral: { label: 'Revisit', cls: 'badge-coral' },
+      mint: { label: 'Mastered', cls: 'badge-mint' }
+    };
+
     for (const hl of highlights) {
+      const meta = hlMeta[hl.color] || hlMeta.yellow;
       const card = document.createElement('div');
-      card.className = 'lsb-item-card clickable';
-      card.style.borderLeft = `2.5px solid ${hlColors[hl.color] || '#facc15'}`;
+      card.className = `lsb-item-card lsb-note-card clickable tone-${hl.color || 'yellow'}`;
 
       const head = document.createElement('div');
       head.className = 'lsb-item-head';
-      const lbl = document.createElement('strong');
-      lbl.textContent = hlLabels[hl.color] || 'Highlight';
+
+      const badge = document.createElement('span');
+      badge.className = `lsb-note-badge ${meta.cls}`;
+      badge.innerHTML = `<span class="lsb-note-dot" aria-hidden="true"></span><span>${meta.label}</span>`;
+
+      const rightActs = document.createElement('div');
+      rightActs.className = 'lsb-note-head-acts';
+      const jump = document.createElement('span');
+      jump.className = 'lsb-note-jump';
+      jump.innerHTML = `<span>Jump</span>${ICONS.arrowUpRight}`;
+
       const del = document.createElement('button');
       del.type = 'button';
-      del.className = 'lsb-icon-btn';
+      del.className = 'lsb-card-close-btn';
+      del.title = 'Remove highlight';
       del.innerHTML = ICONS.close;
       del.addEventListener('click', (e) => {
         e.stopPropagation();
         sendToActivePage({ type: 'LSB_REMOVE_HL', hlId: hl.id });
       });
-      head.append(lbl, del);
+      rightActs.append(jump, del);
+      head.append(badge, rightActs);
 
+      const displayQuote = formatHighlightDisplay(hl.quote);
       const body = document.createElement('div');
-      body.className = 'lsb-item-body';
-      body.textContent = `"${hl.quote}"`;
+      body.className = 'lsb-note-quote';
+      body.textContent = displayQuote;
+
+      const isLongQuote = displayQuote.length > 220 || displayQuote.split('\n').length > 4;
+      if (isLongQuote) body.classList.add('is-clamped');
       card.append(head, body);
+
+      if (isLongQuote) {
+        const moreBtn = document.createElement('button');
+        moreBtn.type = 'button';
+        moreBtn.className = 'lsb-expand-link lsb-note-more';
+        moreBtn.textContent = 'Show more';
+        moreBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const clamped = body.classList.toggle('is-clamped');
+          moreBtn.textContent = clamped ? 'Show more' : 'Show less';
+        });
+        card.appendChild(moreBtn);
+      }
 
       card.addEventListener('click', () => {
         sendToActivePage({ type: 'LSB_SCROLL_TO_HL', hlId: hl.id });
