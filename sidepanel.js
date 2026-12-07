@@ -1369,7 +1369,12 @@ def double (n : Nat) : Nat :=
       b.type = 'button';
       b.className = 'lsb-qm-chip';
       b.dataset.model = m;
-      b.textContent = m;
+      const dot = document.createElement('span');
+      dot.className = 'lsb-qm-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      const lbl = document.createElement('span');
+      lbl.textContent = m;
+      b.append(dot, lbl);
       b.addEventListener('click', () => {
         ui.setModel.value = m;
         syncQuickModelActive();
@@ -1405,7 +1410,10 @@ def double (n : Nat) : Nat :=
       b.type = 'button';
       b.className = 'lsb-lang-chip';
       b.dataset.lang = lang;
-      b.textContent = lang;
+      b.innerHTML = '<svg class="lsb-lang-chk" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      const lbl = document.createElement('span');
+      lbl.textContent = lang;
+      b.appendChild(lbl);
       b.addEventListener('click', () => {
         const list = parseLangList(ui.setLangs.value);
         const idx = list.findIndex((s) => s.toLowerCase() === lang.toLowerCase());

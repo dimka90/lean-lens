@@ -32,11 +32,11 @@
     pin: svgIcon('<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>', 15),
     eye: svgIcon('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 16),
     eyeOff: svgIcon('<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>', 16),
-    sparkles: svgIcon('<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>', 15),
-    panel: svgIcon('<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>', 15),
-    vocab: svgIcon('<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>', 14),
-    notes: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>', 14),
-    settings: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>', 14),
+    sparkles: svgIcon('<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" fill="currentColor" fill-opacity="0.14"/>', 15),
+    panel: svgIcon('<rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity="0.1"/><path d="M15 4v16"/>', 15),
+    vocab: svgIcon('<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" fill="currentColor" fill-opacity="0.12"/>', 14),
+    notes: svgIcon('<path d="M16 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h10l5-5V6a3 3 0 0 0-3-3z" fill="currentColor" fill-opacity="0.12"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/><path d="M8 9h7"/><path d="M8 13h4"/>', 14),
+    settings: svgIcon('<line x1="21" x2="14" y1="6" y2="6"/><line x1="10" x2="3" y1="6" y2="6"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="18" y2="18"/><line x1="12" x2="3" y1="18" y2="18"/><circle cx="12" cy="6" r="2" fill="currentColor" fill-opacity="0.2"/><circle cx="10" cy="12" r="2" fill="currentColor" fill-opacity="0.2"/><circle cx="14" cy="18" r="2" fill="currentColor" fill-opacity="0.2"/>', 14),
     close: svgIcon('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 14),
     expand: svgIcon('<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>', 14),
     shrink: svgIcon('<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>', 14),
@@ -49,7 +49,7 @@
     moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
     sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
     fileSm: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12),
-    play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
+    play: svgIcon('<rect x="3" y="4" width="18" height="16" rx="3.5" fill="currentColor" fill-opacity="0.12"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2z" fill="currentColor" stroke="none"/>', 15),
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
     layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13)
   };
@@ -2325,40 +2325,41 @@ def double (n : Nat) : Nat :=
     return `
       :host {
         color-scheme: dark;
-        --bg-base: #000000;
-        --bg-panel: #000000;
-        --bg-surface: #121212;
-        --bg-elevated: #1a1a1a;
-        --bg-hover: #222222;
+        --bg-base: #09090b;
+        --bg-panel: #0c0c10;
+        --bg-surface: #131318;
+        --bg-elevated: #1b1b22;
+        --bg-hover: #23232c;
         --border: rgba(255, 255, 255, 0.08);
-        --border-hover: rgba(255, 255, 255, 0.16);
-        --text-1: #f5f5f5;
-        --text-2: #a3a3a3;
-        --text-3: #737373;
-        --accent: #38bdf8;
-        --accent-soft: rgba(56, 189, 248, 0.14);
+        --border-hover: rgba(255, 255, 255, 0.15);
+        --text-1: #f4f4f5;
+        --text-2: #a1a1aa;
+        --text-3: #71717a;
+        --accent: #60a5fa;
+        --accent-soft: rgba(59, 130, 246, 0.16);
         --mono: "DejaVu Sans Mono", "Droid Sans Mono", "Cascadia Code", Consolas, monospace;
         --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
       }
 
       * {
         box-sizing: border-box;
         font-family: var(--sans);
-        scrollbar-width: auto;
-        scrollbar-color: rgba(255, 255, 255, 0.36) rgba(255, 255, 255, 0.04);
       }
 
-      /* Clearly visible, easy-to-grab dark scrollbars */
-      ::-webkit-scrollbar { width: 10px; height: 8px; }
-      ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.04); border-radius: 999px; }
+      /* Clean modern dark scrollbars (no legacy OS arrows) */
+      ::-webkit-scrollbar { width: 9px; height: 8px; }
+      ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+      ::-webkit-scrollbar-track { background: transparent; }
       ::-webkit-scrollbar-corner { background: transparent; }
       ::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, 0.36);
+        background: rgba(255, 255, 255, 0.3);
         border: 2px solid transparent;
         background-clip: content-box;
         border-radius: 999px;
       }
-      ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.58); background-clip: content-box; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.52); background-clip: content-box; }
 
       .lsb-capture { position: fixed; inset: 0; pointer-events: none; z-index: 1; touch-action: none; }
       .lsb-capture.active { pointer-events: auto; cursor: crosshair; }
@@ -2373,16 +2374,16 @@ def double (n : Nat) : Nat :=
       }
       .lsb-dock, .lsb-draw-subbar {
         pointer-events: auto;
-        background: rgba(10, 10, 10, 0.92);
-        backdrop-filter: blur(14px);
-        border: 1px solid var(--border-hover);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-        border-radius: 12px;
-        padding: 4px 5px;
-        display: flex; align-items: center; gap: 2px;
+        background: linear-gradient(180deg, rgba(20, 20, 26, 0.94) 0%, rgba(13, 13, 17, 0.96) 100%);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        border-radius: 14px;
+        padding: 5px 6px;
+        display: flex; align-items: center; gap: 3px;
       }
       .lsb-dock-sep {
-        width: 1px; height: 18px; background: var(--border); margin: 0 3px;
+        width: 1px; height: 18px; background: rgba(255, 255, 255, 0.09); margin: 0 3px;
       }
       .lsb-draw-subbar {
         padding: 5px 8px; gap: 8px;
@@ -2396,21 +2397,29 @@ def double (n : Nat) : Nat :=
       .lsb-sub-group:last-child { padding-right: 0; border-right: none; }
 
       .lsb-dock-btn, .lsb-sub-btn {
-        width: 34px; height: 34px; border-radius: 8px; border: 1px solid transparent;
+        width: 34px; height: 34px; border-radius: 9px; border: 1px solid transparent;
         background: transparent; color: var(--text-2);
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
-        transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
       }
       .lsb-sub-btn { width: 28px; height: 28px; border-radius: 7px; }
-      .lsb-dock-btn:hover, .lsb-sub-btn:hover { background: var(--bg-hover); color: var(--text-1); }
+      .lsb-dock-btn:hover, .lsb-sub-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+      .lsb-dock-btn:active, .lsb-sub-btn:active { transform: scale(0.95); }
       .lsb-dock-btn.active, .lsb-sub-btn.active {
-        background: var(--accent-soft); color: var(--accent);
-        border-color: rgba(56, 189, 248, 0.35);
+        background: linear-gradient(180deg, rgba(59, 130, 246, 0.22) 0%, rgba(59, 130, 246, 0.11) 100%);
+        color: #93c5fd;
+        border-color: rgba(96, 165, 250, 0.42);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
       }
-      .lsb-dock-ai { color: var(--text-1); background: rgba(255, 255, 255, 0.06); }
-      .lsb-dock-ai:hover { background: rgba(255, 255, 255, 0.12); }
+      .lsb-dock-ai {
+        color: #ffffff;
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        border-color: rgba(96, 165, 250, 0.45);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(37, 99, 235, 0.32);
+      }
+      .lsb-dock-ai:hover { filter: brightness(1.08); background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); }
       .lsb-dock-run { color: var(--text-2); }
-      .lsb-dock-run:hover { background: var(--bg-hover); color: var(--text-1); }
+      .lsb-dock-run:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
       .lsb-sub-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
       .lsb-color-dot {
@@ -2422,35 +2431,42 @@ def double (n : Nat) : Nat :=
 
       .lsb-size-btn {
         background: transparent; border: 1px solid var(--border);
-        color: var(--text-2); border-radius: 6px; font-size: 11px; font-weight: 600;
+        color: var(--text-2); border-radius: 7px; font-size: 11px; font-weight: 600;
         width: 24px; height: 24px; cursor: pointer;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
       }
       .lsb-size-btn:hover { border-color: var(--border-hover); color: var(--text-1); }
-      .lsb-size-btn.active { background: var(--text-1); color: #09090b; border-color: var(--text-1); }
+      .lsb-size-btn.active {
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        color: #ffffff; border-color: rgba(96, 165, 250, 0.5);
+      }
 
       /* Highlight Popover */
       .lsb-popover {
         position: fixed; pointer-events: auto; z-index: 30;
         flex-direction: column;
-        background: var(--bg-panel); color: var(--text-1);
-        border: 1px solid var(--border-hover);
-        border-radius: 12px;
-        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.03) inset;
+        background: #0c0c10; color: var(--text-1);
+        border: 1px solid rgba(255, 255, 255, 0.11);
+        border-radius: 14px;
+        box-shadow: 0 26px 68px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
         overflow: hidden;
       }
       .lsb-pop-head {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
-        padding: 9px 12px; background: var(--bg-surface);
-        border-bottom: 1px solid var(--border);
+        padding: 10px 12px;
+        background: linear-gradient(180deg, #16161d 0%, #111116 100%);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.075);
         cursor: grab; user-select: none;
       }
       .lsb-pop-head:active { cursor: grabbing; }
       .lsb-pop-term-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
       .lsb-pop-glyph {
-        width: 20px; height: 20px; border-radius: 5px;
-        background: rgba(255,255,255,0.08); border: 1px solid var(--border-hover);
-        color: var(--text-1); font-size: 12px; font-weight: 700;
+        width: 22px; height: 22px; border-radius: 7px;
+        background: linear-gradient(180deg, rgba(59, 130, 246, 0.22) 0%, rgba(59, 130, 246, 0.1) 100%);
+        border: 1px solid rgba(96, 165, 250, 0.35);
+        color: #93c5fd; font-size: 12.5px; font-weight: 700;
         display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
       }
       .lsb-pop-term {
         font-size: 12.5px; font-weight: 600; color: var(--text-1);
@@ -2479,13 +2495,16 @@ def double (n : Nat) : Nat :=
       .lsb-hl-swatch.active { outline: 1.5px solid #ffffff; outline-offset: 1.5px; }
 
       .lsb-icon-btn {
-        background: transparent; color: var(--text-2);
-        border: 1px solid var(--border);
-        border-radius: 6px; padding: 4px 7px; font-size: 11.5px; font-weight: 500;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+        color: var(--text-2);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        border-radius: 8px; padding: 4.5px 8px; font-size: 11.5px; font-weight: 500;
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-        transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
       }
-      .lsb-icon-btn:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-hover); }
+      .lsb-icon-btn:hover { background: var(--bg-hover); color: #ffffff; border-color: rgba(255, 255, 255, 0.18); }
+      .lsb-icon-btn:active { transform: scale(0.96); }
 
       .lsb-pop-body {
         padding: 12px 10px 12px 12px; margin-right: 4px;
@@ -2540,12 +2559,18 @@ def double (n : Nat) : Nat :=
 
       .lsb-pop-chips { display: flex; flex-wrap: wrap; gap: 6px; }
       .lsb-chip {
-        background: var(--bg-surface); color: var(--text-1);
-        border: 1px solid var(--border);
-        border-radius: 7px; padding: 5px 10px; font-size: 12px; font-weight: 500; cursor: pointer;
-        transition: background 0.12s ease, border-color 0.12s ease;
+        background: linear-gradient(180deg, #1b1b22 0%, #14141a 100%);
+        color: #e4e4e7;
+        border: 1px solid rgba(255, 255, 255, 0.095);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
+        border-radius: 8px; padding: 5.5px 11px; font-size: 12px; font-weight: 500; cursor: pointer;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
       }
-      .lsb-chip:hover { background: var(--bg-hover); border-color: var(--border-hover); }
+      .lsb-chip:hover {
+        background: linear-gradient(180deg, #25252f 0%, #1c1c25 100%);
+        border-color: rgba(96, 165, 250, 0.36); color: #ffffff;
+      }
+      .lsb-chip:active { transform: scale(0.97); }
 
       /* Chat Thread */
       .lsb-pop-chat, .lsb-drawer-chat { display: flex; flex-direction: column; gap: 16px; }
@@ -2568,16 +2593,20 @@ def double (n : Nat) : Nat :=
         display: flex; gap: 6px; margin-top: 10px;
       }
       .lsb-mini-act {
-        background: transparent; color: var(--text-2);
-        border: 1px solid var(--border); border-radius: 999px;
-        padding: 4px 10px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.015) 100%);
+        color: var(--text-2);
+        border: 1px solid rgba(255, 255, 255, 0.085);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        border-radius: 999px;
+        padding: 4.5px 11px; font-size: 11.5px; font-weight: 500; cursor: pointer;
         display: inline-flex; align-items: center; gap: 5px;
-        transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
       }
-      .lsb-mini-act:hover { background: var(--bg-hover); color: var(--text-1); border-color: var(--border-hover); }
-      .lsb-mini-act.active { background: var(--bg-elevated); color: var(--text-1); border-color: var(--border-hover); }
+      .lsb-mini-act:hover { background: var(--bg-hover); color: #ffffff; border-color: var(--border-hover); }
+      .lsb-mini-act:active { transform: scale(0.97); }
+      .lsb-mini-act.active { background: var(--accent-soft); color: #eff6ff; border-color: rgba(96, 165, 250, 0.42); }
 
-      /* ChatGPT-Style Rounded Pill Composer */
+      /* Modern Rounded Pill Composer */
       .lsb-pop-foot, .lsb-drawer-form {
         display: flex; padding: 10px 12px 12px 12px;
         background: var(--bg-panel);
@@ -2585,16 +2614,17 @@ def double (n : Nat) : Nat :=
       .lsb-pop-foot { border-top: 1px solid var(--border); padding: 9px 10px; }
       .lsb-composer-pill {
         display: flex; align-items: center; gap: 8px; width: 100%;
-        background: #1b1b1b;
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: #14141a;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 999px;
         padding: 5px 6px 5px 16px;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
-        transition: border-color 0.15s ease, background 0.15s ease;
+        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 18px rgba(0, 0, 0, 0.35);
+        transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
       }
       .lsb-composer-pill:focus-within {
-        border-color: rgba(255, 255, 255, 0.28);
-        background: #202020;
+        border-color: rgba(96, 165, 250, 0.52);
+        background: #17171f;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
       }
       .lsb-pop-input, .lsb-drawer-input {
         flex: 1; background: transparent; color: var(--text-1);
@@ -2606,16 +2636,20 @@ def double (n : Nat) : Nat :=
         padding: 7px 13px; font-size: 12.8px; outline: none;
         transition: border-color 0.14s ease;
       }
-      .lsb-search-input:focus { border-color: rgba(255, 255, 255, 0.3); }
+      .lsb-search-input:focus { border-color: rgba(96, 165, 250, 0.5); }
       .lsb-pop-input::placeholder, .lsb-drawer-input::placeholder, .lsb-search-input::placeholder { color: var(--text-3); }
       .lsb-send-btn {
-        background: #ffffff; color: #000000;
-        border: none; border-radius: 50%; width: 32px; height: 32px;
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        color: #ffffff;
+        border: 1px solid rgba(96, 165, 250, 0.45);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(37, 99, 235, 0.32);
+        border-radius: 50%; width: 32px; height: 32px;
         display: inline-flex; align-items: center; justify-content: center;
         cursor: pointer; flex-shrink: 0;
-        transition: transform 0.12s ease, opacity 0.12s ease;
+        transition: transform 0.12s ease, filter 0.14s ease;
       }
-      .lsb-send-btn:hover { opacity: 0.88; transform: scale(1.03); }
+      .lsb-send-btn:hover { filter: brightness(1.08); transform: scale(1.03); }
+      .lsb-send-btn:active { transform: scale(0.96); }
 
       .lsb-pop-links {
         display: flex; align-items: center; justify-content: space-between;
@@ -2777,18 +2811,25 @@ def double (n : Nat) : Nat :=
       }
       .lsb-genui-text-input:focus { border-color: var(--accent); }
       .lsb-genui-primary-btn {
-        background: var(--text-1); color: #09090b;
-        border: none; border-radius: 7px; padding: 6px 12px;
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        color: #ffffff;
+        border: 1px solid rgba(96, 165, 250, 0.45);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 8px rgba(37, 99, 235, 0.28);
+        border-radius: 8px; padding: 6px 13px;
         font-size: 12px; font-weight: 600; cursor: pointer;
-        transition: opacity 0.12s ease;
+        transition: filter 0.14s ease, transform 0.1s ease;
       }
-      .lsb-genui-primary-btn:hover:not(:disabled) { opacity: 0.88; }
+      .lsb-genui-primary-btn:hover:not(:disabled) { filter: brightness(1.08); }
+      .lsb-genui-primary-btn:active:not(:disabled) { transform: scale(0.98); }
       .lsb-genui-primary-btn:disabled { opacity: 0.4; cursor: not-allowed; }
       .lsb-genui-mini-btn {
-        background: var(--bg-panel); color: var(--text-2); border: 1px solid var(--border-hover);
-        border-radius: 7px; padding: 5px 10px; font-size: 11.8px; font-weight: 500; cursor: pointer;
+        background: linear-gradient(180deg, #1d1d24 0%, #15151b 100%);
+        color: #d4d4d8; border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        border-radius: 8px; padding: 5px 11px; font-size: 11.8px; font-weight: 500; cursor: pointer;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
       }
-      .lsb-genui-mini-btn:hover:not(:disabled) { color: var(--text-1); background: var(--bg-hover); }
+      .lsb-genui-mini-btn:hover:not(:disabled) { color: #ffffff; background: #23232c; border-color: rgba(255, 255, 255, 0.16); }
       .lsb-genui-mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
       /* Compare tabs */
@@ -2828,7 +2869,9 @@ def double (n : Nat) : Nat :=
       .lsb-step-pill:hover { color: var(--text-1); border-color: var(--border-hover); background: var(--bg-hover); }
       .lsb-step-pill.done { color: var(--text-2); border-color: rgba(255,255,255,0.14); }
       .lsb-step-pill.active {
-        background: var(--text-1); color: #09090b; border-color: var(--text-1);
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        color: #ffffff; border-color: rgba(96, 165, 250, 0.5);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
       }
 
       .lsb-genui-step-label {
@@ -2871,7 +2914,11 @@ def double (n : Nat) : Nat :=
         font-size: 12.8px; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease;
       }
       .lsb-genui-quiz-opt:hover { border-color: rgba(255,255,255,0.34); background: var(--bg-hover); }
-      .lsb-genui-quiz-opt.selected { border-color: var(--text-1); background: #262626; color: #ffffff; font-weight: 500; }
+      .lsb-genui-quiz-opt.selected {
+        border-color: rgba(96, 165, 250, 0.52);
+        background: rgba(59, 130, 246, 0.15);
+        color: #eff6ff; font-weight: 500;
+      }
       .lsb-genui-quiz-opt.correct { background: rgba(34,197,94,0.14); border-color: #22c55e; color: #dcfce7; }
       .lsb-genui-quiz-opt.wrong { background: rgba(244,63,94,0.14); border-color: #f43f5e; color: #ffe4e6; }
       .lsb-genui-quiz-actions { margin-top: 9px; display: flex; align-items: center; gap: 8px; }

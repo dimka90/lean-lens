@@ -7,59 +7,92 @@
   <style>
     * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
-      margin: 0; width: 324px; background: #000000; color: #f5f5f5;
+      margin: 0; width: 330px; background: #09090b; color: #f4f4f5;
       padding: 14px; font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
     .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .brand { display: flex; align-items: center; gap: 9px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
     .glyph {
-      width: 28px; height: 28px; border-radius: 7px;
-      background: #141414; border: 1px solid rgba(255,255,255,0.14);
-      color: #f5f5f5; font-size: 15px; font-weight: 700;
+      width: 30px; height: 30px; border-radius: 9px;
+      background: linear-gradient(180deg, rgba(59, 130, 246, 0.24) 0%, rgba(37, 99, 235, 0.12) 100%);
+      border: 1px solid rgba(96, 165, 250, 0.38);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      color: #93c5fd; font-size: 15.5px; font-weight: 700;
       display: flex; align-items: center; justify-content: center;
     }
-    .title { font-weight: 600; font-size: 14px; color: #f5f5f5; letter-spacing: -0.01em; }
-    .sub { font-size: 11px; color: #737373; }
+    .title { font-weight: 600; font-size: 14px; color: #f4f4f5; letter-spacing: -0.015em; }
+    .sub { font-size: 11px; color: #71717a; }
     .status {
-      font-size: 10.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-      background: rgba(255,255,255,0.06); color: #a3a3a3; border: 1px solid rgba(255,255,255,0.08);
+      font-size: 10.6px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255,255,255,0.05); color: #a1a1aa; border: 1px solid rgba(255,255,255,0.09);
     }
-    .status.on { background: rgba(34,197,94,0.14); color: #4ade80; border-color: rgba(34,197,94,0.3); }
+    .status.on { background: rgba(34,197,94,0.14); color: #4ade80; border-color: rgba(34,197,94,0.32); }
 
     .card {
-      background: #0e0e0e; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
-      padding: 10px; margin-bottom: 10px;
+      background: linear-gradient(180deg, #131318 0%, #0f0f13 100%);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 4px 14px rgba(0,0,0,0.32);
+      border-radius: 13px;
+      padding: 11px 12px; margin-bottom: 10px;
     }
-    .card-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #737373; margin-bottom: 8px; }
+    .card-title { font-size: 11.5px; font-weight: 600; letter-spacing: -0.01em; color: #a1a1aa; margin-bottom: 9px; }
 
     .primary-btn {
-      width: 100%; background: #ffffff; color: #000000;
-      font-weight: 600; border: none; border-radius: 999px;
-      padding: 8px 12px; font-size: 12.5px; cursor: pointer;
+      width: 100%;
+      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+      color: #ffffff; border: 1px solid rgba(96, 165, 250, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 2px 10px rgba(37,99,235,0.3);
+      font-weight: 600; border-radius: 10px;
+      padding: 9px 12px; font-size: 12.5px; cursor: pointer;
+      transition: filter 0.14s ease, transform 0.1s ease;
     }
-    .primary-btn:hover { opacity: 0.9; }
+    .primary-btn:hover { filter: brightness(1.08); }
+    .primary-btn:active { transform: scale(0.985); }
     .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    .theme-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .theme-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .pill-btn {
-      background: #000000; color: #a3a3a3; border: 1px solid rgba(255,255,255,0.09);
-      border-radius: 999px; padding: 7px 6px; font-size: 12px; font-weight: 500; cursor: pointer;
-      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%);
+      color: #d4d4d8; border: 1px solid rgba(255,255,255,0.09);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+      border-radius: 9px; padding: 7.5px 10px; font-size: 12px; font-weight: 500; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
     }
-    .pill-btn:hover { border-color: rgba(255,255,255,0.22); color: #f5f5f5; background: #1a1a1a; }
-    .pill-btn.active { background: #1e1e1e; border-color: rgba(255,255,255,0.38); color: #f5f5f5; font-weight: 600; }
+    .pill-btn svg { flex-shrink: 0; color: #a1a1aa; transition: color 0.14s ease; }
+    .pill-btn:hover svg { color: #e4e4e7; }
+    .pill-btn.active svg { color: #60a5fa; }
+    .pill-btn:hover {
+      border-color: rgba(255,255,255,0.18); color: #ffffff;
+      background: linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.04) 100%);
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn.active {
+      background: linear-gradient(180deg, rgba(59,130,246,0.22) 0%, rgba(59,130,246,0.11) 100%);
+      border-color: rgba(96,165,250,0.48); color: #eff6ff; font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+    }
 
     .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
-    .stat-box { background: #000000; border: 1px solid rgba(255,255,255,0.07); border-radius: 8px; padding: 7px 4px; }
-    .stat-num { font-size: 16px; font-weight: 600; color: #f5f5f5; font-variant-numeric: tabular-nums; }
-    .stat-lbl { font-size: 10.5px; color: #737373; margin-top: 2px; }
+    .stat-box {
+      background: #0a0a0d; border: 1px solid rgba(255,255,255,0.075);
+      box-shadow: inset 0 1px 2px rgba(0,0,0,0.45);
+      border-radius: 9px; padding: 8px 4px;
+    }
+    .stat-num { font-size: 16px; font-weight: 600; color: #f4f4f5; font-variant-numeric: tabular-nums; }
+    .stat-lbl { font-size: 10.5px; color: #71717a; margin-top: 2px; }
 
-    .shortcuts { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #a3a3a3; }
+    .shortcuts { display: flex; flex-direction: column; gap: 6px; font-size: 11.6px; color: #a1a1aa; }
     .sc-row { display: flex; justify-content: space-between; align-items: center; }
     kbd {
-      background: #000000; border: 1px solid rgba(255,255,255,0.12); border-radius: 5px;
-      padding: 1px 6px; font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; color: #e5e5e5;
+      background: linear-gradient(180deg, #1b1b22 0%, #121217 100%);
+      border: 1px solid rgba(255,255,255,0.11);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 1px 2px rgba(0,0,0,0.4);
+      border-radius: 6px; padding: 1.5px 6.5px; font-size: 10.5px;
+      font-family: ui-monospace, Menlo, monospace; color: #e4e4e7;
     }
     .msg { font-size: 11.5px; color: #a1a1aa; margin-top: 6px; min-height: 15px; }
     .msg.err { color: #fb7185; }
@@ -87,9 +120,18 @@
     <div class="card">
       <div class="card-title">Reading Theme</div>
       <div class="theme-row">
-        <button class="pill-btn" data-theme="dark">Dark</button>
-        <button class="pill-btn" data-theme="sepia">Sepia</button>
-        <button class="pill-btn" data-theme="light">Light</button>
+        <button class="pill-btn" data-theme="dark">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span>Dark</span>
+        </button>
+        <button class="pill-btn" data-theme="sepia">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+          <span>Sepia</span>
+        </button>
+        <button class="pill-btn" data-theme="light">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span>Light</span>
+        </button>
       </div>
     </div>
   </div>
@@ -97,11 +139,26 @@
   <div class="card">
     <div class="card-title">Side Panel</div>
     <div class="action-grid">
-      <button class="pill-btn" data-open="ai">AI Tutor</button>
-      <button class="pill-btn" data-open="sandbox">Run Sandbox</button>
-      <button class="pill-btn" data-open="vocab">Vocab Deck</button>
-      <button class="pill-btn" data-open="notes">Page Notes</button>
-      <button class="pill-btn" data-open="settings" style="grid-column: 1 / -1;">AI Settings</button>
+      <button class="pill-btn" data-open="ai">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+        <span>AI Tutor</span>
+      </button>
+      <button class="pill-btn" data-open="sandbox">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2z" fill="currentColor" stroke="none"/></svg>
+        <span>Run Sandbox</span>
+      </button>
+      <button class="pill-btn" data-open="vocab">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
+        <span>Vocab Deck</span>
+      </button>
+      <button class="pill-btn" data-open="notes">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h10l5-5V6a3 3 0 0 0-3-3z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/><path d="M8 9h7"/><path d="M8 13h4"/></svg>
+        <span>Page Notes</span>
+      </button>
+      <button class="pill-btn" data-open="settings" style="grid-column: 1 / -1;">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="6" y2="6"/><line x1="10" x2="3" y1="6" y2="6"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="18" y2="18"/><line x1="12" x2="3" y1="18" y2="18"/><circle cx="12" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
+        <span>AI Settings</span>
+      </button>
     </div>
   </div>
 
