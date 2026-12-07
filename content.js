@@ -1505,13 +1505,13 @@ def double (n : Nat) : Nat :=
         term.length >= 240 ||
         /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
       if (isBig) {
-        return `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and concrete values right away, never splitting one function into broken fragments or placeholder stubs):\n\n${term}`;
+        return `Explain this highlighted section in smooth, unhurried conversational sentences (1 short thought per line, never stiff textbook paraphrasing). Start with the core idea and why it matters, keep any small function intact in one complete runnable block (no unrelated extras like deriving Repr), and trace concrete values:\n\n${term}`;
       }
-      return `Explain this highlighted text clearly and naturally in 3–4 short sentences (covering both what it means and why it works that way, no essay or bullet wall), plus one complete runnable Lean 4 example if helpful:\n\n${term}`;
+      return `Explain this highlighted text in 3–4 smooth, conversational sentences (show why it exists rather than just rewording the book, no bullet wall), followed by one ultra-simple complete Lean 4 example (no unrelated extras like deriving Repr or .mk) with 2 concrete inputs:\n\n${term}`;
     }
 
     function buildDeepDivePrompt(term) {
-      return `Give me a thorough, patient deep-dive explanation of this highlighted text in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and output, never splitting a single function into broken stubs). Unpack every key word, symbol, and math intuition behind it, show why it matters in Lean 4, include a compact diagram if it helps, and end with one quick check:\n\n${term}`;
+      return `Teach me this highlighted text slowly from first principles in smooth, airy 1-sentence steps: start with a 1-line > central idea callout, anchor in basic types, show the problem/repetition first so I feel why we need it, introduce the simplest 2–4 line Lean solution (zero unrelated extras), zoom into each piece calmly, and show concrete substitution with 2 inputs:\n\n${term}`;
     }
 
     pop.querySelectorAll('.lsb-chip').forEach((chip) => {
@@ -1644,8 +1644,8 @@ def double (n : Nat) : Nat :=
         selectedText.length >= 240 ||
         /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(selectedText);
       const autoPrompt = isBig
-        ? `Walk me through everything in this highlighted section in small interleaved steps (1–2 short sentences, then a complete runnable Lean 4 example and concrete values right away, never splitting one function into broken fragments or placeholder stubs):\n\n${selectedText}`
-        : `Explain this highlighted text clearly and naturally in 3–4 short sentences (covering both what it means and why it works that way, no essay or bullet wall), plus one complete runnable Lean 4 example if helpful:\n\n${selectedText}`;
+        ? `Explain this highlighted section in smooth, unhurried conversational sentences (1 short thought per line, never stiff textbook paraphrasing). Start with the core idea and why it matters, keep any small function intact in one complete runnable block (no unrelated extras like deriving Repr), and trace concrete values:\n\n${selectedText}`
+        : `Explain this highlighted text in 3–4 smooth, conversational sentences (show why it exists rather than just rewording the book, no bullet wall), followed by one ultra-simple complete Lean 4 example (no unrelated extras like deriving Repr or .mk) with 2 concrete inputs:\n\n${selectedText}`;
       sendPopoverAiMessage(autoPrompt, 'Auto-explain');
     }
   }
@@ -1735,7 +1735,7 @@ def double (n : Nat) : Nat :=
       onGoDeeper: () => {
         const term = state.popover.selectedText;
         sendPopoverAiMessage(
-          `Go deeper on this highlighted text in small interleaved steps (1–2 short sentences, then a tiny concrete Lean 4 example and output, then the next piece). Unpack every word, symbol, and math intuition in full detail, include a compact diagram if helpful, and end with one quick check:\n\n${term}`,
+          `Teach me this highlighted text slowly from first principles in smooth, airy 1-sentence steps: start with a 1-line > central idea callout, anchor in basic types, show the problem/repetition first so I feel why we need it, introduce the simplest 2–4 line Lean solution (zero unrelated extras), zoom into each piece calmly, and show concrete substitution with 2 inputs:\n\n${term}`,
           'Go deeper',
           { depth: 'deep' }
         );
@@ -2622,16 +2622,16 @@ def double (n : Nat) : Nat :=
       .lsb-ext-link:hover, .lsb-ext-btn:hover { color: var(--text-1); }
 
       /* Markdown Typography */
-      .lsb-md-p { margin: 0 0 9px 0; }
+      .lsb-md-p { margin: 0 0 11px 0; line-height: 1.66; }
       .lsb-md-p:last-child { margin-bottom: 0; }
-      .lsb-md-h { margin: 14px 0 6px 0; color: var(--text-1); font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+      .lsb-md-h { margin: 18px 0 8px 0; color: var(--text-1); font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
       .lsb-md-h:first-child { margin-top: 0; }
-      .lsb-md-hr { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
-      .lsb-md-list { margin: 4px 0 10px 0; padding-left: 18px; }
-      .lsb-md-list li { margin-bottom: 4px; }
+      .lsb-md-hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+      .lsb-md-list { margin: 4px 0 12px 0; padding-left: 18px; }
+      .lsb-md-list li { margin-bottom: 5px; line-height: 1.6; }
       .lsb-md-quote {
-        margin: 8px 0; padding: 7px 11px; border-left: 2px solid var(--accent);
-        background: rgba(255,255,255,0.03); border-radius: 0 6px 6px 0; color: #d4d4d8;
+        margin: 10px 0 12px 0; padding: 9px 13px; border-left: 2px solid rgba(255, 255, 255, 0.45);
+        background: rgba(255, 255, 255, 0.03); border-radius: 0 7px 7px 0; color: #f4f4f5; line-height: 1.6;
       }
       .lsb-inline-code {
         font-family: var(--mono);
