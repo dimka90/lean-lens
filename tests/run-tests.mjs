@@ -389,4 +389,19 @@ test('Simple / Deep default explanation mode is wired across Setup, Content, and
   }
 });
 
+test('Power Off / Pause and Resume controls are wired across Popup, Content, Side Panel, and Theme CSS', () => {
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');
+  assert.ok(popupHtml.includes('id="powerSwitch"'));
+  assert.ok(popupHtml.includes('id="resumeBtn"'));
+  const popupJs = fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8');
+  assert.ok(popupJs.includes('lsb_paused'));
+  const contentJs = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
+  assert.ok(contentJs.includes('applyPausedState'));
+  assert.ok(contentJs.includes('lsb-dock-power'));
+  const sidepanelJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  assert.ok(sidepanelJs.includes('changes.lsb_paused'));
+  const darkCss = fs.readFileSync(path.join(ROOT, 'dark-theme.css'), 'utf8');
+  assert.ok(darkCss.includes('html[data-lsb-paused="1"]'));
+});
+
 console.log(`\nAll ${passed} tests passed!`);

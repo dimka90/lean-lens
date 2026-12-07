@@ -5,8 +5,12 @@
   'use strict';
 
   const statusBadge = document.getElementById('statusBadge');
+  const powerSwitch = document.getElementById('powerSwitch');
+  const pausedCard = document.getElementById('pausedCard');
+  const resumeBtn = document.getElementById('resumeBtn');
   const activateCard = document.getElementById('activateCard');
   const controlsWrap = document.getElementById('controlsWrap');
+  const sidePanelCard = document.getElementById('sidePanelCard');
   const enableBtn = document.getElementById('enableBtn');
   const enableMsg = document.getElementById('enableMsg');
   const statChapters = document.getElementById('statChapters');
@@ -14,6 +18,7 @@
   const statPage = document.getElementById('statPage');
 
   let activeTab = null;
+  let isPaused = false;
 
   async function getCurrentTab() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -27,7 +32,9 @@
   }
 
   async function loadGlobalStats() {
-    const data = await chrome.storage.local.get(['lsb_completed', 'lsb_vocab', 'lsb_theme']);
+    const data = await chrome.storage.local.get(['lsb_completed', 'lsb_vocab', 'lsb_theme', 'lsb_paused']);
+    isPaused = Boolean(data.lsb_paused);
+    if (powerSwitch) powerSwitch.checked = !isPaused;
     statChapters.textContent = String(Object.keys(data.lsb_completed || {}).length);
     statVocab.textContent = String((data.lsb_vocab || []).length);
     setThemeButtons(data.lsb_theme || 'dark');
@@ -36,19 +43,47 @@
   function pingTab(tabId) {
     return new Promise((resolve) => {
       chrome.tabs.sendMessage(tabId, { type: 'LSB_PING' }, (res) => {
-        if (chrome.runtime.lastError || !res?.active) resolve(null);
+        if (chrome.runtime.lastError || !res) resolve(null);
         else resolve(res);
       });
     });
   }
 
+  async function setPaused(nextPaused) {
+    isPaused = Boolean(nextPaused);
+    if (powerSwitch) powerSwitch.checked = !isPaused;
+    await chrome.storage.local.set({ lsb_paused: isPaused });
+    if (activeTab?.id) {
+      chrome.tabs.sendMessage(activeTab.id, { type: 'LSB_SET_PAUSED', paused: isPaused }, () => {
+        void chrome.runtime.lastError;
+      });
+    }
+    await refresh();
+  }
+
   async function refresh() {
     await loadGlobalStats();
     activeTab = await getCurrentTab();
+
+    if (isPaused) {
+      statusBadge.textContent = 'Off';
+      statusBadge.classList.remove('on');
+      statusBadge.classList.add('off');
+      if (pausedCard) pausedCard.style.display = 'block';
+      activateCard.style.display = 'none';
+      controlsWrap.style.display = 'none';
+      if (sidePanelCard) sidePanelCard.style.display = 'none';
+      return;
+    }
+
+    if (pausedCard) pausedCard.style.display = 'none';
+    if (sidePanelCard) sidePanelCard.style.display = 'block';
+    statusBadge.classList.remove('off');
+
     if (!activeTab?.id) return;
 
     const info = await pingTab(activeTab.id);
-    if (info) {
+    if (info && info.active) {
       statusBadge.textContent = 'Active';
       statusBadge.classList.add('on');
       activateCard.style.display = 'none';
@@ -68,6 +103,18 @@
         enableMsg.textContent = 'Chrome restricts extensions on internal browser pages.';
       }
     }
+  }
+
+  if (powerSwitch) {
+    powerSwitch.addEventListener('change', () => {
+      setPaused(!powerSwitch.checked);
+    });
+  }
+
+  if (resumeBtn) {
+    resumeBtn.addEventListener('click', () => {
+      setPaused(false);
+    });
   }
 
   enableBtn.addEventListener('click', () => {

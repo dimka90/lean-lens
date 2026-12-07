@@ -705,6 +705,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'INJECT_TAB') {
+    chrome.storage.local.set({ lsb_paused: false }).catch(() => {});
     injectIntoTab(msg.tabId)
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, message: err?.message || String(err) }));

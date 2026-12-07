@@ -51,7 +51,8 @@
     fileSm: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12),
     play: svgIcon('<rect x="3" y="4" width="18" height="16" rx="3.5" fill="currentColor" fill-opacity="0.12"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2z" fill="currentColor" stroke="none"/>', 15),
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
-    layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13)
+    layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13),
+    power: svgIcon('<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>', 15)
   };
 
   const DEFAULT_SANDBOX_CODE = `-- Lean 4 Live Sandbox (powered by live.lean-lang.org)
@@ -125,6 +126,7 @@ def double (n : Nat) : Nat :=
 
   // ---------------- Application State ----------------
   const state = {
+    paused: false,
     theme: 'dark',
     mode: 'read', // 'read' | 'draw' | 'pin'
     tool: 'pen',  // 'pen' | 'highlighter' | 'arrow' | 'box' | 'eraser'
@@ -225,6 +227,7 @@ def double (n : Nat) : Nat :=
 
   async function loadAllState() {
     const data = await chrome.storage.local.get([
+      'lsb_paused',
       'lsb_theme',
       'lsb_settings',
       'lsb_vocab',
@@ -232,6 +235,7 @@ def double (n : Nat) : Nat :=
       'lsb_popover_width',
       PAGE_STORAGE_KEY
     ]);
+    state.paused = Boolean(data.lsb_paused);
     state.theme = data.lsb_theme || 'dark';
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     if (state.settings.analogyLanguages === 'Go, TypeScript, Solidity') {
@@ -250,9 +254,11 @@ def double (n : Nat) : Nat :=
     state.highlights = Array.isArray(pageData.highlights) ? pageData.highlights : [];
   }
 
-  function applyTheme(theme) {
+  function applyTheme(theme, opts = {}) {
     state.theme = theme;
-    if (theme === 'light') {
+    if (state.paused) {
+      document.documentElement.removeAttribute('data-lsb-theme');
+    } else if (theme === 'light') {
       document.documentElement.removeAttribute('data-lsb-theme');
     } else {
       document.documentElement.setAttribute('data-lsb-theme', theme);
@@ -263,7 +269,35 @@ def double (n : Nat) : Nat :=
       ui.themeBtn.innerHTML = icons[theme] || ICONS.moon;
       ui.themeBtn.title = `Theme: ${labels[theme] || theme} (click to switch)`;
     }
-    saveGlobal('lsb_theme', theme);
+    if (!opts.skipSave) {
+      saveGlobal('lsb_theme', theme);
+    }
+  }
+
+  function applyPausedState(paused, opts = {}) {
+    const next = Boolean(paused);
+    state.paused = next;
+    if (next) {
+      abortPopoverStream();
+      closeHighlightPopover();
+      if (state.mode !== 'read') setMode('read');
+      document.documentElement.setAttribute('data-lsb-paused', '1');
+      document.documentElement.removeAttribute('data-lsb-theme');
+      if (ui.dockWrap) ui.dockWrap.style.display = 'none';
+      if (opts.notify) {
+        showToast('Lean Lens turned off — click toolbar icon to turn back on');
+      }
+    } else {
+      document.documentElement.removeAttribute('data-lsb-paused');
+      applyTheme(state.theme, { skipSave: true });
+      if (ui.dockWrap) ui.dockWrap.style.display = 'flex';
+      enhancePageLeanBlocks();
+      updateReadingProgress();
+      syncPageToSidePanel();
+      if (opts.notify) {
+        showToast('Lean Lens resumed');
+      }
+    }
   }
 
   // ---------------- DOM Mounts (Anchor + Shadow Roots) ----------------
@@ -274,6 +308,7 @@ def double (n : Nat) : Nat :=
   document.documentElement.appendChild(progressBar);
 
   function updateReadingProgress() {
+    if (state.paused) return;
     const doc = document.documentElement;
     const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
     const pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
@@ -1129,7 +1164,7 @@ def double (n : Nat) : Nat :=
   }
 
   document.addEventListener('click', (e) => {
-    if (state.mode !== 'read') return;
+    if (state.paused || state.mode !== 'read') return;
     const mark = e.target?.closest?.('mark.lsb-hl');
     if (!mark) return;
     const hlId = mark.dataset.lsbHlId;
@@ -1348,8 +1383,33 @@ def double (n : Nat) : Nat :=
     drawerBtn.title = 'Open Lean Lens Side Panel (Alt+S)';
     drawerBtn.addEventListener('click', () => openSidePanel('ai'));
 
-    dock.append(ui.themeBtn, ui.drawBtn, ui.pinBtn, ui.hideBtn, divider, aiDockBtn, runDockBtn, drawerBtn);
+    const powerDivider = document.createElement('span');
+    powerDivider.className = 'lsb-dock-sep';
+
+    const powerBtn = document.createElement('button');
+    powerBtn.type = 'button';
+    powerBtn.className = 'lsb-dock-btn lsb-dock-power';
+    powerBtn.innerHTML = ICONS.power;
+    powerBtn.title = 'Turn off Lean Lens (re-enable anytime from toolbar icon)';
+    powerBtn.addEventListener('click', () => {
+      applyPausedState(true, { notify: true });
+      saveGlobal('lsb_paused', true);
+    });
+
+    dock.append(
+      ui.themeBtn,
+      ui.drawBtn,
+      ui.pinBtn,
+      ui.hideBtn,
+      divider,
+      aiDockBtn,
+      runDockBtn,
+      drawerBtn,
+      powerDivider,
+      powerBtn
+    );
     ui.drawSubbar = subbar;
+    ui.dockWrap = dockWrap;
     dockWrap.append(subbar, dock);
     shadow.appendChild(dockWrap);
   }
@@ -2209,6 +2269,7 @@ def double (n : Nat) : Nat :=
 
   // ---------------- Global Selection & Keyboard Listeners ----------------
   document.addEventListener("mouseup", (e) => {
+    if (state.paused) return;
     if (state.mode !== "read") return;
     if (state.popover.streaming) return;
     if (e.target === uiHost || e.target === pinsHost) return;
@@ -2239,6 +2300,7 @@ def double (n : Nat) : Nat :=
   });
 
   window.addEventListener("keydown", (e) => {
+    if (state.paused) return;
     const target = e.composedPath ? e.composedPath()[0] : e.target;
     const isTyping =
       target &&
@@ -2288,6 +2350,12 @@ def double (n : Nat) : Nat :=
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    if (changes.lsb_paused) {
+      const nextPaused = Boolean(changes.lsb_paused.newValue);
+      if (nextPaused !== state.paused) {
+        applyPausedState(nextPaused);
+      }
+    }
     if (changes.lsb_settings) {
       state.settings = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
     }
@@ -2302,7 +2370,8 @@ def double (n : Nat) : Nat :=
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg.type === "LSB_PING") {
       sendResponse({
-        active: true,
+        active: !state.paused,
+        paused: state.paused,
         theme: state.theme,
         pinsCount: state.pins.length,
         highlightsCount: state.highlights.length,
@@ -2310,6 +2379,11 @@ def double (n : Nat) : Nat :=
         completedCount: Object.keys(state.completed).length,
         vocabCount: state.vocab.length
       });
+      return;
+    }
+    if (msg.type === "LSB_SET_PAUSED") {
+      applyPausedState(Boolean(msg.paused));
+      sendResponse({ ok: true, paused: state.paused });
       return;
     }
     if (msg.type === "LSB_SET_THEME") {
@@ -2369,13 +2443,17 @@ def double (n : Nat) : Nat :=
   // ---------------- Boot ----------------
   (async function init() {
     await loadAllState();
-    applyTheme(state.theme);
     renderAllStrokes();
     renderAllPins();
     restoreAllHighlights();
-    enhancePageLeanBlocks();
-    updateReadingProgress();
-    syncPageToSidePanel();
+    if (state.paused) {
+      applyPausedState(true);
+    } else {
+      applyTheme(state.theme, { skipSave: true });
+      enhancePageLeanBlocks();
+      updateReadingProgress();
+      syncPageToSidePanel();
+    }
   })();
 
   // ---------------- Pitch-Black ChatGPT-Inspired OLED UI Styles ----------------
@@ -2478,6 +2556,12 @@ def double (n : Nat) : Nat :=
       .lsb-dock-ai:hover { filter: brightness(1.08); background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); }
       .lsb-dock-run { color: var(--text-2); }
       .lsb-dock-run:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+      .lsb-dock-power { color: #71717a; }
+      .lsb-dock-power:hover {
+        background: rgba(244, 63, 94, 0.14);
+        color: #fda4af;
+        border-color: rgba(244, 63, 94, 0.3);
+      }
       .lsb-sub-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
       .lsb-color-dot {

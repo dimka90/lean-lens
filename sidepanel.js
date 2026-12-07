@@ -1659,6 +1659,10 @@ def double (n : Nat) : Nat :=
   // ---------------- Live Storage Sync (e.g. "+ Deck" in Highlight Popover) ----------------
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
+    if (changes.lsb_paused?.newValue === true) {
+      try { window.close(); } catch (_) {}
+      return;
+    }
     if (changes.lsb_vocab) {
       state.vocab = Array.isArray(changes.lsb_vocab.newValue) ? changes.lsb_vocab.newValue : [];
       if (state.activeTab === 'vocab') renderVocabTab();
