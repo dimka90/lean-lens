@@ -185,6 +185,37 @@ test('genui normalizes compare left/right and diagram item aliases', () => {
   assert.equal(segs[1].spec.nodes[0].body, 'Nat → Nat');
 });
 
+test('genui parses ```genui:comparison fences with concept/languages and no type field', () => {
+  const sample = `Unlike structures, inductive datatypes can have multiple constructors.
+
+\`\`\`genui:comparison
+{
+  "concept": "Inductive Datatypes vs Enums",
+  "languages": [
+    { "name": "Lean 4", "code": "inductive Bool where\\n  | false : Bool\\n  | true : Bool" },
+    { "name": "Rust", "code": "enum Bool {\\n  False,\\n  True,\\n}" }
+  ]
+}
+\`\`\``;
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 2);
+  assert.equal(segs[1].type, 'genui');
+  assert.equal(segs[1].spec.type, 'compare');
+  assert.equal(segs[1].spec.title, 'Inductive Datatypes vs Enums');
+  assert.equal(segs[1].spec.tabs.length, 2);
+  assert.equal(segs[1].spec.tabs[0].label, 'Lean 4');
+  assert.equal(segs[1].spec.tabs[1].label, 'Rust');
+});
+
+test('genui repairs literal newlines inside JSON strings and infers quiz shape without type', () => {
+  const sample = '```json\n{\n  "question": "What is Nat.zero?",\n  "choices": ["0", "1"],\n  "answerIndex": 0,\n  "explanation": "Line 1\nLine 2"\n}\n```';
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 1);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.type, 'quiz');
+  assert.equal(segs[0].spec.question, 'What is Nat.zero?');
+});
+
 test('genui scanner handles triple-backtick code fences nested inside JSON strings', () => {
   const nested = `\`\`\`genui
 {

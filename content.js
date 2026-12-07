@@ -777,15 +777,153 @@ def double (n : Nat) : Nat :=
     }
   }
 
-  function applyHighlightToRange(range, color) {
-    if (!range || range.collapsed) return null;
-    const quote = range.toString().trim();
+  function buildNormalizedTextIndex(root) {
+    const BLOCK_TAGS = new Set([
+      'P', 'DIV', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+      'PRE', 'BLOCKQUOTE', 'SECTION', 'ARTICLE', 'TR', 'DT', 'DD'
+    ]);
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+        const p = node.parentElement;
+        if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, script, style, mark.lsb-hl')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+
+    const chars = [];
+    const map = [];
+    let lastBlock = null;
+    let lastWasSpace = true;
+    let n;
+
+    while ((n = walker.nextNode())) {
+      const val = n.nodeValue;
+      let blk = n.parentElement;
+      while (blk && blk !== root && !BLOCK_TAGS.has(blk.tagName)) {
+        blk = blk.parentElement;
+      }
+      if (lastBlock && blk && blk !== lastBlock && !lastWasSpace) {
+        chars.push(' ');
+        map.push(null);
+        lastWasSpace = true;
+      }
+      lastBlock = blk;
+
+      for (let i = 0; i < val.length; i++) {
+        const ch = val[i];
+        if (/\s/.test(ch)) {
+          if (!lastWasSpace) {
+            chars.push(' ');
+            map.push({ node: n, offset: i });
+            lastWasSpace = true;
+          }
+        } else {
+          chars.push(ch);
+          map.push({ node: n, offset: i });
+          lastWasSpace = false;
+        }
+      }
+    }
+
+    return { text: chars.join(''), map };
+  }
+
+  function wrapSingleTextRange(range, id, color) {
+    try {
+      const node = range.startContainer;
+      if (!node || node.nodeType !== Node.TEXT_NODE || node !== range.endContainer) {
+        const mark = document.createElement('mark');
+        mark.className = 'lsb-hl';
+        mark.dataset.lsbHlId = id;
+        mark.dataset.lsbColor = color;
+        range.surroundContents(mark);
+        return true;
+      }
+      const start = Math.max(0, range.startOffset);
+      const end = Math.min(node.nodeValue.length, range.endOffset);
+      if (end <= start) return false;
+
+      let target = node;
+      if (start > 0) target = target.splitText(start);
+      if (end - start < target.nodeValue.length) target.splitText(end - start);
+
+      const mark = document.createElement('mark');
+      mark.className = 'lsb-hl';
+      mark.dataset.lsbHlId = id;
+      mark.dataset.lsbColor = color;
+      target.parentNode.insertBefore(mark, target);
+      mark.appendChild(target);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function highlightRangeDirect(range, id, color) {
+    if (!range || range.collapsed) return false;
+    try {
+      if (range.startContainer === range.endContainer && range.startContainer.nodeType === Node.TEXT_NODE) {
+        return wrapSingleTextRange(range, id, color);
+      }
+
+      const root =
+        range.commonAncestorContainer.nodeType === Node.TEXT_NODE
+          ? range.commonAncestorContainer.parentNode
+          : range.commonAncestorContainer;
+      if (!root) return false;
+
+      const slices = [];
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode(node) {
+          if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
+          const p = node.parentElement;
+          if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, script, style, mark.lsb-hl')) {
+            return NodeFilter.FILTER_REJECT;
+          }
+          try {
+            return range.intersectsNode(node) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+          } catch (_) {
+            return NodeFilter.FILTER_REJECT;
+          }
+        }
+      });
+
+      let node;
+      while ((node = walker.nextNode())) {
+        const start = node === range.startContainer ? range.startOffset : 0;
+        const end = node === range.endContainer ? range.endOffset : node.nodeValue.length;
+        if (end > start && node.nodeValue.slice(start, end).trim().length > 0) {
+          slices.push({ node, start, end });
+        }
+      }
+
+      if (!slices.length) return false;
+      let wrappedCount = 0;
+      for (let i = slices.length - 1; i >= 0; i--) {
+        const { node: tn, start, end } = slices[i];
+        const r = document.createRange();
+        r.setStart(tn, start);
+        r.setEnd(tn, end);
+        if (wrapSingleTextRange(r, id, color)) wrappedCount++;
+      }
+      return wrappedCount > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function applyHighlightToRange(range, color, fallbackQuote = '') {
+    const rawQuote = (range && !range.collapsed ? range.toString() : fallbackQuote || '').trim();
+    const quote = rawQuote.replace(/\s+/g, ' ').trim();
     if (!quote) return null;
 
-    const fullText = anchorEl.textContent || '';
-    const idx = fullText.indexOf(quote);
-    const prefix = idx >= 0 ? fullText.slice(Math.max(0, idx - 32), idx) : '';
-    const suffix = idx >= 0 ? fullText.slice(idx + quote.length, idx + quote.length + 32) : '';
+    const { text: normFull } = buildNormalizedTextIndex(anchorEl);
+    const idx = normFull.indexOf(quote);
+    const prefix = idx >= 0 ? normFull.slice(Math.max(0, idx - 32), idx) : '';
+    const suffix = idx >= 0 ? normFull.slice(idx + quote.length, idx + quote.length + 32) : '';
 
     const hl = {
       id: uid('hl'),
@@ -796,72 +934,64 @@ def double (n : Nat) : Nat :=
       createdAt: Date.now()
     };
 
-    const wrapped = wrapRangeWithMark(range, hl.id, hl.color);
-    if (!wrapped) {
-      restoreSingleHighlight(hl);
-    }
+    const ok = (range && !range.collapsed && highlightRangeDirect(range, hl.id, hl.color)) || restoreSingleHighlight(hl);
+    if (!ok) return null;
+
     state.highlights.push(hl);
     scheduleSavePageData();
+    syncPageToSidePanel();
     return hl;
-  }
-
-  function wrapRangeWithMark(range, id, color) {
-    try {
-      const mark = document.createElement('mark');
-      mark.className = 'lsb-hl';
-      mark.dataset.lsbHlId = id;
-      mark.dataset.lsbColor = color;
-      range.surroundContents(mark);
-      return true;
-    } catch (_) {
-      return false;
-    }
   }
 
   function restoreSingleHighlight(hl) {
     if (!hl || !hl.quote) return false;
-    const walker = document.createTreeWalker(anchorEl, NodeFilter.SHOW_TEXT, {
-      acceptNode(node) {
-        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-        const p = node.parentElement;
-        if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, script, style, mark.lsb-hl')) {
-          return NodeFilter.FILTER_REJECT;
-        }
-        return NodeFilter.FILTER_ACCEPT;
-      }
-    });
+    const normQuote = String(hl.quote).replace(/\s+/g, ' ').trim();
+    if (!normQuote) return false;
 
-    const nodes = [];
-    let full = '';
-    let n;
-    while ((n = walker.nextNode())) {
-      nodes.push({ node: n, start: full.length, end: full.length + n.nodeValue.length });
-      full += n.nodeValue;
-    }
+    const { text: full, map } = buildNormalizedTextIndex(anchorEl);
+    const normPrefix = String(hl.prefix || '').replace(/\s+/g, ' ');
+    const normSuffix = String(hl.suffix || '').replace(/\s+/g, ' ');
 
     let matchPos = -1;
-    if (hl.prefix || hl.suffix) {
-      const needle = (hl.prefix || '') + hl.quote + (hl.suffix || '');
+    if (normPrefix || normSuffix) {
+      const needle = normPrefix + normQuote + normSuffix;
       const ctxIdx = full.indexOf(needle);
-      if (ctxIdx !== -1) matchPos = ctxIdx + (hl.prefix || '').length;
+      if (ctxIdx !== -1) matchPos = ctxIdx + normPrefix.length;
     }
-    if (matchPos === -1) matchPos = full.indexOf(hl.quote);
+    if (matchPos === -1) matchPos = full.indexOf(normQuote);
     if (matchPos === -1) return false;
 
-    const matchEnd = matchPos + hl.quote.length;
-    for (let i = nodes.length - 1; i >= 0; i--) {
-      const item = nodes[i];
-      if (item.end <= matchPos || item.start >= matchEnd) continue;
-      const localStart = Math.max(0, matchPos - item.start);
-      const localEnd = Math.min(item.node.nodeValue.length, matchEnd - item.start);
-      if (localEnd <= localStart) continue;
-
-      const r = document.createRange();
-      r.setStart(item.node, localStart);
-      r.setEnd(item.node, localEnd);
-      wrapRangeWithMark(r, hl.id, hl.color);
+    const matchEnd = matchPos + normQuote.length;
+    const nodeBounds = new Map();
+    for (let i = matchPos; i < matchEnd && i < map.length; i++) {
+      const entry = map[i];
+      if (!entry || !entry.node) continue;
+      const cur = nodeBounds.get(entry.node);
+      if (!cur) {
+        nodeBounds.set(entry.node, { start: entry.offset, end: entry.offset + 1 });
+      } else {
+        if (entry.offset < cur.start) cur.start = entry.offset;
+        if (entry.offset + 1 > cur.end) cur.end = entry.offset + 1;
+      }
     }
-    return true;
+
+    const slices = Array.from(nodeBounds.entries()).map(([node, b]) => ({
+      node,
+      start: b.start,
+      end: b.end
+    }));
+    if (!slices.length) return false;
+
+    let wrappedCount = 0;
+    for (let i = slices.length - 1; i >= 0; i--) {
+      const { node, start, end } = slices[i];
+      if (end <= start) continue;
+      const r = document.createRange();
+      r.setStart(node, start);
+      r.setEnd(node, end);
+      if (wrapSingleTextRange(r, hl.id, hl.color)) wrappedCount++;
+    }
+    return wrappedCount > 0;
   }
 
   function restoreAllHighlights() {
@@ -1172,9 +1302,12 @@ def double (n : Nat) : Nat :=
           <span class="lsb-pop-term"></span>
         </div>
         <div class="lsb-pop-head-actions">
-          <button type="button" class="lsb-hl-dot yellow" data-hl-color="yellow" title="Highlight Yellow (Key Idea) — click again to clear"></button>
-          <button type="button" class="lsb-hl-dot coral" data-hl-color="coral" title="Highlight Coral (Confused / Revisit) — click again to clear"></button>
-          <button type="button" class="lsb-hl-dot mint" data-hl-color="mint" title="Highlight Mint (Mastered) — click again to clear"></button>
+          <div class="lsb-hl-pill" title="Highlight color">
+            <span class="lsb-hl-ico">${ICONS.highlighter}</span>
+            <button type="button" class="lsb-hl-swatch yellow" data-hl-color="yellow" title="Highlight Yellow (Key Idea) — click again to clear"></button>
+            <button type="button" class="lsb-hl-swatch blue" data-hl-color="blue" title="Highlight Blue (Revisit / Note) — click again to clear"></button>
+            <button type="button" class="lsb-hl-swatch mint" data-hl-color="mint" title="Highlight Green (Mastered) — click again to clear"></button>
+          </div>
           <button type="button" class="lsb-icon-btn lsb-pop-del-hl" title="Clear highlight" style="display:none">${ICONS.trash}<span>Clear</span></button>
           <button type="button" class="lsb-icon-btn lsb-pop-save" title="Save to Vocab Deck">${ICONS.plus}<span>Deck</span></button>
           <button type="button" class="lsb-icon-btn lsb-pop-expand" title="Expand / Compact width">${ICONS.expand}</button>
@@ -1317,7 +1450,7 @@ def double (n : Nat) : Nat :=
     pop.querySelector('.lsb-pop-close').addEventListener('click', closeHighlightPopover);
     pop.querySelector('.lsb-pop-open-settings').addEventListener('click', () => openDrawer('settings'));
 
-    pop.querySelectorAll('.lsb-hl-dot').forEach((btn) => {
+    pop.querySelectorAll('.lsb-hl-swatch').forEach((btn) => {
       btn.addEventListener('click', () => {
         const color = btn.dataset.hlColor;
         if (state.popover.existingHighlightId) {
@@ -1332,13 +1465,15 @@ def double (n : Nat) : Nat :=
             updatePopoverHighlightUi();
             showToast('Highlight updated');
           }
-        } else if (state.popover.range) {
-          const hl = applyHighlightToRange(state.popover.range, color);
+        } else {
+          const hl = applyHighlightToRange(state.popover.range, color, state.popover.selectedText);
           if (hl) {
             state.popover.existingHighlightId = hl.id;
             updatePopoverHighlightUi();
             window.getSelection()?.removeAllRanges();
             showToast('Text highlighted');
+          } else {
+            showToast('Could not highlight this selection');
           }
         }
       });
@@ -1420,8 +1555,8 @@ def double (n : Nat) : Nat :=
     const hlId = state.popover.existingHighlightId;
     const hl = hlId ? state.highlights.find((h) => h.id === hlId) : null;
     ui.popDelHl.style.display = hl ? 'inline-flex' : 'none';
-    ui.popover.querySelectorAll('.lsb-hl-dot').forEach((dot) => {
-      dot.classList.toggle('active', Boolean(hl && dot.dataset.hlColor === hl.color));
+    ui.popover.querySelectorAll('.lsb-hl-swatch').forEach((swatch) => {
+      swatch.classList.toggle('active', Boolean(hl && swatch.dataset.hlColor === hl.color));
     });
   }
 
@@ -2308,15 +2443,26 @@ def double (n : Nat) : Nat :=
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
       .lsb-pop-head-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-      .lsb-hl-dot {
-        width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.45);
-        cursor: pointer; padding: 0; transition: transform 0.12s ease;
+      .lsb-hl-pill {
+        display: inline-flex; align-items: center; gap: 5px;
+        padding: 3px 7px 3px 6px; border-radius: 7px;
+        background: #141417; border: 1px solid #26262a;
       }
-      .lsb-hl-dot.yellow { background: #facc15; }
-      .lsb-hl-dot.coral { background: #fb7185; }
-      .lsb-hl-dot.mint { background: #4ade80; }
-      .lsb-hl-dot:hover { transform: scale(1.2); }
-      .lsb-hl-dot.active { outline: 1.5px solid #ffffff; outline-offset: 2px; }
+      .lsb-hl-ico {
+        display: inline-flex; align-items: center; color: #71717a;
+        margin-right: 1px;
+      }
+      .lsb-hl-ico svg { width: 12px; height: 12px; }
+      .lsb-hl-swatch {
+        width: 14px; height: 10px; border-radius: 3px;
+        border: 1px solid rgba(0,0,0,0.4);
+        cursor: pointer; padding: 0; transition: transform 0.12s ease, opacity 0.12s ease;
+      }
+      .lsb-hl-swatch.yellow { background: #facc15; }
+      .lsb-hl-swatch.blue { background: #38bdf8; }
+      .lsb-hl-swatch.mint { background: #4ade80; }
+      .lsb-hl-swatch:hover { transform: scale(1.16); }
+      .lsb-hl-swatch.active { outline: 1.5px solid #ffffff; outline-offset: 1.5px; }
 
       .lsb-icon-btn {
         background: transparent; color: var(--text-2);

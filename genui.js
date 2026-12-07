@@ -293,6 +293,47 @@
     'prompt_input', 'input', 'choices', 'compare', 'stepper', 'trace', 'quiz', 'diagram', 'slots'
   ]);
 
+  const GENUI_TYPE_ALIASES = {
+    prompt_input: 'prompt_input',
+    input: 'prompt_input',
+    choices: 'prompt_input',
+    next_steps: 'prompt_input',
+    nextsteps: 'prompt_input',
+    actions: 'prompt_input',
+    compare: 'compare',
+    comparison: 'compare',
+    code_compare: 'compare',
+    'code-compare': 'compare',
+    side_by_side: 'compare',
+    'side-by-side': 'compare',
+    diff: 'compare',
+    languages: 'compare',
+    stepper: 'stepper',
+    trace: 'stepper',
+    steps: 'stepper',
+    walkthrough: 'stepper',
+    evaluation: 'stepper',
+    quiz: 'quiz',
+    check: 'quiz',
+    knowledge_check: 'quiz',
+    'knowledge-check': 'quiz',
+    multiple_choice: 'quiz',
+    'multiple-choice': 'quiz',
+    question: 'quiz',
+    exercise: 'quiz',
+    diagram: 'diagram',
+    slots: 'diagram',
+    flow: 'diagram',
+    flowchart: 'diagram',
+    visual: 'diagram',
+    tree: 'diagram'
+  };
+
+  function canonicalWidgetType(rawType) {
+    const key = String(rawType || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+    return GENUI_TYPE_ALIASES[key] || GENUI_TYPE_ALIASES[String(rawType || '').toLowerCase().trim()] || null;
+  }
+
   function cleanXmlStepBody(body) {
     const cleaned = String(body || '')
       .replace(/<br\s*\/?>/gi, '\n')
@@ -410,12 +451,17 @@
   function parseSegments(rawText) {
     const text = normalizeXmlWidgets(rawText).replace(/\r\n/g, '\n');
     const segments = [];
-    const openRegex = /(?:^|\n)[ \t]*```(genui|json)[ \t]*(?:\n|$)/gi;
+    // Matches ```genui, ```genui:comparison, ```genui-quiz, ```genui compare, or ```json
+    const openRegex = /(?:^|\n)[ \t]*```(genui(?:[ \t]*[:_-][ \t]*[a-zA-Z0-9_:-]+|[ \t]+[a-zA-Z0-9_:-]+)?|json)[ \t]*(?:\n|$)/gi;
     let lastIndex = 0;
     let match;
 
     while ((match = openRegex.exec(text)) !== null) {
-      const fenceLang = match[1].toLowerCase();
+      const rawFenceTag = match[1].trim().toLowerCase();
+      const isGenuiFence = rawFenceTag === 'genui' || rawFenceTag.startsWith('genui');
+      const fenceSubtype = isGenuiFence
+        ? rawFenceTag.replace(/^genui(?:[ \t]*[:_-][ \t]*|[ \t]+)?/, '').trim()
+        : '';
       const fullStart = match[0].startsWith('\n') ? match.index + 1 : match.index;
       const bodyStart = openRegex.lastIndex;
       const found = findGenuiBlockEnd(text, bodyStart);
@@ -423,9 +469,10 @@
       if (!found) {
         const partialBody = text.slice(bodyStart);
         const looksGenui =
-          fenceLang === 'genui' ||
-          /"type"\s*:\s*"(prompt_input|input|choices|compare|stepper|trace|quiz|diagram|slots)"/i.test(partialBody) ||
-          /^\s*\{\s*"(prompt_input|compare|stepper|trace|quiz|diagram|slots)"\s*:\s*\{/i.test(partialBody);
+          isGenuiFence ||
+          /"type"\s*:\s*"[a-z_-]+"/i.test(partialBody) ||
+          /^\s*\{\s*"(prompt_input|compare|comparison|stepper|trace|quiz|check|diagram|slots)"\s*:\s*\{/i.test(partialBody) ||
+          /"(languages|tabs|answerIndex|correctIndex|nodes|steps)"\s*:/i.test(partialBody);
         if (looksGenui) {
           const before = text.slice(lastIndex, fullStart).trim();
           if (before) segments.push({ type: 'markdown', content: before });
@@ -437,14 +484,15 @@
       }
 
       const jsonStr = text.slice(bodyStart, found.bodyEnd).trim();
-      const parsed = normalizeGenuiSpec(tryParseJson(jsonStr));
-      const isGenui =
+      const parsed = normalizeGenuiSpec(tryParseJson(jsonStr), fenceSubtype);
+      const canonical = parsed && typeof parsed === 'object' ? canonicalWidgetType(parsed.type) : null;
+      const isGenui = Boolean(
         parsed &&
         typeof parsed === 'object' &&
-        typeof parsed.type === 'string' &&
-        (fenceLang === 'genui' || GENUI_TYPES.has(parsed.type.toLowerCase()));
+        (canonical || (isGenuiFence && !Array.isArray(parsed)))
+      );
 
-      if (!isGenui && fenceLang === 'json') {
+      if (!isGenui && !isGenuiFence) {
         // Normal JSON code block — keep as markdown and advance past it
         openRegex.lastIndex = found.blockEnd;
         continue;
@@ -458,7 +506,8 @@
       if (isGenui) {
         segments.push({ type: 'genui', spec: parsed, raw: jsonStr });
       } else {
-        segments.push({ type: 'markdown', content: '```json\n' + jsonStr + '\n```' });
+        // Broken/unparseable genui fence: never dump ugly ```json raw syntax if avoidable
+        segments.push({ type: 'markdown', content: extractReadableFromBrokenGenui(jsonStr) });
       }
       lastIndex = found.blockEnd;
       openRegex.lastIndex = found.blockEnd;
@@ -470,40 +519,105 @@
     return segments;
   }
 
+  function extractReadableFromBrokenGenui(rawStr) {
+    const str = String(rawStr || '').trim();
+    const lines = [];
+    const titleMatch = str.match(/"(?:title|concept|question|heading)"\s*:\s*"([^"]+)"/i);
+    if (titleMatch) lines.push(`**${titleMatch[1]}**`);
+    const codeRe = /"code"\s*:\s*"((?:[^"\\]|\\.)*)"/gi;
+    let m;
+    while ((m = codeRe.exec(str)) !== null) {
+      const code = m[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\').trim();
+      if (code) lines.push('```lean\n' + code + '\n```');
+    }
+    if (lines.length) return lines.join('\n\n');
+    return '';
+  }
+
   function normalizeCompareTab(entry, fallbackLabel) {
     if (!entry || typeof entry !== 'object') return null;
     const code = String(entry.code ?? entry.snippet ?? entry.content ?? '');
     if (!code.trim()) return null;
-    const lang = String(entry.language || entry.lang || entry.label || entry.title || entry.name || fallbackLabel || 'lean').trim();
-    const label = String(entry.label || entry.title || entry.lang || entry.language || entry.name || fallbackLabel || lang).trim();
+    const lang = String(entry.language || entry.lang || entry.name || entry.label || entry.title || fallbackLabel || 'lean').trim();
+    const label = String(entry.label || entry.name || entry.title || entry.lang || entry.language || fallbackLabel || lang).trim();
     const note = String(entry.note ?? entry.explanation ?? entry.description ?? '').trim();
     return { lang, label, code, note };
   }
 
-  function normalizeGenuiSpec(parsed) {
+  function inferWidgetTypeFromShape(spec) {
+    if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return null;
+    if (
+      Array.isArray(spec.tabs) ||
+      Array.isArray(spec.languages) ||
+      Array.isArray(spec.panels) ||
+      (spec.left && spec.right && (spec.left.code || spec.right.code)) ||
+      (spec.before && spec.after && (spec.before.code || spec.after.code))
+    ) {
+      return 'compare';
+    }
+    if (
+      (Array.isArray(spec.questions) && spec.questions.length > 0) ||
+      ((spec.question || spec.prompt) &&
+        (Array.isArray(spec.options) || Array.isArray(spec.choices) || Array.isArray(spec.answers)))
+    ) {
+      return 'quiz';
+    }
+    if (Array.isArray(spec.nodes) || Array.isArray(spec.boxes)) {
+      return 'diagram';
+    }
+    if (Array.isArray(spec.steps) && spec.steps.length > 0) {
+      return 'stepper';
+    }
+    if (Array.isArray(spec.examples) && spec.examples.some((e) => e && typeof e.code === 'string')) {
+      return 'compare';
+    }
+    return null;
+  }
+
+  function normalizeGenuiSpec(parsed, fenceSubtype = '') {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return parsed;
-    let spec = parsed;
+    let spec = { ...parsed };
+
+    // 1. Unwrap single-key wrapper objects models sometimes emit, e.g. {"quiz": { ... }} or {"comparison": { ... }}
     if (typeof spec.type !== 'string') {
-      // Unwrap single-key wrapper objects models sometimes emit, e.g. {"quiz": { ... }}
       const keys = Object.keys(spec);
       if (keys.length === 1) {
         const k = keys[0];
+        const mapped = canonicalWidgetType(k);
         const inner = spec[k];
-        if (GENUI_TYPES.has(k.toLowerCase()) && inner && typeof inner === 'object' && !Array.isArray(inner)) {
-          spec = { type: k.toLowerCase(), ...inner };
+        if (mapped && inner && typeof inner === 'object' && !Array.isArray(inner)) {
+          spec = { type: mapped, ...inner };
         }
       }
     }
+
+    // 2. Resolve canonical type from spec.type, fenceSubtype (e.g. ```genui:comparison), or JSON shape
+    const explicitType = canonicalWidgetType(spec.type);
+    const fenceType = canonicalWidgetType(fenceSubtype);
+    const inferredType = inferWidgetTypeFromShape(spec);
+    const resolvedType = explicitType || fenceType || inferredType;
+    if (resolvedType) {
+      spec.type = resolvedType;
+    }
+
+    // 3. Normalize common title aliases (`concept`, `heading`, `topic`)
+    if (!spec.title) {
+      const altTitle = spec.concept || spec.heading || spec.topic || '';
+      if (typeof altTitle === 'string' && altTitle.trim()) {
+        spec.title = altTitle.trim();
+      }
+    }
+
     if (typeof spec.type !== 'string') return spec;
 
     const kind = spec.type.toLowerCase();
     if (kind === 'compare') {
       const rawList = Array.isArray(spec.tabs)
         ? spec.tabs
-        : Array.isArray(spec.items)
-          ? spec.items
-          : Array.isArray(spec.languages)
-            ? spec.languages
+        : Array.isArray(spec.languages)
+          ? spec.languages
+          : Array.isArray(spec.items)
+            ? spec.items
             : Array.isArray(spec.examples)
               ? spec.examples
               : Array.isArray(spec.panels)
@@ -511,11 +625,10 @@
                 : [];
       let tabs = rawList.map((e, i) => normalizeCompareTab(e, `Tab ${i + 1}`)).filter(Boolean);
       if (!tabs.length && (spec.left || spec.right || spec.before || spec.after)) {
-        const pairs = [
+        tabs = [
           normalizeCompareTab(spec.left || spec.before, 'Before'),
           normalizeCompareTab(spec.right || spec.after, 'After')
         ].filter(Boolean);
-        tabs = pairs;
       }
       if (tabs.length) {
         return { ...spec, tabs };
@@ -569,17 +682,48 @@
     return escapeHtml(str).replace(/`([^`]+)`/g, '<code class="lsb-inline-code">$1</code>');
   }
 
-  function tryParseJson(str) {
-    try {
-      return JSON.parse(str);
-    } catch (_) {
-      try {
-        const cleaned = str.replace(/,\s*([}\]])/g, '$1');
-        return JSON.parse(cleaned);
-      } catch (__) {
-        return null;
+  function escapeRawNewlinesInJsonStrings(str) {
+    let out = '';
+    let inStr = false;
+    let esc = false;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (inStr) {
+        if (esc) {
+          out += ch;
+          esc = false;
+        } else if (ch === '\\') {
+          out += ch;
+          esc = true;
+        } else if (ch === '"') {
+          out += ch;
+          inStr = false;
+        } else if (ch === '\n') {
+          out += '\\n';
+        } else if (ch === '\r') {
+          // skip
+        } else {
+          out += ch;
+        }
+      } else {
+        if (ch === '"') inStr = true;
+        out += ch;
       }
     }
+    return out;
+  }
+
+  function tryParseJson(str) {
+    const raw = String(str || '').trim();
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch (_) {}
+    try {
+      const cleaned = escapeRawNewlinesInJsonStrings(raw).replace(/,\s*([}\]])/g, '$1');
+      return JSON.parse(cleaned);
+    } catch (_) {}
+    return null;
   }
 
   function normalizeLatexSymbols(expr) {
@@ -617,7 +761,7 @@
     const codeBlocks = [];
     const mathBlocks = [];
     const placeholderSrc = src
-      .replace(/```([a-zA-Z0-9_ -]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+      .replace(/```([a-zA-Z0-9_ :+.#-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
         const idx = codeBlocks.length;
         codeBlocks.push({ lang: (lang || '').trim(), code: code.replace(/\n+$/, '') });
         return `\u0000CODEBLOCK_${idx}\u0000`;
@@ -774,24 +918,29 @@
   }
 
   function buildWidget(spec, callbacks) {
-    const type = String(spec.type || '').toLowerCase();
+    const type = canonicalWidgetType(spec.type) || String(spec.type || '').toLowerCase();
     switch (type) {
       case 'prompt_input':
-      case 'input':
-      case 'choices':
         return buildPromptInputWidget(spec, callbacks);
       case 'compare':
         return buildCompareWidget(spec, callbacks);
       case 'stepper':
-      case 'trace':
         return buildStepperWidget(spec, callbacks);
       case 'quiz':
+        if (Array.isArray(spec.questions) && spec.questions.length > 0 && !Array.isArray(spec.options) && !Array.isArray(spec.choices)) {
+          const stack = document.createElement('div');
+          stack.className = 'lsb-quiz-stack';
+          spec.questions.forEach((q) => {
+            const card = buildQuizWidget(q, callbacks);
+            if (card) stack.appendChild(card);
+          });
+          return stack.childElementCount ? stack : buildFallbackWidget(spec, callbacks);
+        }
         return buildQuizWidget(spec, callbacks);
       case 'diagram':
-      case 'slots':
-        return buildDiagramWidget(spec);
+        return buildDiagramWidget(spec, callbacks);
       default:
-        return buildFallbackWidget(spec);
+        return buildFallbackWidget(spec, callbacks);
     }
   }
 
@@ -918,7 +1067,7 @@
   // ---- Widget 2: Multi-Language Code Compare Card (`compare`) ----
   function buildCompareWidget(spec, callbacks) {
     const tabs = Array.isArray(spec.tabs) ? spec.tabs : [];
-    if (!tabs.length) return buildFallbackWidget(spec);
+    if (!tabs.length) return buildFallbackWidget(spec, callbacks);
 
     const card = document.createElement('div');
     card.className = 'lsb-genui-card lsb-genui-compare';
@@ -969,7 +1118,7 @@
   // ---- Widget 3: Step-by-Step Evaluation Tracer (`stepper`) ----
   function buildStepperWidget(spec, callbacks) {
     const steps = Array.isArray(spec.steps) ? spec.steps : [];
-    if (!steps.length) return buildFallbackWidget(spec);
+    if (!steps.length) return buildFallbackWidget(spec, callbacks);
 
     const card = document.createElement('div');
     card.className = 'lsb-genui-card lsb-genui-stepper';
@@ -1116,7 +1265,7 @@
     const options = rawOptions.map((opt) =>
       typeof opt === 'string' ? opt : String(opt?.label ?? opt?.text ?? opt?.value ?? opt ?? '')
     );
-    if (!options.length) return buildFallbackWidget(spec);
+    if (!options.length) return buildFallbackWidget(spec, callbacks);
 
     const card = document.createElement('div');
     card.className = 'lsb-genui-card lsb-genui-quiz';
@@ -1243,9 +1392,9 @@
   }
 
   // ---- Widget 5: Visual Slot / Flow Diagram (`diagram`) ----
-  function buildDiagramWidget(spec) {
+  function buildDiagramWidget(spec, callbacks = {}) {
     const nodes = Array.isArray(spec.nodes) ? spec.nodes : [];
-    if (!nodes.length) return buildFallbackWidget(spec);
+    if (!nodes.length) return buildFallbackWidget(spec, callbacks);
 
     const card = document.createElement('div');
     card.className = 'lsb-genui-card lsb-genui-diagram';
@@ -1295,8 +1444,66 @@
     return card;
   }
 
-  function buildFallbackWidget(spec) {
-    return createCodeCardEl(JSON.stringify(spec, null, 2), 'json');
+  function buildFallbackWidget(spec, callbacks = {}) {
+    // Presentation-safe fallback: NEVER dump raw JSON syntax onto the screen.
+    if (!spec || typeof spec !== 'object') return null;
+
+    const card = document.createElement('div');
+    card.className = 'lsb-genui-card lsb-genui-fallback';
+
+    const title = spec.title || spec.concept || spec.heading || spec.question || '';
+    if (title) {
+      const header = document.createElement('div');
+      header.className = 'lsb-genui-head';
+      header.innerHTML = `<span class="lsb-genui-tag">Note</span><span class="lsb-genui-title">${formatInlineCode(String(title))}</span>`;
+      card.appendChild(header);
+    }
+
+    let renderedAnything = Boolean(title);
+
+    if (typeof spec.code === 'string' && spec.code.trim()) {
+      card.appendChild(createCodeCardEl(spec.code, spec.lang || spec.language || 'lean', callbacks.onCopy, callbacks.onRunLean));
+      renderedAnything = true;
+    }
+
+    const bodyText = spec.summary || spec.explanation || spec.description || spec.content || spec.body || spec.note || '';
+    if (typeof bodyText === 'string' && bodyText.trim()) {
+      const p = document.createElement('div');
+      p.className = 'lsb-genui-note';
+      p.innerHTML = renderMarkdownHtml(bodyText);
+      wireCodeBlockActions(p, callbacks);
+      card.appendChild(p);
+      renderedAnything = true;
+    }
+
+    // If the object holds an array of sub-items with text/code, render them cleanly
+    for (const val of Object.values(spec)) {
+      if (!Array.isArray(val) || !val.length) continue;
+      for (const item of val) {
+        if (typeof item === 'string' && item.trim()) {
+          const line = document.createElement('div');
+          line.className = 'lsb-genui-note';
+          line.innerHTML = formatInlineCode(item);
+          card.appendChild(line);
+          renderedAnything = true;
+        } else if (item && typeof item === 'object') {
+          if (typeof item.code === 'string' && item.code.trim()) {
+            card.appendChild(createCodeCardEl(item.code, item.language || item.lang || item.name || 'lean', callbacks.onCopy, callbacks.onRunLean));
+            renderedAnything = true;
+          }
+          const txt = item.explain || item.description || item.note || item.text || item.body || '';
+          if (typeof txt === 'string' && txt.trim()) {
+            const note = document.createElement('div');
+            note.className = 'lsb-genui-note';
+            note.innerHTML = formatInlineCode(txt);
+            card.appendChild(note);
+            renderedAnything = true;
+          }
+        }
+      }
+    }
+
+    return renderedAnything ? card : null;
   }
 
   const api = {

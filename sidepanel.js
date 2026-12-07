@@ -1197,8 +1197,8 @@ def double (n : Nat) : Nat :=
       ui.notesList.appendChild(card);
     }
 
-    const hlColors = { yellow: '#facc15', coral: '#fb7185', mint: '#4ade80' };
-    const hlLabels = { yellow: 'Key Idea', coral: 'Revisit', mint: 'Mastered' };
+    const hlColors = { yellow: '#facc15', blue: '#38bdf8', coral: '#fb7185', mint: '#4ade80' };
+    const hlLabels = { yellow: 'Key Idea', blue: 'Revisit', coral: 'Revisit', mint: 'Mastered' };
     for (const hl of highlights) {
       const card = document.createElement('div');
       card.className = 'lsb-item-card clickable';
