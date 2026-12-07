@@ -61,6 +61,7 @@ function toAnthropicMessages(rawMessages) {
 function buildSystemPrompt(settings, pageContext) {
   const langs = settings.analogyLanguages || 'Rust, Go, TypeScript';
   const isPopover = pageContext?.surface === 'popover';
+  const isDeepRequest = pageContext?.depth === 'deep';
   const rawSelected = String(pageContext?.selectedText || '').trim();
   const isBigSelection =
     rawSelected.length >= 240 ||
@@ -76,7 +77,7 @@ function buildSystemPrompt(settings, pageContext) {
 
   const genuiGuide = !settings.enableGenUI
     ? ''
-    : isPopover
+    : isPopover && !isDeepRequest
       ? `
 ### Generative UI (GenUI) Interactive Widgets
 In this highlight popover, keep explanations clean and airy. Emit a fenced \`\`\`genui JSON widget only when it clearly helps (a \`diagram\` for multi-step flows/currying/construction, or \`compare\` / \`stepper\` when asked):
@@ -221,7 +222,12 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
 `;
 
   const surfaceGuide = isPopover
-    ? isBigSelection
+    ? isDeepRequest
+      ? `### Response Length & Format (DEEP DIVE WALKTHROUGH: CRITICAL)
+- The learner explicitly asked for a **detailed deep-dive explanation** of this highlighted word, sentence, or passage. Take your time and teach it thoroughly, and do NOT compress it into 2–4 lines!
+- **Strict interleaving rhythm:** Never stack 4+ paragraphs of pure prose before showing code. Open with 1–2 crisp sentences giving the core intuition, then walk through small numbered micro-steps (\`1.\`, \`2.\`, \`3.\`, ...) where every 1–3 short conversational lines are immediately paired with a tiny self-contained Lean 4 snippet (and \`#check\` / \`#eval\` output).
+- Unpack every key term, symbol, and underlying math/CS idea clearly, show why it matters in Lean 4 (with a brief ${langs} bridge where helpful), add a compact \`diagram\` if a visual clarifies the flow, and close with one small interactive \`quiz\` check.`
+      : isBigSelection
       ? `### Response Length & Format (HIGHLIGHTED CODE / MULTI-PART PASSAGE: CRITICAL)
 - The learner highlighted a multi-part section (prose, Lean code, and/or evaluation steps). Cover **every part they highlighted** without compressing it away, **and NEVER stack 4+ paragraphs of pure prose before showing a concrete example.**
 - **Interleave prose and tiny examples strictly (2–3 short sentences → tiny 1–3 line example/output → next piece):**

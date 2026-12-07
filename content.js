@@ -50,7 +50,8 @@
     sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
     fileSm: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12),
     play: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>',
-    extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12)
+    extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
+    layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13)
   };
 
   const DEFAULT_SANDBOX_CODE = `-- Lean 4 Live Sandbox (powered by live.lean-lang.org)
@@ -1184,6 +1185,7 @@ def double (n : Nat) : Nat :=
         <div class="lsb-pop-instant"></div>
         <div class="lsb-pop-chips">
           <button type="button" class="lsb-chip" data-prompt="explain">Explain simply</button>
+          <button type="button" class="lsb-chip" data-prompt="deep">Deep dive</button>
           <button type="button" class="lsb-chip" data-prompt="symbols">Symbols &amp; Math</button>
           <button type="button" class="lsb-chip" data-prompt="analogy">Rust / Go / TS</button>
           <button type="button" class="lsb-chip" data-prompt="trace">Step-by-step</button>
@@ -1373,6 +1375,10 @@ def double (n : Nat) : Nat :=
       return `Explain the core point of this highlighted text briefly and naturally (2–3 short sentences, then one tiny concrete Lean example if helpful, no essay or bullet wall):\n\n${term}`;
     }
 
+    function buildDeepDivePrompt(term) {
+      return `Give me a thorough, patient deep-dive explanation of this highlighted text in small interleaved steps (1–2 short sentences, then a tiny concrete Lean 4 example and output, then the next piece). Unpack every key word, symbol, and math intuition behind it, show why it matters in Lean 4, include a compact diagram if it helps, and end with one quick check:\n\n${term}`;
+    }
+
     pop.querySelectorAll('.lsb-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
         const kind = chip.dataset.prompt;
@@ -1380,11 +1386,16 @@ def double (n : Nat) : Nat :=
         const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
         const prompts = {
           explain: buildExplainPrompt(term),
+          deep: buildDeepDivePrompt(term),
           symbols: `Explain the tricky math wording or symbols (such as |, :=, :, →, =>, ∀, ≤) in this text clearly and briefly, with one small concrete example:\n\n${term}`,
           analogy: `Briefly summarize what this means in 1–2 plain sentences, then compare Lean 4 side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags):\n\n${term}`,
           trace: `Briefly explain what this means in 1–2 plain sentences, then trace it step by step using a fenced \`\`\`genui JSON \`stepper\` card (NEVER XML tags):\n\n${term}`
         };
-        sendPopoverAiMessage(prompts[kind] || prompts.explain, chip.textContent.trim());
+        sendPopoverAiMessage(
+          prompts[kind] || prompts.explain,
+          chip.textContent.trim(),
+          { depth: kind === 'deep' ? 'deep' : 'auto' }
+        );
       });
     });
 
@@ -1566,8 +1577,14 @@ def double (n : Nat) : Nat :=
     }
   }
 
-  function sendPopoverAiMessage(promptText, displayLabel) {
+  function sendPopoverAiMessage(promptText, displayLabel, opts = {}) {
     abortPopoverStream();
+    const wantsDeep =
+      opts.depth === 'deep' ||
+      /\b(deep\s*dive|go\s+deeper|more\s+detail|in\s+detail|explain\s+more|don'?t\s+understand|elaborate|break\s+it\s+down)\b/i.test(
+        String(displayLabel || promptText || '')
+      );
+    const depth = wantsDeep ? 'deep' : 'auto';
     // Clean up any previous unfinished empty turn so stacked "Thinking..." bubbles never appear
     const msgs = state.popover.messages;
     if (msgs.length >= 2 && msgs[msgs.length - 1].role === 'assistant' && !msgs[msgs.length - 1].content.trim()) {
@@ -1575,11 +1592,19 @@ def double (n : Nat) : Nat :=
     }
 
     state.popover.messages.push({ role: 'user', content: promptText, display: displayLabel || promptText });
-    const assistantMsg = { role: 'assistant', content: '' };
+    const assistantMsg = { role: 'assistant', content: '', depth };
     state.popover.messages.push(assistantMsg);
 
     const msgNodes = renderChatThread(ui.popChat, state.popover.messages, {
       onFollowUp: (text) => sendPopoverAiMessage(text, text),
+      onGoDeeper: () => {
+        const term = state.popover.selectedText;
+        sendPopoverAiMessage(
+          `Go deeper on this highlighted text in small interleaved steps (1–2 short sentences, then a tiny concrete Lean 4 example and output, then the next piece). Unpack every word, symbol, and math intuition in full detail, include a compact diagram if helpful, and end with one quick check:\n\n${term}`,
+          'Go deeper',
+          { depth: 'deep' }
+        );
+      },
       onPinAnswer: (answerText) => {
         const rect = state.popover.anchorRect;
         const aRect = anchorEl.getBoundingClientRect();
@@ -1603,7 +1628,7 @@ def double (n : Nat) : Nat :=
     const retryFn = () => {
       // Remove the failed user+assistant pair and re-send cleanly
       state.popover.messages.splice(-2, 2);
-      sendPopoverAiMessage(promptText, displayLabel);
+      sendPopoverAiMessage(promptText, displayLabel, { depth });
     };
 
     function resetSendBtn() {
@@ -1703,6 +1728,7 @@ def double (n : Nat) : Nat :=
         messages: state.popover.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
         pageContext: {
           surface: 'popover',
+          depth,
           title: getPageTitle(),
           url: location.href,
           selectedText: state.popover.selectedText,
@@ -1828,6 +1854,17 @@ def double (n : Nat) : Nat :=
           saveBtn.innerHTML = `${ICONS.plus}<span>Vocab</span>`;
           saveBtn.addEventListener('click', () => handlers.onSaveAnswer(m.content));
           actionsEl.appendChild(saveBtn);
+        }
+
+        // Show 1-click "Go deeper" on quick replies so the user can expand any 2-line answer on demand
+        if (handlers.onGoDeeper && m.depth !== 'deep') {
+          const deepBtn = document.createElement('button');
+          deepBtn.type = 'button';
+          deepBtn.className = 'lsb-mini-act';
+          deepBtn.title = 'Get a detailed step-by-step walkthrough with examples';
+          deepBtn.innerHTML = `${ICONS.layers}<span>Go deeper</span>`;
+          deepBtn.addEventListener('click', () => handlers.onGoDeeper());
+          actionsEl.appendChild(deepBtn);
         }
 
         bubble.append(contentEl, actionsEl);
