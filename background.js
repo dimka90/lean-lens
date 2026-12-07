@@ -77,7 +77,7 @@ function buildSystemPrompt(settings, pageContext) {
 
   const genuiGuide = !settings.enableGenUI
     ? ''
-    : isPopover && !isDeepRequest
+    : isPopover
       ? `
 ### Generative UI (GenUI) Interactive Widgets
 In this highlight popover, keep explanations clean and airy. Emit a fenced \`\`\`genui JSON widget only when it clearly helps (a \`diagram\` for multi-step flows/currying/construction, or \`compare\` / \`stepper\` when asked):
@@ -157,7 +157,7 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
 }
 \`\`\`
 
-2. **One Small Check (\`quiz\`)** (use in full Side Panel study lessons to check understanding before moving on):
+2. **Quick Quiz (\`quiz\`)** (ONLY use when the learner explicitly asks for a quiz or practice check, NEVER append one automatically at the end of explanations):
    - Always use \`"type": "quiz"\`, \`"options": [...]\`, and \`"answerIndex"\` (0-based).
    - Optional \`"code"\` renders a syntax-highlighted Lean snippet inside the card.
    - Optional \`"nextPrompt"\` adds a one-click button to move smoothly to the next concept once answered.
@@ -255,7 +255,7 @@ def grid : List (List Nat) := [[1, 2], [3, 4]]
   1. Start with a 1-line \`>\` central idea callout, then bridge in (\`Let's build up to that.\`).
   2. Anchor in familiar types (\`Nat\`, \`String\`, \`Bool\`), then make the learner **feel the problem** by showing the repetitive version first (\`Do you see the problem?\`).
   3. Show the **simplest complete Lean 4 solution** (no unrelated extras like \`deriving Repr\` or \`.mk\`), zoom into each new piece calmly, and show 2 concrete substitutions (\`Nat\` and \`String\`) in separate tiny boxes.
-  4. Optionally add a compact \`diagram\` and end with one small interactive \`quiz\`.`
+  4. Optionally add a compact \`diagram\` if a visual clarifies the flow. Do NOT add a quiz at the end unless the learner explicitly asks for one.`
       : isBigSelection
       ? `### Mode: Highlighted Code / Multi-Part Walkthrough
 - Walk through every part the learner highlighted using **1 small complete example per code box**, with only **1–3 short conversational lines** between boxes.
@@ -268,8 +268,8 @@ def grid : List (List Nat) := [[1, 2], [3, 4]]
   1. 1-line \`>\` central idea callout, then \`Let's build up to that.\`
   2. Anchor in basic types (\`Nat\`, \`String\`, \`Bool\`), then make the learner **feel the problem** first (\`Do you see the problem?\`).
   3. Show the **simplest complete Lean 4 solution** (no unrelated extras), zoom into each new piece calmly, and show concrete substitutions in separate tiny boxes.
-  4. Use a compact \`diagram\` when a visual clarifies the flow, and close full lessons with one interactive \`quiz\` or hands-on prediction check.
-- When the learner answers a check, gently verify each piece (showing the exact type or small math like \`5 × 4 = 20\`) before a short confirming follow-up.`;
+  4. Use a compact \`diagram\` when a visual clarifies the flow. Do NOT add a quiz at the end unless the learner explicitly asks for a quiz.
+- When the learner answers a practice question, gently verify each piece (showing the exact type or small math like \`5 × 4 = 20\`) before a short confirming follow-up.`;
 
   const customBlock = settings.customInstructions?.trim()
     ? `\n### Additional User Preferences\n${settings.customInstructions.trim()}\n`

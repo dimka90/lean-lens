@@ -438,20 +438,35 @@
    * - { type: 'genui', spec, raw }
    * - { type: 'genui_streaming', raw }
    */
+  function repairCorruptedGreekTokens(raw) {
+    let s = String(raw || '');
+    if (!s.includes('\uFFFD')) return s;
+    // Upstream SSE gateways occasionally split 2-byte UTF-8 Greek letters (α, β) into \uFFFD\uFFFD
+    s = s.replace(/(\(\s*α\s*:\s*Type\s*\)\s*\(\s*)\uFFFD+(\s*:\s*Type\s*\))/g, '$1β$2');
+    s = s.replace(/([({]\s*)\uFFFD+(\s*:\s*Type\s*[)}])/g, '$1α$2');
+    if (/\bType\b|α/.test(s)) {
+      s = s.replace(/\uFFFD{2}/g, 'α');
+    }
+    return s;
+  }
+
   function parseSegments(rawText) {
-    const text = normalizeXmlWidgets(rawText).replace(/\r\n/g, '\n');
+    const text = normalizeXmlWidgets(repairCorruptedGreekTokens(rawText)).replace(/\r\n/g, '\n');
     const segments = [];
-    // Matches ```genui, ```genui:comparison, ```genui-quiz, ```genui compare, or ```json
-    const openRegex = /(?:^|\n)[ \t]*```(genui(?:[ \t]*[:_-][ \t]*[a-zA-Z0-9_:-]+|[ \t]+[a-zA-Z0-9_:-]+)?|json)[ \t]*(?:\n|$)/gi;
+    // Matches ```genui, ```genui:comparison, ```json, or bare widget fences like ```quiz, ```diagram, ```compare, ```stepper
+    const openRegex = /(?:^|\n)[ \t]*```(genui(?:[ \t]*[:_-][ \t]*[a-zA-Z0-9_:-]+|[ \t]+[a-zA-Z0-9_:-]+)?|json|quiz|check|diagram|compare|comparison|stepper|trace|prompt_input)[ \t]*(?:\n|$)/gi;
     let lastIndex = 0;
     let match;
 
     while ((match = openRegex.exec(text)) !== null) {
       const rawFenceTag = match[1].trim().toLowerCase();
-      const isGenuiFence = rawFenceTag === 'genui' || rawFenceTag.startsWith('genui');
-      const fenceSubtype = isGenuiFence
-        ? rawFenceTag.replace(/^genui(?:[ \t]*[:_-][ \t]*|[ \t]+)?/, '').trim()
-        : '';
+      const bareWidgetType = canonicalWidgetType(rawFenceTag);
+      const isGenuiFence = rawFenceTag === 'genui' || rawFenceTag.startsWith('genui') || Boolean(bareWidgetType);
+      const fenceSubtype = bareWidgetType
+        ? bareWidgetType
+        : rawFenceTag.startsWith('genui')
+          ? rawFenceTag.replace(/^genui(?:[ \t]*[:_-][ \t]*|[ \t]+)?/, '').trim()
+          : '';
       const fullStart = match[0].startsWith('\n') ? match.index + 1 : match.index;
       const bodyStart = openRegex.lastIndex;
       const found = findGenuiBlockEnd(text, bodyStart);
@@ -747,7 +762,7 @@
    * inline code, LaTeX-to-Unicode math blocks, <br/> normalization, and syntax-highlighted code blocks.
    */
   function renderMarkdownHtml(md) {
-    const src = String(md || '').replace(/\r\n/g, '\n');
+    const src = repairCorruptedGreekTokens(md).replace(/\r\n/g, '\n');
     const codeBlocks = [];
     const mathBlocks = [];
     const placeholderSrc = src
@@ -785,8 +800,19 @@
       return s;
     }
 
-    for (const rawLine of lines) {
-      const trimmed = rawLine.trim();
+    function parseTableCells(rowLine) {
+      let inner = rowLine.trim();
+      if (inner.startsWith('|')) inner = inner.slice(1);
+      if (inner.endsWith('|')) inner = inner.slice(0, -1);
+      return inner.split('|').map((c) => c.trim());
+    }
+
+    function isTableSepLine(line) {
+      return /^\|?[\s:]*-{2,}[\s:]*(?:\|[\s:]*-{2,}[\s:]*)+\|?$/.test((line || '').trim());
+    }
+
+    for (let li = 0; li < lines.length; li++) {
+      const trimmed = lines[li].trim();
 
       const mathMatch = trimmed.match(/^\u0000MATHBLOCK_(\d+)\u0000$/);
       if (mathMatch) {
@@ -828,6 +854,27 @@
 
       if (!trimmed) {
         closeLists();
+        continue;
+      }
+
+      // GFM Markdown tables (`| col1 | col2 |` followed by `|---|---|`)
+      if (trimmed.includes('|') && li + 1 < lines.length && isTableSepLine(lines[li + 1])) {
+        closeLists();
+        const headers = parseTableCells(trimmed);
+        li += 2; // advance past header + separator
+        const bodyRows = [];
+        while (li < lines.length && lines[li].trim() && lines[li].includes('|')) {
+          bodyRows.push(parseTableCells(lines[li]));
+          li++;
+        }
+        li--; // loop increment will advance to the next unprocessed line
+        const thHtml = headers.map((h) => `<th>${inlineFmt(h)}</th>`).join('');
+        const tbHtml = bodyRows
+          .map((cells) => `<tr>${headers.map((_, idx) => `<td>${inlineFmt(cells[idx] ?? '')}</td>`).join('')}</tr>`)
+          .join('');
+        out.push(
+          `<div class="lsb-table-wrap"><table class="lsb-md-table"><thead><tr>${thHtml}</tr></thead><tbody>${tbHtml}</tbody></table></div>`
+        );
         continue;
       }
 

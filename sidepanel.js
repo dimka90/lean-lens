@@ -1089,7 +1089,7 @@ def double (n : Nat) : Nat :=
       const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
       const title = state.activePage.title || 'this chapter';
       const prompts = {
-        summary: `Walk me through ${title} slowly and conversationally, one concept at a time (short breathable paragraphs, no bullet-point walls). Start with the central idea, explain the plain-English and math intuition before each small Lean 4 example, use a visual diagram where helpful, and end with a quick check.`,
+        summary: `Walk me through ${title} slowly and conversationally from first principles, one concept at a time (1–3 short lines between tiny complete Lean 4 examples, no bullet-point walls, no quiz at the end).`,
         compare: `Take the main Lean 4 concept on ${title} and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference briefly and clearly.`,
         quiz: `Give me 1 practical \`quiz\` GenUI widget checking whether I understood ${title}.`
       };

@@ -2633,6 +2633,21 @@ def double (n : Nat) : Nat :=
         margin: 12px 0 14px 0; padding: 9px 14px; border-left: 2px solid rgba(255, 255, 255, 0.45);
         background: rgba(255, 255, 255, 0.03); border-radius: 0 8px 8px 0; color: #f4f4f5; line-height: 1.62;
       }
+      .lsb-table-wrap {
+        margin: 12px 0; overflow-x: auto;
+        border: 1px solid var(--border-hover); border-radius: 9px; background: #0d0d0f;
+      }
+      .lsb-md-table {
+        width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left;
+      }
+      .lsb-md-table th {
+        padding: 8px 11px; font-weight: 600; color: var(--text-1);
+        background: #161619; border-bottom: 1px solid var(--border-hover);
+      }
+      .lsb-md-table td {
+        padding: 7px 11px; color: #e4e4e7; border-bottom: 1px solid var(--border);
+      }
+      .lsb-md-table tbody tr:last-child td { border-bottom: none; }
       .lsb-inline-code {
         font-family: var(--mono);
         background: rgba(255,255,255,0.055); color: #9cdcfe;

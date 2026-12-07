@@ -208,6 +208,15 @@ test('genui parses ```genui:comparison fences with concept/languages and no type
   assert.equal(segs[1].spec.tabs[1].label, 'Rust');
 });
 
+test('genui parses bare widget fences like ```quiz and ```diagram directly', () => {
+  const sample = '```quiz\n{"question":"Which type?","options":["A","B"],"answerIndex":1}\n```';
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 1);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.type, 'quiz');
+  assert.equal(segs[0].spec.answerIndex, 1);
+});
+
 test('genui repairs literal newlines inside JSON strings and infers quiz shape without type', () => {
   const sample = '```json\n{\n  "question": "What is Nat.zero?",\n  "choices": ["0", "1"],\n  "answerIndex": 0,\n  "explanation": "Line 1\nLine 2"\n}\n```';
   const segs = genui.parseSegments(sample);
@@ -320,6 +329,24 @@ test('genui.renderMarkdownHtml preserves numbered list indices across code block
   assert.ok(html.includes('<ol class="lsb-md-list"><li>First idea</li></ol>'));
   assert.ok(html.includes('<ol class="lsb-md-list" start="2"><li>Second idea</li></ol>'));
   assert.ok(html.includes('<ol class="lsb-md-list" start="3"><li>Third idea</li></ol>'));
+});
+
+test('genui.renderMarkdownHtml renders GFM Markdown tables cleanly', () => {
+  const html = genui.renderMarkdownHtml(
+    '| Lean | C# or Java style |\n|---|---|\n| `List Nat` | `List<Nat>` |\n| `List String` | `List<String>` |'
+  );
+  assert.ok(html.includes('<table class="lsb-md-table">'));
+  assert.ok(html.includes('<th>Lean</th><th>C# or Java style</th>'));
+  assert.ok(html.includes('<td><code class="lsb-inline-code">List Nat</code></td>'));
+  assert.ok(!html.includes('|---|---|'));
+});
+
+test('genui repairs corrupted UTF-8 Greek type parameters (\\uFFFD\\uFFFD : Type)', () => {
+  const html = genui.renderMarkdownHtml(
+    '```lean\ninductive CustomList (\uFFFD\uFFFD : Type) where\n  | empty : CustomList α\n```'
+  );
+  assert.ok(html.includes('α'));
+  assert.ok(!html.includes('\uFFFD'));
 });
 
 // 5. Live Lean 4 Sandbox tests
