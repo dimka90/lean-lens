@@ -904,6 +904,96 @@ def double (n : Nat) : Nat :=
     });
   }
 
+  let translatePort = null;
+
+  function translateSandboxInPlace(active, sourceCode) {
+    if (translatePort) {
+      try { translatePort.postMessage({ type: 'abort' }); } catch (_) {}
+      try { translatePort.disconnect(); } catch (_) {}
+      translatePort = null;
+      if (ui.coachTranslateBtn) {
+        ui.coachTranslateBtn.textContent = '→ Lean 4';
+        ui.coachTranslateBtn.classList.remove('is-busy');
+      }
+      showToast('Translation cancelled');
+      return;
+    }
+
+    const prompt = `Translate this code snippet into idiomatic, complete, runnable Lean 4 code (include a small \`#eval\` or \`#check\` line at the bottom so the Infoview shows live output). Reply with ONLY a single \`\`\`lean code block and nothing else.\n\n\`\`\`\n${sourceCode.slice(0, 3200)}\n\`\`\``;
+
+    if (ui.coachTranslateBtn) {
+      ui.coachTranslateBtn.textContent = 'Translating...';
+      ui.coachTranslateBtn.classList.add('is-busy');
+    }
+
+    let port;
+    try {
+      port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+    } catch (_) {
+      if (ui.coachTranslateBtn) {
+        ui.coachTranslateBtn.textContent = '→ Lean 4';
+        ui.coachTranslateBtn.classList.remove('is-busy');
+      }
+      showToast('Could not reach Lean Lens AI service');
+      return;
+    }
+
+    translatePort = port;
+    let reply = '';
+    let settled = false;
+
+    const resetBtn = () => {
+      translatePort = null;
+      if (ui.coachTranslateBtn) {
+        ui.coachTranslateBtn.textContent = '→ Lean 4';
+        ui.coachTranslateBtn.classList.remove('is-busy');
+      }
+    };
+
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      settled = true;
+      resetBtn();
+    });
+
+    port.onMessage.addListener(async (ev) => {
+      if (ev.type === 'delta') {
+        reply += ev.text;
+      } else if (ev.type === 'done') {
+        settled = true;
+        resetBtn();
+        const leanCode = extractFirstLeanSnippet(reply) || reply.replace(/^```[a-z0-9]*\n?|```$/gi, '').trim();
+        if (leanCode) {
+          await replaceSandboxTabContent(active, leanCode);
+          showToast(`Translated ${active.name} to Lean 4`);
+        } else {
+          showToast('Model returned no Lean 4 code');
+        }
+        try { port.disconnect(); } catch (_) {}
+      } else if (ev.type === 'aborted') {
+        settled = true;
+        resetBtn();
+        try { port.disconnect(); } catch (_) {}
+      } else if (ev.type === 'error') {
+        settled = true;
+        resetBtn();
+        showToast(ev.message || 'Translation failed');
+        try { port.disconnect(); } catch (_) {}
+      }
+    });
+
+    port.postMessage({
+      type: 'chat',
+      messages: [{ role: 'user', content: prompt }],
+      pageContext: {
+        surface: 'popover',
+        depth: 'simple',
+        title: state.activePage.title,
+        url: state.activePage.url
+      }
+    });
+  }
+
   async function runSandboxCoach(mode) {
     const active = getActiveSandboxTab();
     if (!active) {
@@ -915,6 +1005,20 @@ def double (n : Nat) : Nat :=
     const code = (inspected?.ok && typeof inspected.code === 'string' ? inspected.code : active.code || '').trim();
     if (!code) {
       showToast('Your sandbox editor is empty');
+      return;
+    }
+
+    if (mode === 'translate') {
+      const stripped = code
+        .split('\n')
+        .filter((l) => !/^--\s*(Lean 4 Live Sandbox|Edit any line below)/i.test(l.trim()))
+        .join('\n')
+        .trim();
+      if (!stripped) {
+        showToast('Type or paste Rust / Go / TS code in the editor first');
+        return;
+      }
+      translateSandboxInPlace(active, stripped);
       return;
     }
 
@@ -938,27 +1042,7 @@ def double (n : Nat) : Nat :=
 
     let prompt;
     let label;
-    let onDone;
-    if (mode === 'translate') {
-      const stripped = code
-        .split('\n')
-        .filter((l) => !/^--\s*(Lean 4 Live Sandbox|Edit any line below)/i.test(l.trim()))
-        .join('\n')
-        .trim();
-      if (!stripped) {
-        showToast('Type or paste Rust / Go / TS code in the editor first');
-        return;
-      }
-      label = `Translated ${active.name} → Lean 4`;
-      prompt = `Translate this code snippet into idiomatic, complete, runnable Lean 4 code.\n1. Output the complete compiling Lean 4 translation first in a single \`\`\`lean code block (include a small \`#eval\` or \`#check\` line so the learner sees live output in the Infoview).\n2. Follow with 2–3 short bullet points highlighting the key Lean 4 differences.\n\n\`\`\`\n${stripped.slice(0, 3200)}\n\`\`\``;
-      onDone = async (reply) => {
-        const leanCode = extractFirstLeanSnippet(reply);
-        if (leanCode) {
-          await replaceSandboxTabContent(active, leanCode);
-          showToast(`Translated live into ${active.name}`);
-        }
-      };
-    } else if (mode === 'explain') {
+    if (mode === 'explain') {
       label = `Explain · ${active.name} L${cursorLine}`;
       prompt = `Look at my live Lean 4 sandbox code and Infoview output below. Explain clearly and concisely why Lean produced this error, output, or goal state, and show the smallest clean fix in a runnable Lean 4 block.\n\n${contextBlock}`;
     } else if (mode === 'tactics') {
@@ -969,7 +1053,7 @@ def double (n : Nat) : Nat :=
       prompt = `Give me a Socratic 3-step \`hint_ladder\` GenUI card for my current Lean 4 code / \`sorry\` below so I can solve it step by step without spoiling the answer up front (Hint 1: direction only, Hint 2: key pattern or tactic skeleton, Hint 3: complete runnable solution).\n\n${contextBlock}`;
     }
 
-    streamInlineCoach(prompt, label, { onDone });
+    streamInlineCoach(prompt, label);
   }
 
   if (ui.coachExplainBtn) ui.coachExplainBtn.addEventListener('click', () => runSandboxCoach('explain'));
