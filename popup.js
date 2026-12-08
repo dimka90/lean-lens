@@ -87,8 +87,8 @@
   }
 
   async function refresh() {
-    await loadGlobalStats();
-    activeTab = await getCurrentTab();
+    const [, tab] = await Promise.all([loadGlobalStats(), getCurrentTab()]);
+    activeTab = tab;
     if (siteSub) {
       siteSub.textContent = formatSiteHost(activeTab?.url);
     }

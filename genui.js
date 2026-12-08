@@ -145,8 +145,20 @@
     return out || ' ';
   }
 
+  const HIGHLIGHT_CACHE = new Map();
+  const HIGHLIGHT_CACHE_MAX = 240;
+
   function buildHighlightedCodeHtml(rawCode, rawLang) {
     const langKey = resolveLangKey(rawLang);
+    const cacheKey = `${langKey}\0${rawCode}`;
+    const cached = HIGHLIGHT_CACHE.get(cacheKey);
+    if (cached) {
+      // Refresh LRU recency
+      HIGHLIGHT_CACHE.delete(cacheKey);
+      HIGHLIGHT_CACHE.set(cacheKey, cached);
+      return cached;
+    }
+
     const lines = String(rawCode || '')
       .replace(/\r\n/g, '\n')
       .replace(/\t/g, '    ')
@@ -174,7 +186,13 @@
       return `<span class="lsb-code-line single"><span class="lsb-lc">${highlighted}</span></span>`;
     });
     // Join with '' (NOT '\n') so <pre> never renders extra ghost blank lines between flex rows!
-    return { html: rows.join(''), lineCount: lines.length };
+    const result = { html: rows.join(''), lineCount: lines.length };
+    if (HIGHLIGHT_CACHE.size >= HIGHLIGHT_CACHE_MAX) {
+      const oldest = HIGHLIGHT_CACHE.keys().next().value;
+      HIGHLIGHT_CACHE.delete(oldest);
+    }
+    HIGHLIGHT_CACHE.set(cacheKey, result);
+    return result;
   }
 
   const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
@@ -941,8 +959,8 @@
    * Render a full AI message (markdown + live interactive GenUI widgets) into a container.
    */
   function renderMessageInto(container, rawText, callbacks = {}) {
-    container.textContent = '';
     const segments = parseSegments(rawText);
+    const frag = document.createDocumentFragment();
 
     for (const seg of segments) {
       if (seg.type === 'markdown') {
@@ -950,16 +968,23 @@
         div.className = 'lsb-md';
         div.innerHTML = renderMarkdownHtml(seg.content);
         wireCodeBlockActions(div, callbacks);
-        container.appendChild(div);
+        frag.appendChild(div);
       } else if (seg.type === 'genui_streaming') {
         const loader = document.createElement('div');
         loader.className = 'lsb-genui-card lsb-genui-loading';
         loader.innerHTML = '<span class="lsb-spinner"></span><span>Preparing interactive card...</span>';
-        container.appendChild(loader);
+        frag.appendChild(loader);
       } else if (seg.type === 'genui') {
         const widget = buildWidget(seg.spec, callbacks);
-        if (widget) container.appendChild(widget);
+        if (widget) frag.appendChild(widget);
       }
+    }
+
+    if (typeof container.replaceChildren === 'function') {
+      container.replaceChildren(frag);
+    } else {
+      container.textContent = '';
+      container.appendChild(frag);
     }
   }
 
@@ -1853,6 +1878,79 @@
     return renderedAnything ? card : null;
   }
 
+  /**
+   * Coalesce high-frequency SSE token bursts into smooth ~20fps frame renders
+   * so long AI streams never thrash layout or steal CPU from Monaco / scrolling.
+   */
+  function createStreamScheduler(renderFn, minIntervalMs = 48) {
+    let rafId = null;
+    let timerId = null;
+    let dirty = false;
+    let lastRun = 0;
+
+    function runNow() {
+      rafId = null;
+      timerId = null;
+      if (!dirty) return;
+      dirty = false;
+      lastRun = Date.now();
+      renderFn();
+    }
+
+    function schedule() {
+      dirty = true;
+      if (rafId !== null || timerId !== null) return;
+      const elapsed = Date.now() - lastRun;
+      if (elapsed >= minIntervalMs) {
+        if (typeof requestAnimationFrame === 'function') {
+          rafId = requestAnimationFrame(runNow);
+        } else {
+          timerId = setTimeout(runNow, 0);
+        }
+      } else {
+        timerId = setTimeout(() => {
+          timerId = null;
+          if (!dirty) return;
+          if (typeof requestAnimationFrame === 'function') {
+            rafId = requestAnimationFrame(runNow);
+          } else {
+            runNow();
+          }
+        }, minIntervalMs - elapsed);
+      }
+    }
+
+    function flush() {
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      if (dirty) {
+        dirty = false;
+        lastRun = Date.now();
+        renderFn();
+      }
+    }
+
+    function cancel() {
+      dirty = false;
+      if (rafId !== null && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+    }
+
+    return { schedule, flush, cancel };
+  }
+
   const api = {
     parseSegments,
     renderMarkdownHtml,
@@ -1863,6 +1961,7 @@
     buildPlaygroundUrl,
     isLeanLang,
     escapeHtml,
+    createStreamScheduler,
     LEAN_SYMBOL_MAP,
     LEAN_QUICK_SYMBOLS,
     findPendingLeanAbbrev,

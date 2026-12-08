@@ -153,6 +153,7 @@ def double (n : Nat) : Nat :=
       messages: [],
       streaming: false,
       port: null,
+      scheduler: null,
       glossaryEntry: null,
       webLookup: null
     }
@@ -181,10 +182,19 @@ def double (n : Nat) : Nat :=
     return anchor;
   }
 
+  const EXCERPT_CACHE_TTL_MS = 60000;
+  let excerptCache = { href: '', text: '', at: 0 };
+
   function getPageExcerpt() {
+    const now = Date.now();
+    if (excerptCache.href === location.href && now - excerptCache.at < EXCERPT_CACHE_TTL_MS) {
+      return excerptCache.text;
+    }
     const anchor = getContentAnchor();
     const raw = (anchor.innerText || '').replace(/\s+/g, ' ').trim();
-    return raw.slice(0, 3000);
+    const text = raw.slice(0, 3000);
+    excerptCache = { href: location.href, text, at: now };
+    return text;
   }
 
   function copyToClipboard(text) {
@@ -307,12 +317,20 @@ def double (n : Nat) : Nat :=
   progressBar.id = 'lsb-reading-progress';
   document.documentElement.appendChild(progressBar);
 
-  function updateReadingProgress() {
+  let progressRafPending = false;
+  function flushReadingProgress() {
+    progressRafPending = false;
     if (state.paused) return;
     const doc = document.documentElement;
     const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
-    const pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
-    progressBar.style.width = `${pct.toFixed(1)}%`;
+    const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+    progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+  }
+
+  function updateReadingProgress() {
+    if (state.paused || progressRafPending) return;
+    progressRafPending = true;
+    requestAnimationFrame(flushReadingProgress);
   }
   window.addEventListener('scroll', updateReadingProgress, { passive: true });
   window.addEventListener('resize', updateReadingProgress, { passive: true });
@@ -478,16 +496,53 @@ def double (n : Nat) : Nat :=
     return null;
   }
 
-  function renderAllStrokes() {
-    svgLayer.textContent = '';
-    for (const s of state.strokes) {
-      const el = createStrokeElement(s);
-      if (el) svgLayer.appendChild(el);
+  function updateStrokeElementInPlace(el, stroke) {
+    if (!el || !stroke) return;
+    if (stroke.tool === 'box') {
+      el.setAttribute('x', Math.min(stroke.x1, stroke.x2).toFixed(1));
+      el.setAttribute('y', Math.min(stroke.y1, stroke.y2).toFixed(1));
+      el.setAttribute('width', Math.abs(stroke.x2 - stroke.x1).toFixed(1));
+      el.setAttribute('height', Math.abs(stroke.y2 - stroke.y1).toFixed(1));
+      return;
+    }
+    if (stroke.tool === 'arrow') {
+      const { x1, y1, x2, y2 } = stroke;
+      const line = el.firstChild;
+      const poly = el.lastChild;
+      if (line) {
+        line.setAttribute('x2', x2.toFixed(1));
+        line.setAttribute('y2', y2.toFixed(1));
+      }
+      if (poly) {
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const headLen = Math.max(10, stroke.width * 3.5);
+        const a1 = angle - Math.PI / 6;
+        const a2 = angle + Math.PI / 6;
+        poly.setAttribute(
+          'points',
+          `${x2.toFixed(1)},${y2.toFixed(1)} ${(x2 - headLen * Math.cos(a1)).toFixed(1)},${(y2 - headLen * Math.sin(a1)).toFixed(1)} ${(x2 - headLen * Math.cos(a2)).toFixed(1)},${(y2 - headLen * Math.sin(a2)).toFixed(1)}`
+        );
+      }
     }
   }
 
+  function renderAllStrokes() {
+    const frag = document.createDocumentFragment();
+    for (const s of state.strokes) {
+      const el = createStrokeElement(s);
+      if (el) frag.appendChild(el);
+    }
+    svgLayer.replaceChildren(frag);
+  }
+
+  function cloneStrokes(strokes) {
+    return typeof structuredClone === 'function'
+      ? structuredClone(strokes)
+      : JSON.parse(JSON.stringify(strokes));
+  }
+
   function pushUndoSnapshot() {
-    state.undoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+    state.undoStack.push(cloneStrokes(state.strokes));
     if (state.undoStack.length > 60) state.undoStack.shift();
     state.redoStack = [];
     updateUndoRedoButtons();
@@ -495,7 +550,7 @@ def double (n : Nat) : Nat :=
 
   function undoStroke() {
     if (!state.undoStack.length) return;
-    state.redoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+    state.redoStack.push(cloneStrokes(state.strokes));
     state.strokes = state.undoStack.pop();
     renderAllStrokes();
     scheduleSavePageData();
@@ -504,7 +559,7 @@ def double (n : Nat) : Nat :=
 
   function redoStroke() {
     if (!state.redoStack.length) return;
-    state.undoStack.push(JSON.parse(JSON.stringify(state.strokes)));
+    state.undoStack.push(cloneStrokes(state.strokes));
     state.strokes = state.redoStack.pop();
     renderAllStrokes();
     scheduleSavePageData();
@@ -555,26 +610,33 @@ def double (n : Nat) : Nat :=
 
   let activeDraft = null;
   let activeDraftEl = null;
+  let draftAnchorRect = null;
+  let draftPathRaf = null;
   let isErasing = false;
   let erasedInGesture = false;
 
-  function toAnchorCoords(e) {
-    const rect = anchorEl.getBoundingClientRect();
+  function toAnchorCoords(e, cachedRect) {
+    const rect = cachedRect || anchorEl.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
   captureLayer.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    const pt = toAnchorCoords(e);
+    draftAnchorRect = anchorEl.getBoundingClientRect();
+    const pt = toAnchorCoords(e, draftAnchorRect);
 
     if (state.mode === 'pin') {
+      draftAnchorRect = null;
       createPinAt(pt.x, pt.y, '', '#facc15', true);
       setMode('read');
       showToast('Sticky note pinned');
       return;
     }
 
-    if (state.mode !== 'draw') return;
+    if (state.mode !== 'draw') {
+      draftAnchorRect = null;
+      return;
+    }
     captureLayer.setPointerCapture(e.pointerId);
 
     if (state.tool === 'eraser') {
@@ -613,37 +675,48 @@ def double (n : Nat) : Nat :=
 
   captureLayer.addEventListener('pointermove', (e) => {
     if (state.mode !== 'draw') return;
-    const pt = toAnchorCoords(e);
+    if (!isErasing && (!activeDraft || !activeDraftEl)) return;
+    const pt = toAnchorCoords(e, draftAnchorRect);
 
     if (isErasing) {
       eraseAt(pt.x, pt.y);
       return;
     }
-    if (!activeDraft || !activeDraftEl) return;
 
     if (activeDraft.tool === 'pen' || activeDraft.tool === 'highlighter') {
       const last = activeDraft.points[activeDraft.points.length - 1];
       if (Math.hypot(pt.x - last.x, pt.y - last.y) < 2.2) return;
       activeDraft.points.push(pt);
-      activeDraftEl.setAttribute('d', pointsToSmoothPath(activeDraft.points));
+      if (draftPathRaf === null) {
+        draftPathRaf = requestAnimationFrame(() => {
+          draftPathRaf = null;
+          if (activeDraft && activeDraftEl) {
+            activeDraftEl.setAttribute('d', pointsToSmoothPath(activeDraft.points));
+          }
+        });
+      }
     } else if (activeDraft.tool === 'arrow' || activeDraft.tool === 'box') {
       activeDraft.x2 = pt.x;
       activeDraft.y2 = pt.y;
-      const replacement = createStrokeElement(activeDraft);
-      if (replacement) {
-        svgLayer.replaceChild(replacement, activeDraftEl);
-        activeDraftEl = replacement;
-      }
+      updateStrokeElementInPlace(activeDraftEl, activeDraft);
     }
   });
 
   function finishPointerGesture() {
+    draftAnchorRect = null;
+    if (draftPathRaf !== null) {
+      cancelAnimationFrame(draftPathRaf);
+      draftPathRaf = null;
+    }
     if (isErasing) {
       isErasing = false;
       erasedInGesture = false;
       return;
     }
     if (!activeDraft) return;
+    if ((activeDraft.tool === 'pen' || activeDraft.tool === 'highlighter') && activeDraftEl) {
+      activeDraftEl.setAttribute('d', pointsToSmoothPath(activeDraft.points));
+    }
     pushUndoSnapshot();
     state.strokes.push(activeDraft);
     activeDraft = null;
@@ -684,8 +757,8 @@ def double (n : Nat) : Nat :=
   }
 
   function renderAllPins() {
-    pinsContainer.textContent = '';
     const pinColors = ['#facc15', '#38bdf8', '#fb7185', '#4ade80'];
+    const frag = document.createDocumentFragment();
 
     for (const pin of state.pins) {
       const wrap = document.createElement('div');
@@ -797,8 +870,9 @@ def double (n : Nat) : Nat :=
         wrap.appendChild(card);
       }
 
-      pinsContainer.appendChild(wrap);
+      frag.appendChild(wrap);
     }
+    pinsContainer.replaceChildren(frag);
   }
 
   // ---------------- Persistent Text Highlights ----------------
@@ -1015,15 +1089,24 @@ def double (n : Nat) : Nat :=
     return text;
   }
 
-  function applyHighlightToRange(range, color, fallbackQuote = '') {
+  function applyHighlightToRange(range, color, fallbackQuote = '', surroundingHint = '') {
     const rawQuote = (range && !range.collapsed ? extractCleanRangeText(range) : fallbackQuote || '').trim();
     const quote = rawQuote.replace(/\s+/g, ' ').trim();
     if (!quote) return null;
 
-    const { text: normFull } = buildNormalizedTextIndex(anchorEl);
-    const idx = normFull.indexOf(quote);
-    const prefix = idx >= 0 ? normFull.slice(Math.max(0, idx - 32), idx) : '';
-    const suffix = idx >= 0 ? normFull.slice(idx + quote.length, idx + quote.length + 32) : '';
+    let prefix = '';
+    let suffix = '';
+    const normHint = String(surroundingHint || '').replace(/\s+/g, ' ').trim();
+    const hintIdx = normHint ? normHint.indexOf(quote) : -1;
+    if (hintIdx >= 0) {
+      prefix = normHint.slice(Math.max(0, hintIdx - 32), hintIdx);
+      suffix = normHint.slice(hintIdx + quote.length, hintIdx + quote.length + 32);
+    } else {
+      const { text: normFull } = buildNormalizedTextIndex(anchorEl);
+      const idx = normFull.indexOf(quote);
+      prefix = idx >= 0 ? normFull.slice(Math.max(0, idx - 32), idx) : '';
+      suffix = idx >= 0 ? normFull.slice(idx + quote.length, idx + quote.length + 32) : '';
+    }
 
     const hl = {
       id: uid('hl'),
@@ -1039,7 +1122,6 @@ def double (n : Nat) : Nat :=
 
     state.highlights.push(hl);
     scheduleSavePageData();
-    syncPageToSidePanel();
     return hl;
   }
 
@@ -1095,8 +1177,13 @@ def double (n : Nat) : Nat :=
   }
 
   function restoreAllHighlights() {
+    if (!state.highlights.length) return;
+    const existingIds = new Set();
+    anchorEl.querySelectorAll('mark.lsb-hl[data-lsb-hl-id]').forEach((m) => {
+      if (m.dataset.lsbHlId) existingIds.add(m.dataset.lsbHlId);
+    });
     for (const hl of state.highlights) {
-      if (!anchorEl.querySelector(`mark.lsb-hl[data-lsb-hl-id="${hl.id}"]`)) {
+      if (!existingIds.has(hl.id)) {
         restoreSingleHighlight(hl);
       }
     }
@@ -1128,7 +1215,6 @@ def double (n : Nat) : Nat :=
     });
     state.highlights = state.highlights.filter((h) => h.id !== hlId);
     scheduleSavePageData();
-    syncPageToSidePanel();
   }
 
   function clearAllHighlightsOnPage() {
@@ -1149,7 +1235,6 @@ def double (n : Nat) : Nat :=
       updatePopoverHighlightUi();
     }
     scheduleSavePageData();
-    syncPageToSidePanel();
   }
 
   function recolorHighlightById(hlId, color) {
@@ -1160,7 +1245,6 @@ def double (n : Nat) : Nat :=
       m.dataset.lsbColor = color;
     });
     scheduleSavePageData();
-    syncPageToSidePanel();
   }
 
   document.addEventListener('click', (e) => {
@@ -1615,7 +1699,12 @@ def double (n : Nat) : Nat :=
             showToast('Highlight updated');
           }
         } else {
-          const hl = applyHighlightToRange(state.popover.range, color, state.popover.selectedText);
+          const hl = applyHighlightToRange(
+            state.popover.range,
+            color,
+            state.popover.selectedText,
+            state.popover.surroundingText
+          );
           if (hl) {
             state.popover.existingHighlightId = hl.id;
             updatePopoverHighlightUi();
@@ -1742,6 +1831,7 @@ def double (n : Nat) : Nat :=
       messages: [],
       streaming: false,
       port: null,
+      scheduler: null,
       glossaryEntry: null,
       webLookup: null
     };
@@ -1870,6 +1960,10 @@ def double (n : Nat) : Nat :=
 
   // ---------------- Streaming AI Chat (Popover & Drawer) ----------------
   function abortPopoverStream() {
+    if (state.popover.scheduler) {
+      state.popover.scheduler.cancel();
+      state.popover.scheduler = null;
+    }
     if (state.popover.port) {
       try { state.popover.port.postMessage({ type: 'abort' }); } catch (_) {}
       try { state.popover.port.disconnect(); } catch (_) {}
@@ -1961,11 +2055,22 @@ def double (n : Nat) : Nat :=
     }
 
     state.popover.port = port;
+    const streamScheduler = window.LSB_GENUI.createStreamScheduler(() => {
+      const scroller = ui.popBody || ui.popChat;
+      const wasNearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90);
+      window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
+      if (scroller && wasNearBottom) {
+        scroller.scrollTop = scroller.scrollHeight;
+      }
+    }, 48);
+    state.popover.scheduler = streamScheduler;
     let settled = false;
 
     port.onDisconnect.addListener(() => {
       if (settled) return;
       settled = true;
+      streamScheduler.flush();
+      state.popover.scheduler = null;
       state.popover.port = null;
       resetSendBtn();
       if (!assistantMsg.content.trim()) {
@@ -1985,15 +2090,12 @@ def double (n : Nat) : Nat :=
 
     port.onMessage.addListener((ev) => {
       if (ev.type === 'delta') {
-        const scroller = ui.popBody || ui.popChat;
-        const wasNearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90);
         assistantMsg.content += ev.text;
-        window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
-        if (scroller && wasNearBottom) {
-          scroller.scrollTop = scroller.scrollHeight;
-        }
+        streamScheduler.schedule();
       } else if (ev.type === 'done') {
         settled = true;
+        streamScheduler.flush();
+        state.popover.scheduler = null;
         resetSendBtn();
         if (!assistantMsg.content.trim()) {
           const reason = ev.finishReason === 'content_filter'
@@ -2012,6 +2114,8 @@ def double (n : Nat) : Nat :=
         state.popover.port = null;
       } else if (ev.type === 'aborted') {
         settled = true;
+        streamScheduler.flush();
+        state.popover.scheduler = null;
         resetSendBtn();
         if (!assistantMsg.content.trim()) {
           activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
@@ -2022,6 +2126,8 @@ def double (n : Nat) : Nat :=
         state.popover.port = null;
       } else if (ev.type === 'error') {
         settled = true;
+        streamScheduler.cancel();
+        state.popover.scheduler = null;
         resetSendBtn();
         renderChatError(activeBubble.contentEl, ev.message, {
           showSettingsBtn: ev.code === 'NO_API_KEY',
@@ -2099,8 +2205,8 @@ def double (n : Nat) : Nat :=
   }
 
   function renderChatThread(container, messages, handlers) {
-    container.textContent = '';
     const nodes = [];
+    const frag = document.createDocumentFragment();
 
     for (let i = 0; i < messages.length; i++) {
       const m = messages[i];
@@ -2112,7 +2218,7 @@ def double (n : Nat) : Nat :=
         bubble.className = 'lsb-user-bubble';
         bubble.textContent = m.display || m.content;
         row.appendChild(bubble);
-        container.appendChild(row);
+        frag.appendChild(row);
         nodes.push({ row, contentEl: bubble });
       } else {
         const bubble = document.createElement('div');
@@ -2179,11 +2285,12 @@ def double (n : Nat) : Nat :=
 
         bubble.append(contentEl, actionsEl);
         row.appendChild(bubble);
-        container.appendChild(row);
+        frag.appendChild(row);
         nodes.push({ row, contentEl, actionsEl, callbacks });
       }
     }
 
+    container.replaceChildren(frag);
     const scroller = container === ui.popChat && ui.popBody ? ui.popBody : container;
     if (scroller) {
       scroller.scrollTop = scroller.scrollHeight;
@@ -2205,13 +2312,24 @@ def double (n : Nat) : Nat :=
     };
   }
 
-  function syncPageToSidePanel() {
+  let syncPageTimer = null;
+  function flushSyncPageToSidePanel() {
+    syncPageTimer = null;
     try {
       chrome.runtime.sendMessage({
         type: "LSB_PAGE_SYNC",
         page: buildPageSnapshot()
       }).catch?.(() => {});
     } catch (_) {}
+  }
+
+  function syncPageToSidePanel(opts = {}) {
+    clearTimeout(syncPageTimer);
+    if (opts && opts.immediate) {
+      flushSyncPageToSidePanel();
+      return;
+    }
+    syncPageTimer = setTimeout(flushSyncPageToSidePanel, 120);
   }
 
   function openSidePanel(tab = "ai", action = "focus", code = "") {
@@ -2385,7 +2503,7 @@ def double (n : Nat) : Nat :=
     }
   });
 
-  window.addEventListener("focus", syncPageToSidePanel);
+  window.addEventListener("focus", () => syncPageToSidePanel());
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) syncPageToSidePanel();
   });
@@ -2434,7 +2552,7 @@ def double (n : Nat) : Nat :=
       return;
     }
     if (msg.type === "LSB_REQUEST_SYNC") {
-      syncPageToSidePanel();
+      syncPageToSidePanel({ immediate: true });
       sendResponse({ ok: true });
       return;
     }
@@ -2558,7 +2676,7 @@ def double (n : Nat) : Nat :=
       .lsb-dock, .lsb-draw-subbar {
         pointer-events: auto;
         background: linear-gradient(180deg, rgba(20, 20, 26, 0.94) 0%, rgba(13, 13, 17, 0.96) 100%);
-        backdrop-filter: blur(16px);
+        backdrop-filter: blur(10px);
         border: 1px solid rgba(255, 255, 255, 0.11);
         box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
         border-radius: 14px;
@@ -2699,6 +2817,7 @@ def double (n : Nat) : Nat :=
         padding: 12px 10px 12px 12px; margin-right: 4px;
         overflow-y: auto; flex: 1;
         display: flex; flex-direction: column; gap: 10px;
+        contain: layout style;
       }
       .lsb-pop-edge-l, .lsb-pop-edge-r {
         position: absolute; top: 10px; bottom: 14px; width: 4px;
@@ -2762,7 +2881,7 @@ def double (n : Nat) : Nat :=
       .lsb-chip:active { transform: scale(0.97); }
 
       /* Chat Thread */
-      .lsb-pop-chat, .lsb-drawer-chat { display: flex; flex-direction: column; gap: 16px; }
+      .lsb-pop-chat, .lsb-drawer-chat { display: flex; flex-direction: column; gap: 16px; contain: layout style; }
       .lsb-drawer-chat { flex: 1; overflow-y: auto; padding: 12px 14px 16px 14px; min-height: 0; }
 
       .lsb-msg-user { display: flex; justify-content: flex-end; }
@@ -2932,6 +3051,7 @@ def double (n : Nat) : Nat :=
         margin: 14px 0; border-radius: 10px; overflow: hidden;
         background: #1e1e1e; border: 1px solid #2e2e32;
         box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+        contain: layout style;
       }
       .lsb-code-head {
         display: flex; align-items: center; justify-content: space-between;

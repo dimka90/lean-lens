@@ -16,6 +16,8 @@
 
   const CHANNEL = 'lean-lens-sandbox';
   const styledInstances = new WeakSet();
+  const tunedEditors = new WeakSet();
+  let cachedHandles = { editor: null, leanMonaco: null };
   let desiredMode = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
 
   function isMonacoEditor(obj) {
@@ -63,6 +65,17 @@
   }
 
   function findLeanHandles() {
+    // Fast O(1) path: reuse cached live Monaco & LeanMonaco handles instead of walking 250 React fibers
+    if (
+      cachedHandles.editor &&
+      cachedHandles.leanMonaco &&
+      typeof cachedHandles.editor.getModel === 'function' &&
+      cachedHandles.editor.getModel() &&
+      (typeof cachedHandles.editor.getDomNode !== 'function' || cachedHandles.editor.getDomNode()?.isConnected)
+    ) {
+      return cachedHandles;
+    }
+
     const out = { editor: null, leanMonaco: null };
 
     // 1. Walk up from the Monaco mount container (.codeview) to the App component fiber
@@ -71,7 +84,10 @@
     let up = 0;
     while (f && up < 30) {
       scanFiberHooks(f, out);
-      if (out.editor && out.leanMonaco) return out;
+      if (out.editor && out.leanMonaco) {
+        cachedHandles = out;
+        return out;
+      }
       f = f.return;
       up++;
     }
@@ -91,12 +107,18 @@
       steps++;
 
       scanFiberHooks(cur, out);
-      if (out.editor && out.leanMonaco) return out;
+      if (out.editor && out.leanMonaco) {
+        cachedHandles = out;
+        return out;
+      }
 
       if (cur.child) queue.push(cur.child);
       if (cur.sibling) queue.push(cur.sibling);
     }
 
+    if (out.editor || out.leanMonaco) {
+      cachedHandles = out;
+    }
     return out;
   }
 
@@ -138,7 +160,32 @@
   }
   ensurePolishStyle(desiredMode);
 
-  function applyModernVSCodeTheme(leanMonaco, mode) {
+  function applyMonacoPerfOptions(editor) {
+    if (!editor || tunedEditors.has(editor) || typeof editor.updateOptions !== 'function') return false;
+    tunedEditors.add(editor);
+    try {
+      editor.updateOptions({
+        minimap: { enabled: false },
+        folding: false,
+        smoothScrolling: false,
+        cursorSmoothCaretAnimation: 'off',
+        occurrencesHighlight: 'off',
+        selectionHighlight: false,
+        renderWhitespace: 'none',
+        codeLens: false,
+        links: false,
+        overviewRulerLanes: 0,
+        wordBasedSuggestions: 'off',
+        quickSuggestionsDelay: 250,
+        hover: { delay: 350 }
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function applyModernVSCodeTheme(leanMonaco, mode, editor) {
     if (!leanMonaco) return false;
     const isLight = mode === 'light';
     try {
@@ -146,8 +193,23 @@
         'workbench.colorTheme': isLight ? 'Default Light Modern' : 'Default Dark Modern',
         'editor.fontFamily': "'DejaVu Sans Mono', 'JuliaMono', 'Noto Color Emoji', monospace",
         'editor.fontLigatures': false,
-        'editor.semanticHighlighting.enabled': true
+        'editor.semanticHighlighting.enabled': true,
+        // Trim heavy Monaco visual features that cause typing/scroll lag inside a narrow Side Panel
+        'editor.minimap.enabled': false,
+        'editor.folding': false,
+        'editor.smoothScrolling': false,
+        'editor.cursorSmoothCaretAnimation': 'off',
+        'editor.occurrencesHighlight': 'off',
+        'editor.selectionHighlight': false,
+        'editor.renderWhitespace': 'none',
+        'editor.codeLens': false,
+        'editor.links': false,
+        'editor.overviewRulerLanes': 0,
+        'editor.wordBasedSuggestions': 'off',
+        'editor.quickSuggestionsDelay': 250,
+        'editor.hover.delay': 350
       });
+      if (editor) applyMonacoPerfOptions(editor);
       ensurePolishStyle(mode);
       return true;
     } catch (_) {
@@ -156,22 +218,27 @@
   }
 
   // Upgrade live.lean-lang.org's default "Visual Studio Dark" to full VS Code "Default Dark Modern"
-  // automatically as soon as LeanMonaco finishes mounting.
+  // and apply low-latency Monaco options automatically as soon as LeanMonaco mounts.
   function watchForInitialThemeUpgrade() {
     let attempts = 0;
-    const timer = setInterval(() => {
+    function poll() {
       attempts++;
-      const { leanMonaco } = findLeanHandles();
+      const { editor, leanMonaco } = findLeanHandles();
       if (leanMonaco && !styledInstances.has(leanMonaco)) {
         styledInstances.add(leanMonaco);
-        applyModernVSCodeTheme(leanMonaco, desiredMode);
-        clearInterval(timer);
+        applyModernVSCodeTheme(leanMonaco, desiredMode, editor);
+      }
+      if (editor && !tunedEditors.has(editor)) {
+        applyMonacoPerfOptions(editor);
+      }
+      if (leanMonaco && editor && styledInstances.has(leanMonaco) && tunedEditors.has(editor)) {
         return;
       }
-      if (attempts >= 80) {
-        clearInterval(timer);
+      if (attempts < 60) {
+        setTimeout(poll, attempts < 16 ? 220 : 450);
       }
-    }, 250);
+    }
+    setTimeout(poll, 180);
   }
   watchForInitialThemeUpgrade();
 
@@ -305,7 +372,7 @@
       desiredMode = msg.theme === 'light' ? 'light' : 'dark';
       if (leanMonaco) {
         styledInstances.add(leanMonaco);
-        const ok = applyModernVSCodeTheme(leanMonaco, desiredMode);
+        const ok = applyModernVSCodeTheme(leanMonaco, desiredMode, editor);
         reply({ ok });
       } else {
         reply({ ok: false, reason: 'leanmonaco_not_ready' });
@@ -316,6 +383,7 @@
     if (msg.action === 'restart') {
       if (leanMonaco && typeof leanMonaco.restart === 'function') {
         try {
+          cachedHandles = { editor: null, leanMonaco: null };
           leanMonaco.restart();
           reply({ ok: true });
         } catch (_) {
@@ -334,7 +402,9 @@
 
     if (leanMonaco && !styledInstances.has(leanMonaco)) {
       styledInstances.add(leanMonaco);
-      applyModernVSCodeTheme(leanMonaco, desiredMode);
+      applyModernVSCodeTheme(leanMonaco, desiredMode, editor);
+    } else if (editor && !tunedEditors.has(editor)) {
+      applyMonacoPerfOptions(editor);
     }
 
     if (msg.action === 'ping') {
@@ -390,7 +460,18 @@
         skipped = true;
       } else {
         const divider = msg.divider ? `-- ${msg.divider}` : '-- ---';
-        nextText = `${current.replace(/\s+$/, '')}\n\n${divider}\n${snippet}\n`;
+        let base = current.replace(/\s+$/, '');
+        // Keep Preview.lean lean (~150 lines max) so Lean 4 doesn't re-elaborate 400 old lines on every keystroke
+        const maxLines = typeof msg.maxLines === 'number' && msg.maxLines > 20 ? msg.maxLines : 150;
+        const dividerSep = `\n\n${divider}\n`;
+        if (base.split('\n').length + snippet.split('\n').length > maxLines && base.includes(dividerSep)) {
+          const blocks = base.split(dividerSep);
+          while (blocks.length > 1 && blocks.join(dividerSep).split('\n').length + snippet.split('\n').length > maxLines) {
+            blocks.shift();
+          }
+          base = blocks.join(dividerSep);
+        }
+        nextText = `${base}${dividerSep}${snippet}\n`;
       }
 
       if (skipped) {

@@ -329,13 +329,32 @@ ${genuiGuide}${customBlock}
 ${[title, url, selected, surrounding].filter(Boolean).join('\n')}`;
 }
 
+const MAX_HISTORY_MESSAGES = 24;
+let cachedSettings = null;
+
+function trimMessagesForApi(rawMessages, maxCount = MAX_HISTORY_MESSAGES) {
+  const arr = Array.isArray(rawMessages) ? rawMessages : [];
+  if (arr.length <= maxCount) return arr;
+  return arr.slice(-maxCount);
+}
+
 async function getSettings() {
+  if (cachedSettings) return { ...cachedSettings };
   const data = await chrome.storage.local.get('lsb_settings');
   const merged = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
   if (merged.analogyLanguages === 'Go, TypeScript, Solidity') {
     merged.analogyLanguages = 'Rust, Go, TypeScript';
   }
-  return merged;
+  cachedSettings = merged;
+  return { ...merged };
+}
+
+if (chrome.storage?.onChanged) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.lsb_settings) {
+      cachedSettings = null;
+    }
+  });
 }
 
 // ==========================================================================
@@ -383,7 +402,7 @@ chrome.runtime.onConnect.addListener((port) => {
       }
 
       const systemPrompt = buildSystemPrompt(settings, msg.pageContext || {});
-      const userMessages = Array.isArray(msg.messages) ? msg.messages : [];
+      const userMessages = trimMessagesForApi(msg.messages, MAX_HISTORY_MESSAGES);
       const useAnthropic = isAnthropicProvider(settings);
 
       let endpoint;
@@ -516,6 +535,14 @@ chrome.runtime.onConnect.addListener((port) => {
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split(/\r?\n/);
           buffer = lines.pop() || '';
+          let chunkDelta = '';
+
+          const flushChunkDelta = () => {
+            if (chunkDelta) {
+              port.postMessage({ type: 'delta', text: chunkDelta });
+              chunkDelta = '';
+            }
+          };
 
           for (const rawLine of lines) {
             const line = rawLine.trim();
@@ -524,12 +551,14 @@ chrome.runtime.onConnect.addListener((port) => {
 
             const dataStr = line.slice(5).trim();
             if (dataStr === '[DONE]') {
+              flushChunkDelta();
               port.postMessage({ type: 'done', hasContent: receivedAnyText, finishReason });
               return;
             }
             try {
               const parsed = JSON.parse(dataStr);
               if (parsed?.error) {
+                flushChunkDelta();
                 port.postMessage({
                   type: 'error',
                   message: `API error: ${parsed.error.message || JSON.stringify(parsed.error).slice(0, 260)}`
@@ -539,10 +568,11 @@ chrome.runtime.onConnect.addListener((port) => {
               if (useAnthropic) {
                 if (parsed.type === 'content_block_delta' && parsed.delta?.type === 'text_delta' && parsed.delta.text) {
                   receivedAnyText = true;
-                  port.postMessage({ type: 'delta', text: parsed.delta.text });
+                  chunkDelta += parsed.delta.text;
                 } else if (parsed.type === 'message_delta' && parsed.delta?.stop_reason) {
                   finishReason = parsed.delta.stop_reason;
                 } else if (parsed.type === 'message_stop') {
+                  flushChunkDelta();
                   port.postMessage({ type: 'done', hasContent: receivedAnyText, finishReason });
                   return;
                 }
@@ -552,13 +582,14 @@ chrome.runtime.onConnect.addListener((port) => {
                 const delta = choice?.delta?.content ?? choice?.message?.content ?? '';
                 if (delta) {
                   receivedAnyText = true;
-                  port.postMessage({ type: 'delta', text: delta });
+                  chunkDelta += delta;
                 }
               }
             } catch (_) {
               // Ignore partial/keepalive frames
             }
           }
+          flushChunkDelta();
         }
       } finally {
         clearTimeout(idleTimer);
@@ -749,9 +780,28 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   }
 }
 
+const WEB_LOOKUP_CACHE = new Map();
+const WEB_LOOKUP_CACHE_MAX = 80;
+const WEB_LOOKUP_TTL_MS = 30 * 60 * 1000;
+
+function cacheWebLookup(key, result) {
+  if (WEB_LOOKUP_CACHE.size >= WEB_LOOKUP_CACHE_MAX) {
+    const oldest = WEB_LOOKUP_CACHE.keys().next().value;
+    WEB_LOOKUP_CACHE.delete(oldest);
+  }
+  WEB_LOOKUP_CACHE.set(key, { result, at: Date.now() });
+  return result;
+}
+
 async function lookupWeb(rawTerm) {
   const cleaned = String(rawTerm || '').trim().replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '');
   if (!cleaned || cleaned.length > 60) return null;
+
+  const cacheKey = cleaned.toLowerCase();
+  const cached = WEB_LOOKUP_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.at < WEB_LOOKUP_TTL_MS) {
+    return cached.result;
+  }
 
   const isSingleWord = /^[a-zA-Z-]+$/.test(cleaned);
 
@@ -759,7 +809,7 @@ async function lookupWeb(rawTerm) {
   if (isSingleWord) {
     try {
       const r = await fetchWithTimeout(
-        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleaned.toLowerCase())}`
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cacheKey)}`
       );
       if (r.ok) {
         const json = await r.json();
@@ -767,13 +817,13 @@ async function lookupWeb(rawTerm) {
         const meaning = entry?.meanings?.[0];
         const def = meaning?.definitions?.[0];
         if (def?.definition) {
-          return {
+          return cacheWebLookup(cacheKey, {
             source: 'Dictionary',
             title: entry.word || cleaned,
             partOfSpeech: meaning.partOfSpeech || '',
             summary: def.definition,
             example: def.example || ''
-          };
+          });
         }
       }
     } catch (_) {
@@ -790,17 +840,17 @@ async function lookupWeb(rawTerm) {
     if (r.ok) {
       const j = await r.json();
       if (j.extract && j.type !== 'disambiguation') {
-        return {
+        return cacheWebLookup(cacheKey, {
           source: 'Wikipedia',
           title: j.title || cleaned,
           summary: j.extract.length > 360 ? j.extract.slice(0, 357) + '...' : j.extract,
           url: j.content_urls?.desktop?.page || ''
-        };
+        });
       }
     }
   } catch (_) {}
 
-  return null;
+  return cacheWebLookup(cacheKey, null);
 }
 
 async function testConnection(overrideSettings) {

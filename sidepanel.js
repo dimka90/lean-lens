@@ -152,6 +152,7 @@ def double (n : Nat) : Nat :=
       messages: [],
       streaming: false,
       port: null,
+      scheduler: null,
       historyOpen: false,
       rosettaOpen: false,
       rosettaLang: 'Auto',
@@ -325,7 +326,7 @@ def double (n : Nat) : Nat :=
       ui.livePageBadge.title = state.activePage.url || shortTitle;
     }
     if (state.activeTab === 'notes') {
-      if (state.notesView === 'mastery') renderMasteryMap();
+      if (state.notesView === 'mastery') scheduleMasteryRender();
       else renderNotesTab();
     }
   }
@@ -653,7 +654,8 @@ def double (n : Nat) : Nat :=
     const res = await sendSandboxBridgeCommand(tab, {
       action: 'append',
       code: snippet,
-      divider: '---'
+      divider: '---',
+      maxLines: 150
     });
 
     if (res?.ok) {
@@ -669,12 +671,20 @@ def double (n : Nat) : Nat :=
       return;
     }
 
-    const base = (tab.code || '').trim();
+    let base = (tab.code || '').trim();
+    const dividerSep = '\n\n-- ---\n';
+    if (base && !base.endsWith(snippet) && base.split('\n').length + snippet.split('\n').length > 150 && base.includes(dividerSep)) {
+      const blocks = base.split(dividerSep);
+      while (blocks.length > 1 && blocks.join(dividerSep).split('\n').length + snippet.split('\n').length > 150) {
+        blocks.shift();
+      }
+      base = blocks.join(dividerSep);
+    }
     const combined = !base
       ? snippet
       : base.endsWith(snippet)
         ? base
-        : `${base}\n\n-- ---\n${snippet}`;
+        : `${base}${dividerSep}${snippet}`;
     loadTabIframe(tab, combined);
     updateSandboxBarMeta(tab);
     showToast(`Appended to ${tab.name} (${combined.split('\n').length} lines)`);
@@ -759,12 +769,17 @@ def double (n : Nat) : Nat :=
   // ---------------- Live Inline Sandbox AI Coach (Stays right on Run tab!) ----------------
   const coachState = {
     port: null,
+    scheduler: null,
     lastPrompt: '',
     lastLabel: '',
     lastReply: ''
   };
 
   function abortCoachStream() {
+    if (coachState.scheduler) {
+      coachState.scheduler.cancel();
+      coachState.scheduler = null;
+    }
     if (coachState.port) {
       try { coachState.port.postMessage({ type: 'abort' }); } catch (_) {}
       try { coachState.port.disconnect(); } catch (_) {}
@@ -789,7 +804,7 @@ def double (n : Nat) : Nat :=
         { role: 'assistant', content: coachState.lastReply }
       );
       updateTutorEmptyState();
-      persistCurrentChat();
+      persistCurrentChat({ immediate: true });
       renderChatThread(ui.drawerChat, state.chat.messages);
       switchTab('ai');
     });
@@ -839,6 +854,13 @@ def double (n : Nat) : Nat :=
     }
 
     coachState.port = port;
+    const streamScheduler = window.LSB_GENUI.createStreamScheduler(() => {
+      const scroller = ui.coachSheetBody;
+      const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90;
+      window.LSB_GENUI.renderMessageInto(ui.coachSheetBody, coachState.lastReply, callbacks);
+      if (nearBottom) scroller.scrollTop = scroller.scrollHeight;
+    }, 48);
+    coachState.scheduler = streamScheduler;
     let settled = false;
 
     const finishUi = () => {
@@ -851,6 +873,8 @@ def double (n : Nat) : Nat :=
     port.onDisconnect.addListener(() => {
       if (settled) return;
       settled = true;
+      streamScheduler.flush();
+      coachState.scheduler = null;
       coachState.port = null;
       finishUi();
       if (!coachState.lastReply.trim()) {
@@ -860,13 +884,12 @@ def double (n : Nat) : Nat :=
 
     port.onMessage.addListener((ev) => {
       if (ev.type === 'delta') {
-        const scroller = ui.coachSheetBody;
-        const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90;
         coachState.lastReply += ev.text;
-        window.LSB_GENUI.renderMessageInto(ui.coachSheetBody, coachState.lastReply, callbacks);
-        if (nearBottom) scroller.scrollTop = scroller.scrollHeight;
+        streamScheduler.schedule();
       } else if (ev.type === 'done') {
         settled = true;
+        streamScheduler.flush();
+        coachState.scheduler = null;
         coachState.port = null;
         finishUi();
         if (!coachState.lastReply.trim()) {
@@ -877,6 +900,8 @@ def double (n : Nat) : Nat :=
         try { port.disconnect(); } catch (_) {}
       } else if (ev.type === 'aborted') {
         settled = true;
+        streamScheduler.flush();
+        coachState.scheduler = null;
         coachState.port = null;
         finishUi();
         if (!coachState.lastReply.trim()) {
@@ -885,6 +910,8 @@ def double (n : Nat) : Nat :=
         try { port.disconnect(); } catch (_) {}
       } else if (ev.type === 'error') {
         settled = true;
+        streamScheduler.cancel();
+        coachState.scheduler = null;
         coachState.port = null;
         finishUi();
         renderChatError(ui.coachSheetBody, ev.message, { showSettingsBtn: ev.code === 'NO_API_KEY' });
@@ -1067,6 +1094,10 @@ def double (n : Nat) : Nat :=
   }
 
   function abortChatStream() {
+    if (state.chat.scheduler) {
+      state.chat.scheduler.cancel();
+      state.chat.scheduler = null;
+    }
     if (state.chat.port) {
       try { state.chat.port.postMessage({ type: 'abort' }); } catch (_) {}
       try { state.chat.port.disconnect(); } catch (_) {}
@@ -1084,7 +1115,7 @@ def double (n : Nat) : Nat :=
     ui.drawerChat.textContent = '';
     if (state.chat.historyOpen) toggleChatHistoryPanel(false);
     updateTutorEmptyState();
-    renderChatHistoryList();
+    updateHistoryBadge();
     if (notify) showToast('Started a fresh chat');
   }
 
@@ -1096,7 +1127,15 @@ def double (n : Nat) : Nat :=
     if (next) renderChatHistoryList();
   }
 
-  function persistCurrentChat() {
+  function updateHistoryBadge() {
+    const count = state.chatHistory.length;
+    ui.historyBadge.textContent = String(count);
+    ui.historyBadge.style.display = count > 0 ? 'inline-flex' : 'none';
+    ui.historyClearAll.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+
+  let persistChatTimer = null;
+  function persistCurrentChatNow() {
     const cleanMsgs = state.chat.messages
       .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.content.trim().length > 0))
       .map((m) => ({
@@ -1123,14 +1162,25 @@ def double (n : Nat) : Nat :=
 
     state.chatHistory = [entry, ...state.chatHistory.filter((c) => c.id !== entry.id)].slice(0, 30);
     saveGlobal('lsb_chat_history', state.chatHistory);
-    renderChatHistoryList();
+    if (state.chat.historyOpen) {
+      renderChatHistoryList();
+    } else {
+      updateHistoryBadge();
+    }
+  }
+
+  function persistCurrentChat(opts = {}) {
+    clearTimeout(persistChatTimer);
+    if (opts.immediate) {
+      persistCurrentChatNow();
+      return;
+    }
+    persistChatTimer = setTimeout(persistCurrentChatNow, 250);
   }
 
   function renderChatHistoryList() {
     const count = state.chatHistory.length;
-    ui.historyBadge.textContent = String(count);
-    ui.historyBadge.style.display = count > 0 ? 'inline-flex' : 'none';
-    ui.historyClearAll.style.display = count > 0 ? 'inline-flex' : 'none';
+    updateHistoryBadge();
     ui.historyList.textContent = '';
 
     if (!count) {
@@ -1138,6 +1188,7 @@ def double (n : Nat) : Nat :=
       return;
     }
 
+    const frag = document.createDocumentFragment();
     for (const chat of state.chatHistory) {
       const item = document.createElement('div');
       item.className = `lsb-history-item${chat.id === state.chat.id ? ' active' : ''}`;
@@ -1172,8 +1223,9 @@ def double (n : Nat) : Nat :=
       });
 
       item.append(main, del);
-      ui.historyList.appendChild(item);
+      frag.appendChild(item);
     }
+    ui.historyList.appendChild(frag);
   }
 
   function renderChatError(el, message, opts = {}) {
@@ -1209,8 +1261,8 @@ def double (n : Nat) : Nat :=
   }
 
   function renderChatThread(container, messages) {
-    container.textContent = '';
     const nodes = [];
+    const frag = document.createDocumentFragment();
 
     for (const m of messages) {
       const row = document.createElement('div');
@@ -1221,7 +1273,7 @@ def double (n : Nat) : Nat :=
         bubble.className = 'lsb-user-bubble';
         bubble.textContent = m.display || m.content;
         row.appendChild(bubble);
-        container.appendChild(row);
+        frag.appendChild(row);
         nodes.push({ row, contentEl: bubble });
       } else {
         const bubble = document.createElement('div');
@@ -1271,11 +1323,12 @@ def double (n : Nat) : Nat :=
         actionsEl.append(pinBtn, copyBtn);
         bubble.append(contentEl, actionsEl);
         row.appendChild(bubble);
-        container.appendChild(row);
+        frag.appendChild(row);
         nodes.push({ row, contentEl, actionsEl, callbacks });
       }
     }
 
+    container.replaceChildren(frag);
     container.scrollTop = container.scrollHeight;
     return nodes;
   }
@@ -1351,31 +1404,39 @@ def double (n : Nat) : Nat :=
     }
 
     state.chat.port = port;
+    const streamScheduler = window.LSB_GENUI.createStreamScheduler(() => {
+      const wasNearBottom = ui.drawerChat.scrollHeight - ui.drawerChat.scrollTop - ui.drawerChat.clientHeight < 90;
+      window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
+      if (wasNearBottom) {
+        ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
+      }
+    }, 48);
+    state.chat.scheduler = streamScheduler;
     let settled = false;
 
     port.onDisconnect.addListener(() => {
       if (settled) return;
       settled = true;
+      streamScheduler.flush();
+      state.chat.scheduler = null;
       state.chat.port = null;
       resetSendBtn();
       if (!assistantMsg.content.trim()) {
         renderChatError(activeBubble.contentEl, 'Connection closed before a reply arrived.', { onRetry: retryFn });
       } else {
         activeBubble.actionsEl.style.display = 'flex';
-        persistCurrentChat();
+        persistCurrentChat({ immediate: true });
       }
     });
 
     port.onMessage.addListener((ev) => {
       if (ev.type === 'delta') {
-        const wasNearBottom = ui.drawerChat.scrollHeight - ui.drawerChat.scrollTop - ui.drawerChat.clientHeight < 90;
         assistantMsg.content += ev.text;
-        window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
-        if (wasNearBottom) {
-          ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
-        }
+        streamScheduler.schedule();
       } else if (ev.type === 'done') {
         settled = true;
+        streamScheduler.flush();
+        state.chat.scheduler = null;
         resetSendBtn();
         if (!assistantMsg.content.trim()) {
           const reason = ev.finishReason === 'content_filter'
@@ -1385,7 +1446,7 @@ def double (n : Nat) : Nat :=
         } else {
           const wasNearBottom = ui.drawerChat.scrollHeight - ui.drawerChat.scrollTop - ui.drawerChat.clientHeight < 110;
           activeBubble.actionsEl.style.display = 'flex';
-          persistCurrentChat();
+          persistCurrentChat({ immediate: true });
           if (wasNearBottom) {
             ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
           }
@@ -1397,17 +1458,21 @@ def double (n : Nat) : Nat :=
         state.chat.port = null;
       } else if (ev.type === 'aborted') {
         settled = true;
+        streamScheduler.flush();
+        state.chat.scheduler = null;
         resetSendBtn();
         if (!assistantMsg.content.trim()) {
           activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
         } else {
           activeBubble.actionsEl.style.display = 'flex';
-          persistCurrentChat();
+          persistCurrentChat({ immediate: true });
         }
         try { port.disconnect(); } catch (_) {}
         state.chat.port = null;
       } else if (ev.type === 'error') {
         settled = true;
+        streamScheduler.cancel();
+        state.chat.scheduler = null;
         resetSendBtn();
         renderChatError(activeBubble.contentEl, ev.message, {
           showSettingsBtn: ev.code === 'NO_API_KEY',
@@ -1588,6 +1653,7 @@ def double (n : Nat) : Nat :=
       return;
     }
 
+    const frag = document.createDocumentFragment();
     for (const v of list) {
       const card = document.createElement('div');
       card.className = 'lsb-item-card lsb-vocab-card';
@@ -1682,11 +1748,18 @@ def double (n : Nat) : Nat :=
 
       foot.appendChild(footActs);
       card.appendChild(foot);
-      ui.vocabList.appendChild(card);
+      frag.appendChild(card);
     }
+    ui.vocabList.appendChild(frag);
   }
 
-  ui.vocabSearch.addEventListener('input', renderVocabTab);
+  let vocabSearchTimer = null;
+  function scheduleVocabRender() {
+    clearTimeout(vocabSearchTimer);
+    vocabSearchTimer = setTimeout(renderVocabTab, 120);
+  }
+
+  ui.vocabSearch.addEventListener('input', scheduleVocabRender);
   document.querySelector('.lsb-export-vocab').addEventListener('click', () => {
     if (!state.vocab.length) { showToast('Vocab Deck is empty'); return; }
     const lines = ['# Lean Lens — Personal Vocab Deck', ''];
@@ -1730,6 +1803,7 @@ def double (n : Nat) : Nat :=
       return;
     }
 
+    const frag = document.createDocumentFragment();
     for (const pin of pins) {
       const card = document.createElement('div');
       card.className = 'lsb-item-card lsb-note-card clickable';
@@ -1752,7 +1826,7 @@ def double (n : Nat) : Nat :=
       card.addEventListener('click', () => {
         sendToActivePage({ type: 'LSB_SCROLL_TO_PIN', pinId: pin.id });
       });
-      ui.notesList.appendChild(card);
+      frag.appendChild(card);
     }
 
     const hlMeta = {
@@ -1817,8 +1891,9 @@ def double (n : Nat) : Nat :=
       card.addEventListener('click', () => {
         sendToActivePage({ type: 'LSB_SCROLL_TO_HL', hlId: hl.id });
       });
-      ui.notesList.appendChild(card);
+      frag.appendChild(card);
     }
+    ui.notesList.appendChild(frag);
   }
 
   // ---------------- Cross-Chapter Visual Mastery Map ----------------
@@ -1946,7 +2021,7 @@ def double (n : Nat) : Nat :=
     const masteryPct = totalMarks > 0 ? Math.round((totalMastered / totalMarks) * 100) : 0;
     const chaptersDone = Object.keys(completedMap).length;
 
-    ui.masteryView.textContent = '';
+    const frag = document.createDocumentFragment();
 
     // 1. Visual Mastery Overview Card
     const summaryCard = document.createElement('div');
@@ -1972,19 +2047,19 @@ def double (n : Nat) : Nat :=
         <div class="lsb-mstat"><strong class="lsb-mstat-num">${vocabCount}</strong><span>Vocab</span></div>
       </div>
     `;
-    ui.masteryView.appendChild(summaryCard);
+    frag.appendChild(summaryCard);
 
     // 2. Weak Spots / Revisit Queue Across All Chapters
     const revHeader = document.createElement('div');
     revHeader.className = 'lsb-mastery-sec-head';
     revHeader.innerHTML = `<span>Weak Spots · Revisit Queue</span><span class="lsb-mastery-count">${revisitItems.length}</span>`;
-    ui.masteryView.appendChild(revHeader);
+    frag.appendChild(revHeader);
 
     if (!revisitItems.length) {
       const emptyRev = document.createElement('div');
       emptyRev.className = 'lsb-empty lsb-empty-sm';
       emptyRev.innerHTML = 'No items marked <strong>Revisit</strong> yet.<br/>Highlight tricky paragraphs in <strong>Blue</strong> on any chapter to collect them here.';
-      ui.masteryView.appendChild(emptyRev);
+      frag.appendChild(emptyRev);
     } else {
       for (const item of revisitItems) {
         const card = document.createElement('div');
@@ -2033,7 +2108,7 @@ def double (n : Nat) : Nat :=
 
         foot.append(drillBtn, masteredBtn);
         card.append(head, body, foot);
-        ui.masteryView.appendChild(card);
+        frag.appendChild(card);
       }
     }
 
@@ -2043,7 +2118,7 @@ def double (n : Nat) : Nat :=
       const chHeader = document.createElement('div');
       chHeader.className = 'lsb-mastery-sec-head';
       chHeader.innerHTML = `<span>Studied Chapters</span><span class="lsb-mastery-count">${chapters.length}</span>`;
-      ui.masteryView.appendChild(chHeader);
+      frag.appendChild(chHeader);
 
       for (const ch of chapters) {
         const row = document.createElement('a');
@@ -2072,9 +2147,17 @@ def double (n : Nat) : Nat :=
         pills.innerHTML = chips.length ? chips.join('<span class="lsb-dot-sep">·</span>') : '<span>Marked complete</span>';
 
         row.append(top, pills);
-        ui.masteryView.appendChild(row);
+        frag.appendChild(row);
       }
     }
+
+    ui.masteryView.replaceChildren(frag);
+  }
+
+  let masteryRenderTimer = null;
+  function scheduleMasteryRender() {
+    clearTimeout(masteryRenderTimer);
+    masteryRenderTimer = setTimeout(renderMasteryMap, 180);
   }
 
   ui.completeCb.addEventListener('change', async () => {
@@ -2367,12 +2450,12 @@ def double (n : Nat) : Nat :=
     if (changes.lsb_completed) {
       state.completed = changes.lsb_completed.newValue || {};
       if (state.activeTab === 'notes') {
-        if (state.notesView === 'mastery') renderMasteryMap();
+        if (state.notesView === 'mastery') scheduleMasteryRender();
         else renderNotesTab();
       }
     }
     if (state.activeTab === 'notes' && state.notesView === 'mastery' && Object.keys(changes).some((k) => k.startsWith('lsb_page:'))) {
-      renderMasteryMap();
+      scheduleMasteryRender();
     }
     if (changes.lsb_settings) {
       const next = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };

@@ -461,4 +461,79 @@ test('v2 features (Sandbox Coach, Rosetta Stone, Mastery Map) are wired cleanly'
   assert.ok(spJs.includes('setupDrawerLeanSymbols'));
 });
 
+test('genui.buildHighlightedCodeHtml caches repeated blocks (O(1) LRU hit) and stays bounded', () => {
+  const sample = 'def fib : Nat → Nat\n  | 0 => 0\n  | 1 => 1\n  | n + 2 => fib (n + 1) + fib n';
+  const first = genui.buildHighlightedCodeHtml(sample, 'lean');
+  const second = genui.buildHighlightedCodeHtml(sample, 'lean');
+  assert.strictEqual(first, second, 'Expected identical cached object reference on repeat call');
+
+  // Exercise LRU eviction cleanly beyond max capacity without errors
+  for (let i = 0; i < 260; i++) {
+    genui.buildHighlightedCodeHtml(`def v${i} : Nat := ${i}`, 'lean');
+  }
+  const afterEvict = genui.buildHighlightedCodeHtml(sample, 'lean');
+  assert.equal(afterEvict.html, first.html);
+  assert.equal(afterEvict.lineCount, first.lineCount);
+});
+
+test('genui.createStreamScheduler coalesces burst updates and supports flush/cancel', () => {
+  let runs = 0;
+  const sched = genui.createStreamScheduler(() => {
+    runs++;
+  }, 60);
+
+  // Burst 20 token updates then flush immediately -> should render exactly once
+  for (let i = 0; i < 20; i++) sched.schedule();
+  sched.flush();
+  assert.equal(runs, 1, 'Expected 20 coalesced schedules + flush to render once');
+
+  // Flushing when clean should be a no-op
+  sched.flush();
+  assert.equal(runs, 1, 'Expected clean flush to be a no-op');
+
+  // Cancel discards pending dirty render cleanly
+  sched.schedule();
+  sched.cancel();
+  sched.flush();
+  assert.equal(runs, 1, 'Expected cancelled schedule not to render on flush');
+});
+
+test('full-extension performance optimizations are wired cleanly across all modules', () => {
+  const bridge = fs.readFileSync(path.join(ROOT, 'sandbox-bridge.js'), 'utf8');
+  assert.ok(bridge.includes('cachedHandles'), 'Expected cached Monaco handles in sandbox-bridge.js');
+  assert.ok(bridge.includes('applyMonacoPerfOptions'), 'Expected direct Monaco option tuning');
+  assert.ok(bridge.includes('maxLines'), 'Expected rolling Preview.lean line cap');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('createStreamScheduler'), 'Expected coalesced streaming in sidepanel.js');
+  assert.ok(spJs.includes('scheduleVocabRender'), 'Expected debounced vocab search');
+  assert.ok(spJs.includes('scheduleMasteryRender'), 'Expected debounced mastery sync');
+
+  const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
+  assert.ok(spCss.includes('contain: strict'), 'Expected strict containment on Monaco iframe stage');
+  assert.ok(spCss.includes('content-visibility: auto'), 'Expected content-visibility on deck/note cards');
+  assert.ok(!spCss.includes('backdrop-filter: blur(12px)'), 'Expected GPU blur removed from settings footer');
+
+  const contentJs = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
+  assert.ok(contentJs.includes('createStreamScheduler'), 'Expected coalesced streaming in popover');
+  assert.ok(contentJs.includes('progressRafPending'), 'Expected rAF-throttled reading progress');
+  assert.ok(contentJs.includes('updateStrokeElementInPlace'), 'Expected in-place SVG stroke updates');
+  assert.ok(contentJs.includes('EXCERPT_CACHE_TTL_MS'), 'Expected memoized page excerpt cache');
+
+  const darkCss = fs.readFileSync(path.join(ROOT, 'dark-theme.css'), 'utf8');
+  assert.ok(darkCss.includes('transform: scaleX(0)'), 'Expected GPU scaleX progress bar');
+
+  const bgJs = fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8');
+  assert.ok(bgJs.includes('cachedSettings'), 'Expected cached settings in service worker');
+  assert.ok(bgJs.includes('MAX_HISTORY_MESSAGES'), 'Expected capped outbound chat context');
+  assert.ok(bgJs.includes('WEB_LOOKUP_CACHE'), 'Expected web lookup LRU cache');
+  assert.ok(bgJs.includes('flushChunkDelta'), 'Expected chunk-batched SSE IPC flushing');
+
+  const glossJs = fs.readFileSync(path.join(ROOT, 'glossary.js'), 'utf8');
+  assert.ok(glossJs.includes('MULTI_WORD_ENTRIES'), 'Expected pre-indexed multi-word glossary table');
+
+  const popJs = fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8');
+  assert.ok(popJs.includes('Promise.all'), 'Expected parallel startup queries in popup.js');
+});
+
 console.log(`\nAll ${passed} tests passed!`);

@@ -488,6 +488,7 @@
 
   // Build fast lookup map from normalized term + aliases
   const INDEX = new Map();
+  const MULTI_WORD_ENTRIES = [];
   for (const entry of ENTRIES) {
     const nt = normalize(entry.term);
     if (nt) INDEX.set(nt, entry);
@@ -496,6 +497,11 @@
         const na = normalize(alias);
         if (na) INDEX.set(na, entry);
       }
+    }
+  }
+  for (const [key, entry] of INDEX.entries()) {
+    if (key.includes(' ')) {
+      MULTI_WORD_ENTRIES.push([key, entry]);
     }
   }
 
@@ -525,9 +531,9 @@
     // 3. Check if a multi-word selection starts with or contains an exact glossary phrase
     const words = q.split(' ');
     if (words.length <= 4) {
-      for (const [key, entry] of INDEX.entries()) {
-        if (key.includes(' ') && q.includes(key)) {
-          return entry;
+      for (let i = 0; i < MULTI_WORD_ENTRIES.length; i++) {
+        if (q.includes(MULTI_WORD_ENTRIES[i][0])) {
+          return MULTI_WORD_ENTRIES[i][1];
         }
       }
       // Single-word fallback on first or last token (e.g. "Nat.zero" or "Bool.true")
