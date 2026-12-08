@@ -1459,6 +1459,7 @@ def double (n : Nat) : Nat :=
         <div class="lsb-pop-chips">
           <button type="button" class="lsb-chip" data-prompt="explain">Explain simply</button>
           <button type="button" class="lsb-chip" data-prompt="deep">Deep dive</button>
+          <button type="button" class="lsb-chip" data-prompt="hints">3-step hints</button>
           <button type="button" class="lsb-chip" data-prompt="symbols">Symbols &amp; Math</button>
           <button type="button" class="lsb-chip" data-prompt="analogy">Rust / Go / TS</button>
           <button type="button" class="lsb-chip" data-prompt="trace">Step-by-step</button>
@@ -1466,9 +1467,14 @@ def double (n : Nat) : Nat :=
         <div class="lsb-pop-chat"></div>
       </div>
       <form class="lsb-pop-foot">
-        <div class="lsb-composer-pill">
-          <input type="text" class="lsb-pop-input" placeholder="Ask a follow-up..." />
-          <button type="submit" class="lsb-send-btn" title="Send">${ICONS.send}</button>
+        <div class="lsb-composer-wrap">
+          <div class="lsb-sym-hint lsb-pop-sym-hint" style="display:none"></div>
+          <div class="lsb-sym-palette lsb-pop-sym-palette" style="display:none"></div>
+          <div class="lsb-composer-pill">
+            <input type="text" class="lsb-pop-input" placeholder="Ask a follow-up... (try \to, \a, \forall)" />
+            <button type="button" class="lsb-sym-toggle lsb-pop-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
+            <button type="submit" class="lsb-send-btn" title="Send">${ICONS.send}</button>
+          </div>
         </div>
       </form>
       <div class="lsb-pop-links">
@@ -1491,6 +1497,9 @@ def double (n : Nat) : Nat :=
     ui.popChat = pop.querySelector('.lsb-pop-chat');
     ui.popForm = pop.querySelector('.lsb-pop-foot');
     ui.popInput = pop.querySelector('.lsb-pop-input');
+    ui.popSymHint = pop.querySelector('.lsb-pop-sym-hint');
+    ui.popSymPalette = pop.querySelector('.lsb-pop-sym-palette');
+    ui.popSymToggle = pop.querySelector('.lsb-pop-sym-toggle');
     ui.popSendBtn = pop.querySelector('.lsb-send-btn');
     ui.popDelHl = pop.querySelector('.lsb-pop-del-hl');
     ui.popSaveBtn = pop.querySelector('.lsb-pop-save');
@@ -1648,6 +1657,7 @@ def double (n : Nat) : Nat :=
         const prompts = {
           explain: buildExplainPrompt(term),
           deep: buildDeepDivePrompt(term),
+          hints: `Give me a Socratic 3-step \`hint_ladder\` GenUI card for this highlighted exercise, proof, or concept so I can work through it without spoilers up front (Hint 1: direction only, Hint 2: pattern or tactic skeleton, Hint 3: complete runnable Lean 4 solution):\n\n${term}`,
           symbols: `Explain the tricky math wording or symbols (such as |, :=, :, →, =>, ∀, ≤) in this text clearly and briefly, with one small concrete example:\n\n${term}`,
           analogy: `Briefly summarize what this means in 1–2 plain sentences, then compare Lean 4 side-by-side with ${langs} using a fenced \`\`\`genui JSON \`compare\` card (NEVER XML tags):\n\n${term}`,
           trace: `Briefly explain what this means in 1–2 plain sentences, then trace it step by step using a fenced \`\`\`genui JSON \`stepper\` card (NEVER XML tags):\n\n${term}`
@@ -1673,6 +1683,38 @@ def double (n : Nat) : Nat :=
     });
 
     ui.popInput.addEventListener('keydown', (e) => e.stopPropagation());
+
+    if (window.LSB_GENUI?.attachLeanSymbolInput) {
+      window.LSB_GENUI.attachLeanSymbolInput(ui.popInput, ui.popSymHint);
+      if (ui.popSymPalette && ui.popSymToggle) {
+        ui.popSymPalette.textContent = '';
+        for (const item of window.LSB_GENUI.LEAN_QUICK_SYMBOLS || []) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'lsb-sym-key';
+          b.textContent = item.sym;
+          b.title = item.tip;
+          b.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            const start = ui.popInput.selectionStart ?? ui.popInput.value.length;
+            const end = ui.popInput.selectionEnd ?? ui.popInput.value.length;
+            ui.popInput.value = ui.popInput.value.slice(0, start) + item.sym + ui.popInput.value.slice(end);
+            const pos = start + item.sym.length;
+            ui.popInput.focus();
+            ui.popInput.setSelectionRange(pos, pos);
+          });
+          ui.popSymPalette.appendChild(b);
+        }
+        let popPaletteOpen = false;
+        ui.popSymToggle.addEventListener('click', () => {
+          popPaletteOpen = !popPaletteOpen;
+          ui.popSymPalette.style.display = popPaletteOpen ? 'flex' : 'none';
+          ui.popSymToggle.classList.toggle('active', popPaletteOpen);
+          if (popPaletteOpen) ui.popInput.focus();
+        });
+      }
+    }
+
     shadow.appendChild(pop);
   }
 
@@ -2432,6 +2474,11 @@ def double (n : Nat) : Nat :=
       sendResponse({ ok: true });
       return;
     }
+    if (msg.type === "LSB_RECOLOR_HL") {
+      recolorHighlightById(msg.hlId, msg.color || "mint");
+      sendResponse({ ok: true });
+      return;
+    }
     if (msg.type === "LSB_CLEAR_ALL_HL") {
       clearAllHighlightsOnPage();
       showToast("Cleared all highlights on this page");
@@ -2754,6 +2801,46 @@ def double (n : Nat) : Nat :=
         background: var(--bg-panel);
       }
       .lsb-pop-foot { border-top: 1px solid var(--border); padding: 9px 10px; }
+      .lsb-composer-wrap {
+        position: relative; width: 100%;
+        display: flex; flex-direction: column; gap: 6px;
+      }
+      .lsb-sym-hint {
+        align-self: flex-start;
+        display: inline-flex; align-items: center; gap: 6px;
+        background: #17171f; border: 1px solid rgba(96, 165, 250, 0.42);
+        border-radius: 8px; padding: 3.5px 9px; font-size: 11.5px; color: #e4e4e7;
+        cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      }
+      .lsb-sym-hint-code { font-family: var(--mono); color: #a1a1aa; }
+      .lsb-sym-hint-arr { color: #52525b; }
+      .lsb-sym-hint-char { font-family: var(--mono); font-size: 13px; color: #60a5fa; }
+      .lsb-sym-hint-key {
+        font-size: 10px; color: #71717a; background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 1px 5px;
+      }
+      .lsb-sym-palette {
+        display: flex; flex-wrap: wrap; gap: 4px;
+        padding: 6px; border-radius: 10px;
+        background: #131319; border: 1px solid rgba(255, 255, 255, 0.09);
+      }
+      .lsb-sym-key {
+        min-width: 26px; height: 24px; padding: 0 5px; border-radius: 6px;
+        background: #1c1c24; color: #e4e4e7; border: 1px solid rgba(255, 255, 255, 0.08);
+        font-family: var(--mono); font-size: 12.5px; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      }
+      .lsb-sym-key:hover { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.45); color: #ffffff; }
+      .lsb-sym-toggle {
+        width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
+        background: transparent; border: 1px solid transparent; color: #71717a;
+        font-family: var(--mono); font-size: 13px; font-weight: 600; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      }
+      .lsb-sym-toggle:hover { background: rgba(255,255,255,0.07); color: #e4e4e7; }
+      .lsb-sym-toggle.active { background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.42); color: #93c5fd; }
       .lsb-composer-pill {
         display: flex; align-items: center; gap: 8px; width: 100%;
         background: #14141a;
@@ -3088,6 +3175,26 @@ def double (n : Nat) : Nat :=
         margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border);
         text-align: center; font-family: var(--mono); font-size: 12px; color: var(--text-2);
       }
+
+      /* Hint Ladder Widget */
+      .lsb-hint-list { display: flex; flex-direction: column; gap: 7px; }
+      .lsb-hint-item {
+        background: #101015; border: 1px solid rgba(255, 255, 255, 0.085);
+        border-radius: 9px; padding: 9px 11px;
+        transition: border-color 0.14s ease, background 0.14s ease;
+      }
+      .lsb-hint-item.locked { cursor: pointer; opacity: 0.72; }
+      .lsb-hint-item.locked:hover { opacity: 1; border-color: rgba(96, 165, 250, 0.36); background: #14141b; }
+      .lsb-hint-item-head { display: flex; align-items: center; gap: 8px; }
+      .lsb-hint-label { font-size: 12.6px; font-weight: 600; color: var(--text-1); flex: 1; }
+      .lsb-hint-lock-tag {
+        font-size: 10.5px; color: #71717a; background: rgba(255,255,255,0.05);
+        border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; padding: 1.5px 7px;
+      }
+      .lsb-hint-body { margin-top: 7px; font-size: 12.8px; color: #d4d4d8; line-height: 1.6; }
+      .lsb-hint-body .lsb-md-p { margin: 0 0 6px 0; }
+      .lsb-hint-body .lsb-md-p:last-child { margin-bottom: 0; }
+      .lsb-hint-controls { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 
       .lsb-thinking { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12.5px; }
       .lsb-spinner {

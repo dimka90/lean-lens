@@ -404,4 +404,61 @@ test('Power Off / Pause and Resume controls are wired across Popup, Content, Sid
   assert.ok(darkCss.includes('html[data-lsb-paused="1"]'));
 });
 
+test('genui parses hint_ladder GenUI widgets and bare ```hints fences', () => {
+  const sample = `\`\`\`genui
+{
+  "type": "hint_ladder",
+  "title": "Hint Ladder: List.reverse",
+  "hints": [
+    { "label": "Hint 1 · Direction", "body": "Try structural induction on the list." },
+    { "label": "Hint 2 · Shape", "body": "Split on nil and cons:", "code": "induction xs with\\n| nil => sorry\\n| cons x xs ih => sorry" },
+    { "label": "Hint 3 · Solution", "body": "Close both goals:", "code": "induction xs with\\n| nil => simp\\n| cons x xs ih => simp [ih]" }
+  ]
+}
+\`\`\``;
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 1);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.type, 'hint_ladder');
+  assert.equal(segs[0].spec.hints.length, 3);
+
+  const bare = '```hints\n{"title":"Quick","hints":["Step 1","Step 2"]}\n```';
+  const bareSegs = genui.parseSegments(bare);
+  assert.equal(bareSegs[0].type, 'genui');
+  assert.equal(bareSegs[0].spec.type, 'hint_ladder');
+});
+
+test('genui expands VS Code-style Lean 4 backslash abbreviations at cursor', () => {
+  const r1 = genui.expandLeanAbbrevAtCursor('Nat \\to', 7, true);
+  assert.equal(r1.text, 'Nat → ');
+  assert.equal(r1.symbol, '→');
+
+  const r2 = genui.expandLeanAbbrevAtCursor('def f (\\a : Type) := x', 9, false);
+  assert.equal(r2.text, 'def f (α : Type) := x');
+  assert.equal(r2.cursor, 8);
+
+  const r3 = genui.expandLeanAbbrevAtCursor('\\forall n : \\N, n \\le n', 7, true);
+  assert.equal(r3.text, '∀  n : \\N, n \\le n');
+
+  const r4 = genui.expandLeanAbbrevAtCursor('goal \\|- P', 8, false);
+  assert.equal(r4.text, 'goal ⊢ P');
+  assert.equal(genui.expandLeanAbbrevAtCursor('plain text', 10, false), null);
+});
+
+test('v2 features (Sandbox Coach, Rosetta Stone, Mastery Map) are wired cleanly', () => {
+  const bridge = fs.readFileSync(path.join(ROOT, 'sandbox-bridge.js'), 'utf8');
+  assert.ok(bridge.includes("msg.action === 'inspect'"));
+  assert.ok(bridge.includes('readInfoviewText'));
+
+  const spHtml = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
+  assert.ok(spHtml.includes('lsb-rosetta-panel'));
+  assert.ok(spHtml.includes('lsb-sandbox-coach'));
+  assert.ok(spHtml.includes('data-notes-view="mastery"'));
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('runSandboxCoach'));
+  assert.ok(spJs.includes('renderMasteryMap'));
+  assert.ok(spJs.includes('setupDrawerLeanSymbols'));
+});
+
 console.log(`\nAll ${passed} tests passed!`);

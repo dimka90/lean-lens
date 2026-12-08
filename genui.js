@@ -316,7 +316,13 @@
     flow: 'diagram',
     flowchart: 'diagram',
     visual: 'diagram',
-    tree: 'diagram'
+    tree: 'diagram',
+    hint_ladder: 'hint_ladder',
+    'hint-ladder': 'hint_ladder',
+    hints: 'hint_ladder',
+    hint: 'hint_ladder',
+    ladder: 'hint_ladder',
+    socratic: 'hint_ladder'
   };
 
   function canonicalWidgetType(rawType) {
@@ -453,8 +459,8 @@
   function parseSegments(rawText) {
     const text = normalizeXmlWidgets(repairCorruptedGreekTokens(rawText)).replace(/\r\n/g, '\n');
     const segments = [];
-    // Matches ```genui, ```genui:comparison, ```json, or bare widget fences like ```quiz, ```diagram, ```compare, ```stepper
-    const openRegex = /(?:^|\n)[ \t]*```(genui(?:[ \t]*[:_-][ \t]*[a-zA-Z0-9_:-]+|[ \t]+[a-zA-Z0-9_:-]+)?|json|quiz|check|diagram|compare|comparison|stepper|trace|prompt_input)[ \t]*(?:\n|$)/gi;
+    // Matches ```genui, ```genui:comparison, ```json, or bare widget fences like ```quiz, ```diagram, ```compare, ```stepper, ```hint_ladder
+    const openRegex = /(?:^|\n)[ \t]*```(genui(?:[ \t]*[:_-][ \t]*[a-zA-Z0-9_:-]+|[ \t]+[a-zA-Z0-9_:-]+)?|json|quiz|check|diagram|compare|comparison|stepper|trace|prompt_input|hint_ladder|hints|ladder)[ \t]*(?:\n|$)/gi;
     let lastIndex = 0;
     let match;
 
@@ -476,8 +482,8 @@
         const looksGenui =
           isGenuiFence ||
           /"type"\s*:\s*"[a-z_-]+"/i.test(partialBody) ||
-          /^\s*\{\s*"(prompt_input|compare|comparison|stepper|trace|quiz|check|diagram|slots)"\s*:\s*\{/i.test(partialBody) ||
-          /"(languages|tabs|answerIndex|correctIndex|nodes|steps)"\s*:/i.test(partialBody);
+          /^\s*\{\s*"(prompt_input|compare|comparison|stepper|trace|quiz|check|diagram|slots|hint_ladder|hints)"\s*:\s*\{/i.test(partialBody) ||
+          /"(languages|tabs|answerIndex|correctIndex|nodes|steps|hints)"\s*:/i.test(partialBody);
         if (looksGenui) {
           const before = text.slice(lastIndex, fullStart).trim();
           if (before) segments.push({ type: 'markdown', content: before });
@@ -569,6 +575,9 @@
     }
     if (Array.isArray(spec.nodes) || Array.isArray(spec.boxes)) {
       return 'diagram';
+    }
+    if (Array.isArray(spec.hints) && spec.hints.length > 0) {
+      return 'hint_ladder';
     }
     if (Array.isArray(spec.steps) && spec.steps.length > 0) {
       return 'stepper';
@@ -976,6 +985,8 @@
         return buildQuizWidget(spec, callbacks);
       case 'diagram':
         return buildDiagramWidget(spec, callbacks);
+      case 'hint_ladder':
+        return buildHintLadderWidget(spec, callbacks);
       default:
         return buildFallbackWidget(spec, callbacks);
     }
@@ -1481,6 +1492,305 @@
     return card;
   }
 
+  // ---- Widget 6: Socratic 3-Step Hint Ladder (`hint_ladder`) ----
+  function buildHintLadderWidget(spec, callbacks = {}) {
+    const rawHints = Array.isArray(spec.hints)
+      ? spec.hints
+      : Array.isArray(spec.levels)
+        ? spec.levels
+        : Array.isArray(spec.steps)
+          ? spec.steps
+          : [];
+    const hints = rawHints
+      .map((item, idx) => {
+        if (typeof item === 'string') {
+          return { label: `Hint ${idx + 1}`, body: item, code: '' };
+        }
+        if (!item || typeof item !== 'object') return null;
+        const defaultLabels = ['Hint 1 · Direction', 'Hint 2 · Shape / Tactic', 'Hint 3 · Full Solution'];
+        return {
+          label: String(item.label || item.title || defaultLabels[idx] || `Hint ${idx + 1}`).trim(),
+          body: String(item.body ?? item.text ?? item.explain ?? item.explanation ?? item.content ?? '').trim(),
+          code: String(item.code ?? item.snippet ?? '').trim(),
+          lang: String(item.lang || item.language || 'lean').trim()
+        };
+      })
+      .filter((h) => h && (h.body || h.code));
+
+    if (!hints.length) return buildFallbackWidget(spec, callbacks);
+
+    const card = document.createElement('div');
+    card.className = 'lsb-genui-card lsb-genui-hints';
+
+    const header = document.createElement('div');
+    header.className = 'lsb-genui-head lsb-stepper-head';
+    const headLeft = document.createElement('div');
+    headLeft.className = 'lsb-stepper-head-left';
+    headLeft.innerHTML = `<span class="lsb-genui-tag">Hint Ladder</span><span class="lsb-genui-title">${formatInlineCode(spec.title || 'Guided Hints')}</span>`;
+    const counter = document.createElement('span');
+    counter.className = 'lsb-genui-step-counter';
+    header.append(headLeft, counter);
+    card.appendChild(header);
+
+    const listEl = document.createElement('div');
+    listEl.className = 'lsb-hint-list';
+    card.appendChild(listEl);
+
+    const controls = document.createElement('div');
+    controls.className = 'lsb-hint-controls';
+    const revealBtn = document.createElement('button');
+    revealBtn.type = 'button';
+    revealBtn.className = 'lsb-genui-primary-btn';
+    const revealAllBtn = document.createElement('button');
+    revealAllBtn.type = 'button';
+    revealAllBtn.className = 'lsb-genui-mini-btn';
+    revealAllBtn.textContent = 'Reveal all';
+    controls.append(revealBtn, revealAllBtn);
+    card.appendChild(controls);
+
+    let revealedCount = 1;
+
+    function renderHints() {
+      listEl.textContent = '';
+      counter.textContent = `${revealedCount} / ${hints.length} revealed`;
+
+      hints.forEach((h, idx) => {
+        const unlocked = idx < revealedCount;
+        const item = document.createElement('div');
+        item.className = `lsb-hint-item${unlocked ? ' unlocked' : ' locked'}`;
+
+        const top = document.createElement('div');
+        top.className = 'lsb-hint-item-head';
+        const num = document.createElement('span');
+        num.className = 'lsb-step-num';
+        num.textContent = String(idx + 1);
+        const lbl = document.createElement('span');
+        lbl.className = 'lsb-hint-label';
+        lbl.textContent = h.label;
+        top.append(num, lbl);
+
+        if (!unlocked) {
+          const lockTag = document.createElement('span');
+          lockTag.className = 'lsb-hint-lock-tag';
+          lockTag.textContent = idx === hints.length - 1 ? 'Solution locked' : 'Locked';
+          top.appendChild(lockTag);
+          item.appendChild(top);
+          item.addEventListener('click', () => {
+            revealedCount = Math.max(revealedCount, idx + 1);
+            renderHints();
+          });
+          listEl.appendChild(item);
+          return;
+        }
+
+        item.appendChild(top);
+        if (h.body) {
+          const bodyEl = document.createElement('div');
+          bodyEl.className = 'lsb-hint-body';
+          bodyEl.innerHTML = renderMarkdownHtml(h.body);
+          wireCodeBlockActions(bodyEl, callbacks);
+          item.appendChild(bodyEl);
+        }
+        if (h.code) {
+          item.appendChild(createCodeCardEl(h.code, h.lang || 'lean', callbacks.onCopy, callbacks.onRunLean));
+        }
+        listEl.appendChild(item);
+      });
+
+      if (revealedCount >= hints.length) {
+        controls.style.display = 'none';
+      } else {
+        controls.style.display = 'flex';
+        const nextIdx = revealedCount;
+        const isFinal = nextIdx === hints.length - 1;
+        revealBtn.textContent = isFinal
+          ? `Reveal Hint ${nextIdx + 1} (Solution)`
+          : `Reveal Hint ${nextIdx + 1}`;
+      }
+    }
+
+    revealBtn.addEventListener('click', () => {
+      if (revealedCount < hints.length) {
+        revealedCount++;
+        renderHints();
+      }
+    });
+    revealAllBtn.addEventListener('click', () => {
+      revealedCount = hints.length;
+      renderHints();
+    });
+
+    renderHints();
+    return card;
+  }
+
+  // ---- VS Code-Style Lean 4 Unicode Input Engine (`\to` -> `→`, `\alpha` -> `α`) ----
+  const LEAN_SYMBOL_MAP = {
+    // Arrows
+    to: '→', r: '→', '->': '→', rightarrow: '→',
+    l: '←', '<-': '←', leftarrow: '←', gets: '←',
+    iff: '↔', lr: '↔', '<->': '↔', leftrightarrow: '↔',
+    mapsto: '↦', '|->': '↦',
+    '=>': '⇒', Ra: '⇒', Rightarrow: '⇒',
+    // Greek letters
+    a: 'α', alpha: 'α',
+    b: 'β', beta: 'β',
+    g: 'γ', gamma: 'γ',
+    d: 'δ', delta: 'δ',
+    e: 'ε', eps: 'ε', epsilon: 'ε',
+    z: 'ζ', zeta: 'ζ',
+    th: 'θ', theta: 'θ',
+    la: 'λ', lam: 'λ', lambda: 'λ', fun: 'λ',
+    m: 'μ', mu: 'μ',
+    p: 'π', pi: 'π',
+    rh: 'ρ', rho: 'ρ',
+    s: 'σ', sigma: 'σ',
+    t: 'τ', tau: 'τ',
+    ph: 'φ', phi: 'φ',
+    ps: 'ψ', psi: 'ψ',
+    w: 'ω', omega: 'ω',
+    G: 'Γ', Gamma: 'Γ',
+    D: 'Δ', Delta: 'Δ',
+    S: 'Σ', Sigma: 'Σ',
+    W: 'Ω', Omega: 'Ω',
+    // Logic & Proofs
+    forall: '∀', all: '∀',
+    exists: '∃', ex: '∃',
+    vdash: '⊢', '|-': '⊢',
+    and: '∧', '/\\': '∧',
+    or: '∨', '\\/': '∨',
+    not: '¬', neg: '¬',
+    top: '⊤', bot: '⊥',
+    qed: '∎',
+    // Number Sets & Set Theory
+    N: 'ℕ', Nat: 'ℕ', nat: 'ℕ',
+    Z: 'ℤ', Int: 'ℤ', int: 'ℤ',
+    Q: 'ℚ', Rat: 'ℚ',
+    R: 'ℝ', Real: 'ℝ',
+    C: 'ℂ',
+    in: '∈', notin: '∉',
+    sub: '⊆', subset: '⊆', subseteq: '⊆',
+    cup: '∪', cap: '∩',
+    empty: '∅', emptyset: '∅',
+    // Relations & Operators
+    le: '≤', '<=': '≤',
+    ge: '≥', '>=': '≥',
+    ne: '≠', '!=': '≠',
+    times: '×', x: '×',
+    comp: '∘', o: '∘',
+    cdot: '·',
+    equiv: '≡', approx: '≈',
+    '<': '⟨', langle: '⟨',
+    '>': '⟩', rangle: '⟩',
+    oplus: '⊕', otimes: '⊗'
+  };
+
+  const LEAN_QUICK_SYMBOLS = [
+    { sym: '→', code: '\\to', tip: 'Function arrow (\\to)' },
+    { sym: 'α', code: '\\a', tip: 'Alpha type param (\\a)' },
+    { sym: 'β', code: '\\b', tip: 'Beta type param (\\b)' },
+    { sym: '∀', code: '\\forall', tip: 'For all (\\forall)' },
+    { sym: '∃', code: '\\exists', tip: 'Exists (\\exists)' },
+    { sym: '⊢', code: '\\|-', tip: 'Turnstile / Goal (\\|-)' },
+    { sym: 'λ', code: '\\lam', tip: 'Lambda (\\lam)' },
+    { sym: 'ℕ', code: '\\N', tip: 'Natural numbers (\\N)' },
+    { sym: '≤', code: '\\le', tip: 'Less or equal (\\le)' },
+    { sym: '≠', code: '\\ne', tip: 'Not equal (\\ne)' },
+    { sym: '×', code: '\\x', tip: 'Product / times (\\x)' },
+    { sym: '↔', code: '\\iff', tip: 'If and only if (\\iff)' },
+    { sym: '∧', code: '\\and', tip: 'Logical and (\\and)' },
+    { sym: '∨', code: '\\or', tip: 'Logical or (\\or)' },
+    { sym: '¬', code: '\\not', tip: 'Logical not (\\not)' },
+    { sym: '⟨', code: '\\<', tip: 'Left angle bracket (\\<)' },
+    { sym: '⟩', code: '\\>', tip: 'Right angle bracket (\\>)' },
+    { sym: '∘', code: '\\o', tip: 'Composition (\\o)' }
+  ];
+
+  function findPendingLeanAbbrev(value, cursorPos) {
+    const str = String(value || '');
+    const pos = typeof cursorPos === 'number' ? Math.max(0, Math.min(str.length, cursorPos)) : str.length;
+    const before = str.slice(0, pos);
+    const m = before.match(/\\([A-Za-z0-9_<>!=/|-]{1,16})$/);
+    if (!m) return null;
+    const abbrev = m[1];
+    const symbol = LEAN_SYMBOL_MAP[abbrev];
+    if (!symbol) return null;
+    return {
+      start: pos - m[0].length,
+      end: pos,
+      abbrev,
+      symbol
+    };
+  }
+
+  function expandLeanAbbrevAtCursor(value, cursorPos, appendSpace = false) {
+    const pending = findPendingLeanAbbrev(value, cursorPos);
+    if (!pending) return null;
+    const str = String(value || '');
+    const inserted = pending.symbol + (appendSpace ? ' ' : '');
+    const nextText = str.slice(0, pending.start) + inserted + str.slice(pending.end);
+    return {
+      text: nextText,
+      cursor: pending.start + inserted.length,
+      symbol: pending.symbol,
+      abbrev: pending.abbrev
+    };
+  }
+
+  function attachLeanSymbolInput(inputEl, hintEl) {
+    if (!inputEl || inputEl.dataset.lsbLeanSymWired) return;
+    inputEl.dataset.lsbLeanSymWired = '1';
+
+    function updateHint() {
+      if (!hintEl) return;
+      const pending = findPendingLeanAbbrev(inputEl.value, inputEl.selectionStart);
+      if (!pending) {
+        hintEl.style.display = 'none';
+        hintEl.textContent = '';
+        return;
+      }
+      hintEl.style.display = 'inline-flex';
+      hintEl.innerHTML = `<span class="lsb-sym-hint-code">\\${escapeHtml(pending.abbrev)}</span><span class="lsb-sym-hint-arr">→</span><strong class="lsb-sym-hint-char">${escapeHtml(pending.symbol)}</strong><span class="lsb-sym-hint-key">Tab / Space</span>`;
+    }
+
+    function commitExpansion(appendSpace) {
+      const res = expandLeanAbbrevAtCursor(inputEl.value, inputEl.selectionStart, appendSpace);
+      if (!res) return false;
+      inputEl.value = res.text;
+      inputEl.setSelectionRange(res.cursor, res.cursor);
+      updateHint();
+      return true;
+    }
+
+    inputEl.addEventListener('input', updateHint);
+    inputEl.addEventListener('click', updateHint);
+    inputEl.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') updateHint();
+    });
+    inputEl.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (hintEl) hintEl.style.display = 'none';
+      }, 150);
+    });
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab' || e.key === ' ') {
+        const pending = findPendingLeanAbbrev(inputEl.value, inputEl.selectionStart);
+        if (pending) {
+          e.preventDefault();
+          commitExpansion(e.key === ' ');
+        }
+      }
+    });
+
+    if (hintEl) {
+      hintEl.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        commitExpansion(false);
+        inputEl.focus();
+      });
+    }
+  }
+
   function buildFallbackWidget(spec, callbacks = {}) {
     // Presentation-safe fallback: NEVER dump raw JSON syntax onto the screen.
     if (!spec || typeof spec !== 'object') return null;
@@ -1552,7 +1862,12 @@
     createCodeCardEl,
     buildPlaygroundUrl,
     isLeanLang,
-    escapeHtml
+    escapeHtml,
+    LEAN_SYMBOL_MAP,
+    LEAN_QUICK_SYMBOLS,
+    findPendingLeanAbbrev,
+    expandLeanAbbrevAtCursor,
+    attachLeanSymbolInput
   };
 
   if (typeof module !== 'undefined' && module.exports) {

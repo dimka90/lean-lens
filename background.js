@@ -128,6 +128,19 @@ In this highlight popover, keep explanations clean and airy. Emit a fenced \`\`\
   ]
 }
 \`\`\`
+
+4. **Socratic 3-Step Hint Ladder (\`hint_ladder\`)** (when asked for hints on an exercise or proof — Hint 1 direction only, Hint 2 shape/tactic, Hint 3 complete runnable solution):
+\`\`\`genui
+{
+  "type": "hint_ladder",
+  "title": "Hint Ladder: short exercise name",
+  "hints": [
+    { "label": "Hint 1 · Direction", "body": "High-level nudge without giving away the code." },
+    { "label": "Hint 2 · Shape / Tactic", "body": "Outline the pattern or tactic to use:", "code": "..." },
+    { "label": "Hint 3 · Full Solution", "body": "Complete runnable solution:", "code": "..." }
+  ]
+}
+\`\`\`
 `
       : `
 ### Generative UI (GenUI) Interactive Widgets
@@ -221,6 +234,19 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
   "mode": "single",
   "options": ["Explain every symbol in this snippet", "Compare Lean 4 vs Rust, Go & TS", "Give me a quick practice check"],
   "allowCustom": false
+}
+\`\`\`
+
+6. **Socratic 3-Step Hint Ladder (\`hint_ladder\`)** (use whenever the learner asks for hints on an exercise or \`sorry\` proof — NEVER spoil the full solution in prose outside the card):
+\`\`\`genui
+{
+  "type": "hint_ladder",
+  "title": "Hint Ladder: short exercise name",
+  "hints": [
+    { "label": "Hint 1 · Direction", "body": "High-level nudge in 1–2 sentences without giving away the answer." },
+    { "label": "Hint 2 · Shape / Tactic", "body": "Key pattern, signature, or tactic skeleton:", "code": "..." },
+    { "label": "Hint 3 · Full Solution", "body": "Complete runnable Lean 4 solution:", "code": "..." }
+  ]
 }
 \`\`\`
 `;

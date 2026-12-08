@@ -37,6 +37,10 @@
         <div class="lsb-pane-toolbar lsb-ai-toolbar">
           <span class="lsb-pane-hint"><strong class="lsb-ctx-title">Lean 4 Study</strong></span>
           <div class="lsb-ai-toolbar-actions">
+            <button type="button" class="lsb-mini-act lsb-rosetta-toggle" title="Translate Rust / Go / TS into verified Lean 4">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              <span>Translate</span>
+            </button>
             <button type="button" class="lsb-mini-act lsb-drawer-history-btn" title="Saved chats">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
               <span>History</span>
@@ -46,6 +50,31 @@
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
               <span>New</span>
             </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Rosetta Stone Translator Drawer -->
+        <div class="lsb-rosetta-panel" style="display:none">
+          <div class="lsb-rosetta-head">
+            <span class="lsb-rosetta-title">Rosetta Stone · Code → Lean 4</span>
+            <button type="button" class="lsb-card-close-btn lsb-rosetta-close" title="Close translator">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <div class="lsb-rosetta-langs">
+            <button type="button" class="lsb-rosetta-lang active" data-lang="Auto">Auto</button>
+            <button type="button" class="lsb-rosetta-lang" data-lang="Rust">Rust</button>
+            <button type="button" class="lsb-rosetta-lang" data-lang="Go">Go</button>
+            <button type="button" class="lsb-rosetta-lang" data-lang="TypeScript">TypeScript</button>
+            <button type="button" class="lsb-rosetta-lang" data-lang="Python">Python</button>
+          </div>
+          <textarea class="lsb-rosetta-input" rows="4" placeholder="Paste a Rust enum/fn, Go struct, or TypeScript function to translate into verified Lean 4..."></textarea>
+          <div class="lsb-rosetta-foot">
+            <label class="lsb-rosetta-check">
+              <input type="checkbox" class="lsb-rosetta-autorun" checked />
+              <span>Run in Sandbox</span>
+            </label>
+            <button type="button" class="lsb-genui-primary-btn lsb-rosetta-submit">Translate &amp; Verify</button>
           </div>
         </div>
 
@@ -66,23 +95,29 @@
           <div class="lsb-drawer-chat"></div>
 
           <form class="lsb-drawer-form">
-            <div class="lsb-composer-pill">
-              <input type="text" class="lsb-drawer-input" placeholder="Ask Lean Lens..." />
-              <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
-              </button>
+            <div class="lsb-composer-wrap">
+              <div class="lsb-sym-hint lsb-drawer-sym-hint" style="display:none"></div>
+              <div class="lsb-sym-palette lsb-drawer-sym-palette" style="display:none"></div>
+              <div class="lsb-composer-pill">
+                <input type="text" class="lsb-drawer-input" placeholder="Ask Lean Lens... (try \to, \a, \forall)" />
+                <button type="button" class="lsb-sym-toggle lsb-drawer-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
+                <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                </button>
+              </div>
             </div>
           </form>
 
           <div class="lsb-drawer-starters">
             <button type="button" class="lsb-starter-pill" data-starter="summary">Break down chapter</button>
-            <button type="button" class="lsb-starter-pill" data-starter="compare">Compare Rust, Go &amp; TS</button>
-            <button type="button" class="lsb-starter-pill" data-starter="quiz">Quick quiz</button>
+            <button type="button" class="lsb-starter-pill" data-starter="translate">Translate Rust / Go / TS</button>
+            <button type="button" class="lsb-starter-pill" data-starter="hints">3-step hints</button>
+            <button type="button" class="lsb-starter-pill" data-starter="compare">Compare languages</button>
           </div>
         </div>
       </section>
 
-      <!-- Tab 2: Live Lean 4 Sandbox (Single compact strip -> maximum editor space!) -->
+      <!-- Tab 2: Live Lean 4 Sandbox (Single compact top strip + bottom Live Coach bar) -->
       <section class="lsb-pane" data-pane="sandbox">
         <div class="lsb-sandbox-tabs-bar">
           <div class="lsb-sandbox-tabs"></div>
@@ -98,6 +133,17 @@
           </div>
         </div>
         <div class="lsb-sandbox-stage"></div>
+        <div class="lsb-sandbox-coach">
+          <span class="lsb-coach-label">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+            <span>Coach</span>
+          </span>
+          <div class="lsb-coach-btns">
+            <button type="button" class="lsb-coach-btn lsb-coach-explain" title="Read live editor code + Infoview and explain compiler errors or output">Explain Error / Goal</button>
+            <button type="button" class="lsb-coach-btn lsb-coach-tactics" title="Suggest the best 2–3 tactics for your current Lean ⊢ goal state">Tactic Coach</button>
+            <button type="button" class="lsb-coach-btn lsb-coach-hints" title="Get a 3-step Socratic hint ladder for your current code without spoiling">3-Step Hints</button>
+          </div>
+        </div>
       </section>
 
       <!-- Tab 3: Vocab Deck -->
@@ -115,37 +161,46 @@
         <div class="lsb-vocab-list"></div>
       </section>
 
-      <!-- Tab 4: Page Notes, Highlights & Progress -->
+      <!-- Tab 4: Page Notes, Highlights & Cross-Chapter Mastery Map -->
       <section class="lsb-pane" data-pane="notes">
-        <label class="lsb-progress-card">
-          <div class="lsb-progress-left">
-            <span class="lsb-set-ico lsb-progress-ico" aria-hidden="true">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        <div class="lsb-notes-subnav" role="tablist" aria-label="Notes view">
+          <button type="button" class="lsb-notes-subtab active" data-notes-view="page">This Page</button>
+          <button type="button" class="lsb-notes-subtab" data-notes-view="mastery">Mastery Map</button>
+        </div>
+
+        <div class="lsb-notes-page-view">
+          <label class="lsb-progress-card">
+            <div class="lsb-progress-left">
+              <span class="lsb-set-ico lsb-progress-ico" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </span>
+              <div class="lsb-switch-copy">
+                <span class="lsb-switch-title">Mark this chapter complete</span>
+                <span class="lsb-progress-meta"></span>
+              </div>
+            </div>
+            <span class="lsb-switch">
+              <input type="checkbox" class="lsb-complete-cb" />
+              <span class="lsb-switch-track"></span>
             </span>
-            <div class="lsb-switch-copy">
-              <span class="lsb-switch-title">Mark this chapter complete</span>
-              <span class="lsb-progress-meta"></span>
+          </label>
+          <div class="lsb-pane-toolbar">
+            <span class="lsb-pane-hint">Page Marks · <strong class="lsb-notes-page-title">current page</strong></span>
+            <div class="lsb-ai-toolbar-actions">
+              <button type="button" class="lsb-mini-act lsb-clear-all-hl" style="display:none" title="Clear all highlights on this page">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                <span>Clear</span>
+              </button>
+              <button type="button" class="lsb-mini-act lsb-export-notes">
+                <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span>Export</span>
+              </button>
             </div>
           </div>
-          <span class="lsb-switch">
-            <input type="checkbox" class="lsb-complete-cb" />
-            <span class="lsb-switch-track"></span>
-          </span>
-        </label>
-        <div class="lsb-pane-toolbar">
-          <span class="lsb-pane-hint">Page Marks · <strong class="lsb-notes-page-title">current page</strong></span>
-          <div class="lsb-ai-toolbar-actions">
-            <button type="button" class="lsb-mini-act lsb-clear-all-hl" style="display:none" title="Clear all highlights on this page">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-              <span>Clear</span>
-            </button>
-            <button type="button" class="lsb-mini-act lsb-export-notes">
-              <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              <span>Export</span>
-            </button>
-          </div>
+          <div class="lsb-notes-list"></div>
         </div>
-        <div class="lsb-notes-list"></div>
+
+        <div class="lsb-mastery-view" style="display:none"></div>
       </section>
 
       <!-- Tab 5: AI & Study Settings -->

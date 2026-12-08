@@ -214,6 +214,80 @@
     };
   }
 
+  function readInfoviewText() {
+    const chunks = [];
+    const seen = new Set();
+
+    function collectFromDoc(doc) {
+      if (!doc) return;
+      const selectors = [
+        '.infoview',
+        '[class*="infoview" i]',
+        '[class*="info-view" i]',
+        '.lean4-infoview',
+        '#infoview'
+      ];
+      for (const sel of selectors) {
+        doc.querySelectorAll(sel).forEach((el) => {
+          if (seen.has(el)) return;
+          seen.add(el);
+          // Check for nested same-origin infoview iframe inside the container
+          el.querySelectorAll('iframe').forEach((ifr) => {
+            try {
+              const innerText = (ifr.contentDocument?.body?.innerText || '').trim();
+              if (innerText) chunks.push(innerText);
+            } catch (_) {}
+          });
+          const txt = (el.innerText || '').trim();
+          if (txt) chunks.push(txt);
+        });
+      }
+    }
+
+    collectFromDoc(document);
+
+    // Fallback: inspect any same-origin iframes (live.lean-lang.org mounts the React Infoview in an iframe)
+    if (!chunks.length) {
+      document.querySelectorAll('iframe').forEach((ifr) => {
+        try {
+          const txt = (ifr.contentDocument?.body?.innerText || '').trim();
+          if (txt) chunks.push(txt);
+        } catch (_) {}
+      });
+    }
+
+    // Deduplicate overlapping ancestor/child captures by keeping the longest clean text
+    const cleaned = chunks
+      .map((t) =>
+        t
+          .replace(/\r\n/g, '\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .trim()
+      )
+      .filter(Boolean);
+
+    if (!cleaned.length) return '';
+    // Prefer the richest capture without duplicating identical blocks
+    cleaned.sort((a, b) => b.length - a.length);
+    return cleaned[0].slice(0, 2600);
+  }
+
+  function readDiagnostics(editor, model) {
+    try {
+      const monacoApi = window.monaco;
+      if (monacoApi?.editor?.getModelMarkers && model?.uri) {
+        const markers = monacoApi.editor.getModelMarkers({ resource: model.uri }) || [];
+        return markers.slice(0, 12).map((m) => ({
+          line: m.startLineNumber,
+          col: m.startColumn,
+          severity: m.severity >= 8 ? 'error' : m.severity >= 4 ? 'warning' : 'info',
+          message: String(m.message || '').trim()
+        }));
+      }
+    } catch (_) {}
+    return [];
+  }
+
   window.addEventListener('message', (ev) => {
     if (ev.source !== window.parent) return;
     const msg = ev.data;
@@ -271,6 +345,29 @@
     if (msg.action === 'get') {
       const model = editor.getModel();
       reply({ ok: true, code: model.getValue(), lineCount: model.getLineCount() });
+      return;
+    }
+
+    if (msg.action === 'inspect') {
+      const model = editor.getModel();
+      const pos = typeof editor.getPosition === 'function' ? editor.getPosition() : null;
+      const cursorLine = pos?.lineNumber || 1;
+      const cursorColumn = pos?.column || 1;
+      const lineCount = model.getLineCount();
+      const safeLine = Math.max(1, Math.min(lineCount, cursorLine));
+      const cursorLineText = typeof model.getLineContent === 'function' ? model.getLineContent(safeLine) : '';
+      const infoview = readInfoviewText();
+      const diagnostics = readDiagnostics(editor, model);
+      reply({
+        ok: true,
+        code: model.getValue(),
+        lineCount,
+        cursorLine: safeLine,
+        cursorColumn,
+        cursorLineText,
+        infoview,
+        diagnostics
+      });
       return;
     }
 

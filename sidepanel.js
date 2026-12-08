@@ -152,8 +152,12 @@ def double (n : Nat) : Nat :=
       messages: [],
       streaming: false,
       port: null,
-      historyOpen: false
+      historyOpen: false,
+      rosettaOpen: false,
+      rosettaLang: 'Auto',
+      symPaletteOpen: false
     },
+    notesView: 'page', // 'page' | 'mastery'
     sandbox: {
       theme: 'dark',
       tabs: [],
@@ -174,10 +178,20 @@ def double (n : Nat) : Nat :=
     historyPanel: document.querySelector('.lsb-history-panel'),
     historyList: document.querySelector('.lsb-history-list'),
     historyClearAll: document.querySelector('.lsb-history-clear-all'),
+    rosettaBtn: document.querySelector('.lsb-rosetta-toggle'),
+    rosettaPanel: document.querySelector('.lsb-rosetta-panel'),
+    rosettaClose: document.querySelector('.lsb-rosetta-close'),
+    rosettaLangBtns: Array.from(document.querySelectorAll('.lsb-rosetta-lang')),
+    rosettaInput: document.querySelector('.lsb-rosetta-input'),
+    rosettaAutorun: document.querySelector('.lsb-rosetta-autorun'),
+    rosettaSubmit: document.querySelector('.lsb-rosetta-submit'),
     drawerChat: document.querySelector('.lsb-drawer-chat'),
     drawerForm: document.querySelector('.lsb-drawer-form'),
     drawerInput: document.querySelector('.lsb-drawer-input'),
     drawerSendBtn: document.querySelector('.lsb-drawer-send'),
+    drawerSymHint: document.querySelector('.lsb-drawer-sym-hint'),
+    drawerSymPalette: document.querySelector('.lsb-drawer-sym-palette'),
+    drawerSymToggle: document.querySelector('.lsb-drawer-sym-toggle'),
     sandboxTabs: document.querySelector('.lsb-sandbox-tabs'),
     sandboxAddTabBtn: document.querySelector('.lsb-sandbox-add-tab'),
     sandboxStatus: document.querySelector('.lsb-sandbox-status'),
@@ -187,8 +201,14 @@ def double (n : Nat) : Nat :=
     sandboxStarterBtn: document.querySelector('.lsb-sandbox-starter'),
     sandboxExtLink: document.querySelector('.lsb-sandbox-ext'),
     sandboxStage: document.querySelector('.lsb-sandbox-stage'),
+    coachExplainBtn: document.querySelector('.lsb-coach-explain'),
+    coachTacticsBtn: document.querySelector('.lsb-coach-tactics'),
+    coachHintsBtn: document.querySelector('.lsb-coach-hints'),
     vocabList: document.querySelector('.lsb-vocab-list'),
     vocabSearch: document.querySelector('.lsb-vocab-search'),
+    notesSubtabs: Array.from(document.querySelectorAll('.lsb-notes-subtab')),
+    notesPageView: document.querySelector('.lsb-notes-page-view'),
+    masteryView: document.querySelector('.lsb-mastery-view'),
     notesPageTitle: document.querySelector('.lsb-notes-page-title'),
     notesList: document.querySelector('.lsb-notes-list'),
     clearAllHlBtn: document.querySelector('.lsb-clear-all-hl'),
@@ -298,7 +318,8 @@ def double (n : Nat) : Nat :=
       ui.livePageBadge.title = state.activePage.url || shortTitle;
     }
     if (state.activeTab === 'notes') {
-      renderNotesTab();
+      if (state.notesView === 'mastery') renderMasteryMap();
+      else renderNotesTab();
     }
   }
 
@@ -372,7 +393,11 @@ def double (n : Nat) : Nat :=
     } else if (tab === 'vocab') {
       renderVocabTab();
     } else if (tab === 'notes') {
-      renderNotesTab();
+      if (state.notesView === 'mastery') {
+        renderMasteryMap();
+      } else {
+        renderNotesTab();
+      }
     } else if (tab === 'settings') {
       populateSettingsForm();
     } else if (tab === 'ai' && !state.chat.historyOpen) {
@@ -724,6 +749,60 @@ def double (n : Nat) : Nat :=
     }
   });
 
+  // ---------------- Live Sandbox AI Coach (Explain / Tactic Coach / 3-Step Hints) ----------------
+  async function runSandboxCoach(mode) {
+    const active = getActiveSandboxTab();
+    if (!active) {
+      showToast('Open or create a Lean file tab first');
+      return;
+    }
+
+    const inspected = await sendSandboxBridgeCommand(active, { action: 'inspect' }, 900);
+    const code = (inspected?.ok && typeof inspected.code === 'string' ? inspected.code : active.code || '').trim();
+    if (!code) {
+      showToast('Your sandbox editor is empty');
+      return;
+    }
+
+    const cursorLine = inspected?.cursorLine || 1;
+    const cursorLineText = (inspected?.cursorLineText || '').trim();
+    const infoview = (inspected?.infoview || '').trim();
+    const diags = Array.isArray(inspected?.diagnostics) && inspected.diagnostics.length
+      ? inspected.diagnostics.map((d) => `Line ${d.line} (${d.severity}): ${d.message}`).join('\n')
+      : '';
+
+    const contextBlock = [
+      `Current Lean 4 sandbox code (${active.name}, cursor on line ${cursorLine}${cursorLineText ? `: \`${cursorLineText}\`` : ''}):`,
+      '```lean',
+      code.slice(0, 3200),
+      '```',
+      diags ? `Compiler diagnostics:\n${diags}` : '',
+      infoview ? `Live Lean 4 Infoview output / goal state:\n${infoview.slice(0, 2000)}` : ''
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    let prompt;
+    let label;
+    if (mode === 'explain') {
+      label = `Explain Sandbox (${active.name} · L${cursorLine})`;
+      prompt = `Look at my live Lean 4 sandbox code and Infoview output below. Explain clearly why Lean produced this error, output, or goal state, and show the smallest clean fix in a runnable Lean 4 block.\n\n${contextBlock}`;
+    } else if (mode === 'tactics') {
+      label = `Tactic Coach (${active.name} · L${cursorLine})`;
+      prompt = `Act as my Lean 4 Tactic Coach. Look at my code and current \`⊢\` goal state / local hypotheses below. Do NOT spoil the entire proof. Instead:\n1. Briefly state what the current \`⊢\` goal is asking us to prove.\n2. Recommend the 2–3 best next tactics to try right now, explaining in 1 short line what each tactic will transform the goal into.\n3. Optionally show just the single next tactic line I should try first.\n\n${contextBlock}`;
+    } else {
+      label = `3-Step Hints (${active.name})`;
+      prompt = `Give me a Socratic 3-step \`hint_ladder\` GenUI card for my current Lean 4 code / \`sorry\` below so I can solve it step by step without spoiling the answer up front (Hint 1: direction only, Hint 2: key pattern or tactic skeleton, Hint 3: complete runnable solution).\n\n${contextBlock}`;
+    }
+
+    switchTab('ai');
+    sendAiMessage(prompt, label);
+  }
+
+  if (ui.coachExplainBtn) ui.coachExplainBtn.addEventListener('click', () => runSandboxCoach('explain'));
+  if (ui.coachTacticsBtn) ui.coachTacticsBtn.addEventListener('click', () => runSandboxCoach('tactics'));
+  if (ui.coachHintsBtn) ui.coachHintsBtn.addEventListener('click', () => runSandboxCoach('hints'));
+
   // ---------------- Tutor Streaming Chat & Saved History ----------------
   function updateTutorEmptyState() {
     ui.aiPane.classList.toggle('is-empty', state.chat.messages.length === 0);
@@ -959,9 +1038,22 @@ def double (n : Nat) : Nat :=
     renderChatHistoryList();
   }
 
-  function sendAiMessage(promptText, displayLabel) {
+  function extractFirstLeanSnippet(rawMarkdown) {
+    const segs = window.LSB_GENUI.parseSegments(rawMarkdown);
+    for (const seg of segs) {
+      if (seg.type === 'genui' && seg.spec?.type === 'compare' && Array.isArray(seg.spec.tabs)) {
+        const leanTab = seg.spec.tabs.find((t) => window.LSB_GENUI.isLeanLang(t.lang || t.label));
+        if (leanTab?.code?.trim()) return leanTab.code.trim();
+      }
+    }
+    const m = String(rawMarkdown || '').match(/```(?:lean4?|Lean\s*4?)\s*\n([\s\S]*?)```/i);
+    return m ? m[1].trim() : '';
+  }
+
+  function sendAiMessage(promptText, displayLabel, opts = {}) {
     abortChatStream();
     if (state.chat.historyOpen) toggleChatHistoryPanel(false);
+    if (state.chat.rosettaOpen) toggleRosettaPanel(false);
 
     const msgs = state.chat.messages;
     if (msgs.length >= 2 && msgs[msgs.length - 1].role === 'assistant' && !msgs[msgs.length - 1].content.trim()) {
@@ -982,7 +1074,7 @@ def double (n : Nat) : Nat :=
 
     const retryFn = () => {
       state.chat.messages.splice(-2, 2);
-      sendAiMessage(promptText, displayLabel);
+      sendAiMessage(promptText, displayLabel, opts);
     };
 
     function resetSendBtn() {
@@ -1039,6 +1131,9 @@ def double (n : Nat) : Nat :=
           if (wasNearBottom) {
             ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
           }
+          if (typeof opts.onDone === 'function') {
+            try { opts.onDone(assistantMsg.content); } catch (_) {}
+          }
         }
         try { port.disconnect(); } catch (_) {}
         state.chat.port = null;
@@ -1077,7 +1172,91 @@ def double (n : Nat) : Nat :=
     });
   }
 
-  ui.historyBtn.addEventListener('click', () => toggleChatHistoryPanel());
+  // ---------------- Rosetta Stone Translator & Lean Symbol Composer ----------------
+  function toggleRosettaPanel(force) {
+    const next = typeof force === 'boolean' ? force : !state.chat.rosettaOpen;
+    state.chat.rosettaOpen = next;
+    if (next && state.chat.historyOpen) toggleChatHistoryPanel(false);
+    if (ui.rosettaPanel) ui.rosettaPanel.style.display = next ? 'flex' : 'none';
+    if (ui.rosettaBtn) ui.rosettaBtn.classList.toggle('active', next);
+    if (next) setTimeout(() => ui.rosettaInput?.focus(), 40);
+  }
+
+  if (ui.rosettaBtn) ui.rosettaBtn.addEventListener('click', () => toggleRosettaPanel());
+  if (ui.rosettaClose) ui.rosettaClose.addEventListener('click', () => toggleRosettaPanel(false));
+
+  ui.rosettaLangBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.chat.rosettaLang = btn.dataset.lang || 'Auto';
+      ui.rosettaLangBtns.forEach((b) => b.classList.toggle('active', b === btn));
+    });
+  });
+
+  if (ui.rosettaSubmit) {
+    ui.rosettaSubmit.addEventListener('click', () => {
+      const snippet = (ui.rosettaInput?.value || '').trim();
+      if (!snippet) {
+        showToast('Paste a code snippet to translate first');
+        ui.rosettaInput?.focus();
+        return;
+      }
+      const lang = state.chat.rosettaLang || 'Auto';
+      const autoRun = Boolean(ui.rosettaAutorun?.checked);
+      const langHint = lang === 'Auto' ? 'the source language' : lang;
+      const prompt = `Translate this ${langHint} snippet into idiomatic, complete, runnable Lean 4 code.\n1. Show a side-by-side \`compare\` GenUI card comparing ${lang === 'Auto' ? 'the original language' : lang} with Lean 4 (make sure the Lean 4 tab compiles cleanly on its own with a small \`#eval\` check at the bottom).\n2. Explain the 2–3 key Lean 4 differences calmly (immutability, algebraic types, totality, etc.).\n\n\`\`\`${lang === 'Auto' ? '' : lang.toLowerCase()}\n${snippet}\n\`\`\``;
+      const label = `Translate ${lang === 'Auto' ? 'Code' : lang} → Lean 4`;
+      ui.rosettaInput.value = '';
+      sendAiMessage(prompt, label, {
+        onDone: (reply) => {
+          if (!autoRun) return;
+          const leanCode = extractFirstLeanSnippet(reply);
+          if (leanCode) {
+            runInSandbox(leanCode);
+            showToast('Loaded translated Lean 4 into Sandbox to verify');
+          }
+        }
+      });
+    });
+  }
+
+  function setupDrawerLeanSymbols() {
+    if (!window.LSB_GENUI?.attachLeanSymbolInput) return;
+    window.LSB_GENUI.attachLeanSymbolInput(ui.drawerInput, ui.drawerSymHint);
+    if (!ui.drawerSymPalette || !ui.drawerSymToggle) return;
+
+    ui.drawerSymPalette.textContent = '';
+    for (const item of window.LSB_GENUI.LEAN_QUICK_SYMBOLS || []) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lsb-sym-key';
+      b.textContent = item.sym;
+      b.title = item.tip;
+      b.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const input = ui.drawerInput;
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? input.value.length;
+        input.value = input.value.slice(0, start) + item.sym + input.value.slice(end);
+        const pos = start + item.sym.length;
+        input.focus();
+        input.setSelectionRange(pos, pos);
+      });
+      ui.drawerSymPalette.appendChild(b);
+    }
+
+    ui.drawerSymToggle.addEventListener('click', () => {
+      state.chat.symPaletteOpen = !state.chat.symPaletteOpen;
+      ui.drawerSymPalette.style.display = state.chat.symPaletteOpen ? 'flex' : 'none';
+      ui.drawerSymToggle.classList.toggle('active', state.chat.symPaletteOpen);
+      if (state.chat.symPaletteOpen) ui.drawerInput.focus();
+    });
+  }
+  setupDrawerLeanSymbols();
+
+  ui.historyBtn.addEventListener('click', () => {
+    if (state.chat.rosettaOpen) toggleRosettaPanel(false);
+    toggleChatHistoryPanel();
+  });
   ui.historyClearAll.addEventListener('click', async () => {
     state.chatHistory = [];
     await saveGlobal('lsb_chat_history', []);
@@ -1089,14 +1268,18 @@ def double (n : Nat) : Nat :=
   document.querySelectorAll('.lsb-starter-pill').forEach((pill) => {
     pill.addEventListener('click', () => {
       const k = pill.dataset.starter;
+      if (k === 'translate') {
+        toggleRosettaPanel(true);
+        return;
+      }
       const langs = state.settings.analogyLanguages || 'Rust, Go, TypeScript';
       const title = state.activePage.title || 'this chapter';
       const prompts = {
         summary: `Walk me through ${title} slowly and conversationally from first principles, one concept at a time (1–3 short lines between tiny complete Lean 4 examples, no bullet-point walls, no quiz at the end).`,
-        compare: `Take the main Lean 4 concept on ${title} and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference briefly and clearly.`,
-        quiz: `Give me 1 practical \`quiz\` GenUI widget checking whether I understood ${title}.`
+        hints: `Create a Socratic 3-step \`hint_ladder\` GenUI card for a key exercise or concept from ${title} (Hint 1: direction only, Hint 2: function signature or tactic skeleton, Hint 3: complete runnable Lean 4 solution).`,
+        compare: `Take the main Lean 4 concept on ${title} and compare it with ${langs} using a \`compare\` GenUI widget, explaining each difference briefly and clearly.`
       };
-      sendAiMessage(prompts[k], pill.textContent.trim());
+      if (prompts[k]) sendAiMessage(prompts[k], pill.textContent.trim());
     });
   });
 
@@ -1377,6 +1560,262 @@ def double (n : Nat) : Nat :=
         sendToActivePage({ type: 'LSB_SCROLL_TO_HL', hlId: hl.id });
       });
       ui.notesList.appendChild(card);
+    }
+  }
+
+  // ---------------- Cross-Chapter Visual Mastery Map ----------------
+  function switchNotesView(view) {
+    state.notesView = view === 'mastery' ? 'mastery' : 'page';
+    ui.notesSubtabs.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.notesView === state.notesView);
+    });
+    if (ui.notesPageView) ui.notesPageView.style.display = state.notesView === 'page' ? 'flex' : 'none';
+    if (ui.masteryView) ui.masteryView.style.display = state.notesView === 'mastery' ? 'flex' : 'none';
+    if (state.notesView === 'mastery') {
+      renderMasteryMap();
+    } else {
+      renderNotesTab();
+    }
+  }
+
+  ui.notesSubtabs.forEach((btn) => {
+    btn.addEventListener('click', () => switchNotesView(btn.dataset.notesView));
+  });
+
+  function friendlyChapterName(pageKey, completedEntry) {
+    if (completedEntry?.title) return completedEntry.title;
+    try {
+      const u = new URL(pageKey);
+      const parts = u.pathname.split('/').filter(Boolean);
+      const last = parts[parts.length - 1] || u.hostname;
+      return decodeURIComponent(last)
+        .replace(/\.html?$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    } catch (_) {
+      return pageKey;
+    }
+  }
+
+  async function markHighlightMasteredInStorage(storageKey, pageKey, hlId) {
+    try {
+      const data = await chrome.storage.local.get(storageKey);
+      const pageData = data[storageKey];
+      if (!pageData || !Array.isArray(pageData.highlights)) return;
+      const target = pageData.highlights.find((h) => h.id === hlId);
+      if (!target) return;
+      target.color = 'mint';
+      await chrome.storage.local.set({ [storageKey]: pageData });
+      if (state.activePage.pageKey === pageKey) {
+        sendToActivePage({ type: 'LSB_RECOLOR_HL', hlId, color: 'mint' });
+      }
+      showToast('Marked highlight as Mastered');
+      renderMasteryMap();
+    } catch (_) {}
+  }
+
+  async function renderMasteryMap() {
+    if (!ui.masteryView) return;
+    let all = {};
+    try {
+      all = await chrome.storage.local.get(null);
+    } catch (_) {}
+
+    const completedMap = all.lsb_completed && typeof all.lsb_completed === 'object' ? all.lsb_completed : {};
+    const vocabCount = Array.isArray(all.lsb_vocab) ? all.lsb_vocab.length : state.vocab.length;
+
+    let totalYellow = 0;
+    let totalRevisit = 0;
+    let totalMastered = 0;
+    const revisitItems = [];
+    const chapterMap = new Map();
+
+    for (const [pk, entry] of Object.entries(completedMap)) {
+      chapterMap.set(pk, {
+        pageKey: pk,
+        url: entry?.url || pk,
+        title: friendlyChapterName(pk, entry),
+        completed: true,
+        yellow: 0,
+        revisit: 0,
+        mastered: 0,
+        pins: 0
+      });
+    }
+
+    for (const [k, val] of Object.entries(all)) {
+      if (!k.startsWith('lsb_page:') || !val || typeof val !== 'object') continue;
+      const pk = k.slice('lsb_page:'.length);
+      const hls = Array.isArray(val.highlights) ? val.highlights : [];
+      const pins = Array.isArray(val.pins) ? val.pins : [];
+      if (!hls.length && !pins.length && !chapterMap.has(pk)) continue;
+
+      const ch = chapterMap.get(pk) || {
+        pageKey: pk,
+        url: pk,
+        title: friendlyChapterName(pk, completedMap[pk]),
+        completed: Boolean(completedMap[pk]),
+        yellow: 0,
+        revisit: 0,
+        mastered: 0,
+        pins: 0
+      };
+      ch.pins = pins.length;
+
+      for (const hl of hls) {
+        if (hl.color === 'mint') {
+          ch.mastered++;
+          totalMastered++;
+        } else if (hl.color === 'blue' || hl.color === 'coral') {
+          ch.revisit++;
+          totalRevisit++;
+          revisitItems.push({
+            storageKey: k,
+            pageKey: pk,
+            url: ch.url,
+            chapterTitle: ch.title,
+            hl
+          });
+        } else {
+          ch.yellow++;
+          totalYellow++;
+        }
+      }
+      chapterMap.set(pk, ch);
+    }
+
+    const totalMarks = totalMastered + totalYellow + totalRevisit;
+    const masteryPct = totalMarks > 0 ? Math.round((totalMastered / totalMarks) * 100) : 0;
+    const chaptersDone = Object.keys(completedMap).length;
+
+    ui.masteryView.textContent = '';
+
+    // 1. Visual Mastery Overview Card
+    const summaryCard = document.createElement('div');
+    summaryCard.className = 'lsb-item-card lsb-mastery-card';
+    const pctMastered = totalMarks ? (totalMastered / totalMarks) * 100 : 0;
+    const pctYellow = totalMarks ? (totalYellow / totalMarks) * 100 : 0;
+    const pctRevisit = totalMarks ? (totalRevisit / totalMarks) * 100 : 0;
+
+    summaryCard.innerHTML = `
+      <div class="lsb-mastery-head">
+        <span class="lsb-mastery-title">Mastery Overview</span>
+        <span class="lsb-mastery-pct">${totalMarks ? `${masteryPct}% mastered` : 'Start highlighting'}</span>
+      </div>
+      <div class="lsb-mastery-bar" title="Mastered: ${totalMastered} · Key Ideas: ${totalYellow} · Revisit: ${totalRevisit}">
+        <span class="lsb-mbar-seg seg-mint" style="width:${pctMastered.toFixed(1)}%"></span>
+        <span class="lsb-mbar-seg seg-yellow" style="width:${pctYellow.toFixed(1)}%"></span>
+        <span class="lsb-mbar-seg seg-blue" style="width:${pctRevisit.toFixed(1)}%"></span>
+      </div>
+      <div class="lsb-mastery-grid">
+        <div class="lsb-mstat"><strong class="lsb-mstat-num">${chaptersDone}</strong><span>Chapters</span></div>
+        <div class="lsb-mstat"><strong class="lsb-mstat-num tone-mint">${totalMastered}</strong><span>Mastered</span></div>
+        <div class="lsb-mstat"><strong class="lsb-mstat-num tone-blue">${totalRevisit}</strong><span>Revisit</span></div>
+        <div class="lsb-mstat"><strong class="lsb-mstat-num">${vocabCount}</strong><span>Vocab</span></div>
+      </div>
+    `;
+    ui.masteryView.appendChild(summaryCard);
+
+    // 2. Weak Spots / Revisit Queue Across All Chapters
+    const revHeader = document.createElement('div');
+    revHeader.className = 'lsb-mastery-sec-head';
+    revHeader.innerHTML = `<span>Weak Spots · Revisit Queue</span><span class="lsb-mastery-count">${revisitItems.length}</span>`;
+    ui.masteryView.appendChild(revHeader);
+
+    if (!revisitItems.length) {
+      const emptyRev = document.createElement('div');
+      emptyRev.className = 'lsb-empty lsb-empty-sm';
+      emptyRev.innerHTML = 'No items marked <strong>Revisit</strong> yet.<br/>Highlight tricky paragraphs in <strong>Blue</strong> on any chapter to collect them here.';
+      ui.masteryView.appendChild(emptyRev);
+    } else {
+      for (const item of revisitItems) {
+        const card = document.createElement('div');
+        card.className = 'lsb-item-card lsb-note-card tone-blue';
+
+        const head = document.createElement('div');
+        head.className = 'lsb-item-head';
+        const chTag = document.createElement('span');
+        chTag.className = 'lsb-note-badge badge-blue';
+        chTag.innerHTML = `<span class="lsb-note-dot" aria-hidden="true"></span><span>${window.LSB_GENUI.escapeHtml(item.chapterTitle.slice(0, 32))}</span>`;
+
+        const openLink = document.createElement('a');
+        openLink.className = 'lsb-item-link';
+        openLink.href = item.url;
+        openLink.target = '_blank';
+        openLink.rel = 'noopener';
+        openLink.innerHTML = `<span>Open</span>${ICONS.arrowUpRight}`;
+        head.append(chTag, openLink);
+
+        const body = document.createElement('div');
+        body.className = 'lsb-note-quote is-clamped';
+        body.textContent = formatHighlightDisplay(item.hl.quote);
+
+        const foot = document.createElement('div');
+        foot.className = 'lsb-card-foot';
+
+        const drillBtn = document.createElement('button');
+        drillBtn.type = 'button';
+        drillBtn.className = 'lsb-card-mini-btn lsb-drill-btn';
+        drillBtn.textContent = 'Drill in Tutor';
+        drillBtn.addEventListener('click', () => {
+          switchTab('ai');
+          sendAiMessage(
+            `I marked this snippet from "${item.chapterTitle}" as Revisit because I want to master it. Teach it to me cleanly from first principles with tiny runnable Lean 4 examples:\n\n${formatHighlightDisplay(item.hl.quote)}`,
+            `Drill: ${item.chapterTitle.slice(0, 30)}`
+          );
+        });
+
+        const masteredBtn = document.createElement('button');
+        masteredBtn.type = 'button';
+        masteredBtn.className = 'lsb-card-mini-btn lsb-mastered-btn';
+        masteredBtn.textContent = '✓ Mark Mastered';
+        masteredBtn.addEventListener('click', () => {
+          markHighlightMasteredInStorage(item.storageKey, item.pageKey, item.hl.id);
+        });
+
+        foot.append(drillBtn, masteredBtn);
+        card.append(head, body, foot);
+        ui.masteryView.appendChild(card);
+      }
+    }
+
+    // 3. Studied Chapters Breakdown
+    const chapters = [...chapterMap.values()].sort((a, b) => Number(b.completed) - Number(a.completed) || (b.revisit + b.yellow + b.mastered) - (a.revisit + a.yellow + a.mastered));
+    if (chapters.length) {
+      const chHeader = document.createElement('div');
+      chHeader.className = 'lsb-mastery-sec-head';
+      chHeader.innerHTML = `<span>Studied Chapters</span><span class="lsb-mastery-count">${chapters.length}</span>`;
+      ui.masteryView.appendChild(chHeader);
+
+      for (const ch of chapters) {
+        const row = document.createElement('a');
+        row.className = 'lsb-chapter-row';
+        row.href = ch.url;
+        row.target = '_blank';
+        row.rel = 'noopener';
+
+        const top = document.createElement('div');
+        top.className = 'lsb-chapter-row-top';
+        const title = document.createElement('span');
+        title.className = 'lsb-chapter-row-title';
+        title.textContent = ch.title;
+        const badge = document.createElement('span');
+        badge.className = ch.completed ? 'lsb-ch-done' : 'lsb-ch-progress';
+        badge.textContent = ch.completed ? '✓ Done' : 'In progress';
+        top.append(title, badge);
+
+        const pills = document.createElement('div');
+        pills.className = 'lsb-chapter-row-meta';
+        const chips = [];
+        if (ch.mastered) chips.push(`<span class="tone-mint">● ${ch.mastered} Mastered</span>`);
+        if (ch.yellow) chips.push(`<span class="tone-yellow">● ${ch.yellow} Key Idea</span>`);
+        if (ch.revisit) chips.push(`<span class="tone-blue">● ${ch.revisit} Revisit</span>`);
+        if (ch.pins) chips.push(`<span>${ch.pins} Note${ch.pins === 1 ? '' : 's'}</span>`);
+        pills.innerHTML = chips.length ? chips.join('<span class="lsb-dot-sep">·</span>') : '<span>Marked complete</span>';
+
+        row.append(top, pills);
+        ui.masteryView.appendChild(row);
+      }
     }
   }
 
@@ -1669,7 +2108,13 @@ def double (n : Nat) : Nat :=
     }
     if (changes.lsb_completed) {
       state.completed = changes.lsb_completed.newValue || {};
-      if (state.activeTab === 'notes') renderNotesTab();
+      if (state.activeTab === 'notes') {
+        if (state.notesView === 'mastery') renderMasteryMap();
+        else renderNotesTab();
+      }
+    }
+    if (state.activeTab === 'notes' && state.notesView === 'mastery' && Object.keys(changes).some((k) => k.startsWith('lsb_page:'))) {
+      renderMasteryMap();
     }
     if (changes.lsb_settings) {
       const next = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
