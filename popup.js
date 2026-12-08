@@ -5,12 +5,17 @@
   'use strict';
 
   const statusBadge = document.getElementById('statusBadge');
+  const statusText = document.getElementById('statusText');
+  const siteSub = document.getElementById('siteSub');
   const powerSwitch = document.getElementById('powerSwitch');
   const pausedCard = document.getElementById('pausedCard');
+  const pausedMeta = document.getElementById('pausedMeta');
   const resumeBtn = document.getElementById('resumeBtn');
   const activateCard = document.getElementById('activateCard');
   const controlsWrap = document.getElementById('controlsWrap');
   const sidePanelCard = document.getElementById('sidePanelCard');
+  const statsCard = document.getElementById('statsCard');
+  const shortcutsCard = document.getElementById('shortcutsCard');
   const enableBtn = document.getElementById('enableBtn');
   const enableMsg = document.getElementById('enableMsg');
   const statChapters = document.getElementById('statChapters');
@@ -19,10 +24,28 @@
 
   let activeTab = null;
   let isPaused = false;
+  let globalChapters = 0;
+  let globalVocab = 0;
 
   async function getCurrentTab() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     return tab || null;
+  }
+
+  function formatSiteHost(url) {
+    try {
+      const u = new URL(url || '');
+      if (u.protocol === 'http:' || u.protocol === 'https:') {
+        return u.hostname.replace(/^www\./, '');
+      }
+    } catch (_) {}
+    return 'Study Board & Tutor';
+  }
+
+  function setStatus(mode, label) {
+    statusBadge.classList.remove('on', 'off');
+    if (mode) statusBadge.classList.add(mode);
+    if (statusText) statusText.textContent = label;
   }
 
   function setThemeButtons(theme) {
@@ -34,9 +57,11 @@
   async function loadGlobalStats() {
     const data = await chrome.storage.local.get(['lsb_completed', 'lsb_vocab', 'lsb_theme', 'lsb_paused']);
     isPaused = Boolean(data.lsb_paused);
+    globalChapters = Object.keys(data.lsb_completed || {}).length;
+    globalVocab = (data.lsb_vocab || []).length;
     if (powerSwitch) powerSwitch.checked = !isPaused;
-    statChapters.textContent = String(Object.keys(data.lsb_completed || {}).length);
-    statVocab.textContent = String((data.lsb_vocab || []).length);
+    statChapters.textContent = String(globalChapters);
+    statVocab.textContent = String(globalVocab);
     setThemeButtons(data.lsb_theme || 'dark');
   }
 
@@ -64,43 +89,52 @@
   async function refresh() {
     await loadGlobalStats();
     activeTab = await getCurrentTab();
+    if (siteSub) {
+      siteSub.textContent = formatSiteHost(activeTab?.url);
+    }
 
     if (isPaused) {
-      statusBadge.textContent = 'Off';
-      statusBadge.classList.remove('on');
-      statusBadge.classList.add('off');
-      if (pausedCard) pausedCard.style.display = 'block';
+      setStatus('off', 'Off');
+      if (pausedCard) pausedCard.style.display = 'flex';
+      if (pausedMeta) {
+        pausedMeta.textContent = `${globalVocab} saved vocab · ${globalChapters} chapter${globalChapters === 1 ? '' : 's'} done`;
+      }
       activateCard.style.display = 'none';
       controlsWrap.style.display = 'none';
       if (sidePanelCard) sidePanelCard.style.display = 'none';
+      if (statsCard) statsCard.style.display = 'none';
+      if (shortcutsCard) shortcutsCard.style.display = 'none';
       return;
     }
 
     if (pausedCard) pausedCard.style.display = 'none';
     if (sidePanelCard) sidePanelCard.style.display = 'block';
-    statusBadge.classList.remove('off');
+    if (statsCard) statsCard.style.display = 'grid';
+    if (shortcutsCard) shortcutsCard.style.display = 'block';
 
     if (!activeTab?.id) return;
 
     const info = await pingTab(activeTab.id);
     if (info && info.active) {
-      statusBadge.textContent = 'Active';
-      statusBadge.classList.add('on');
+      setStatus('on', 'Active');
       activateCard.style.display = 'none';
       controlsWrap.style.display = 'block';
       setThemeButtons(info.theme || 'dark');
-      statChapters.textContent = String(info.completedCount ?? 0);
-      statVocab.textContent = String(info.vocabCount ?? 0);
+      statChapters.textContent = String(info.completedCount ?? globalChapters);
+      statVocab.textContent = String(info.vocabCount ?? globalVocab);
       statPage.textContent = String((info.pinsCount || 0) + (info.highlightsCount || 0) + (info.strokesCount || 0));
     } else {
-      statusBadge.textContent = 'Inactive';
-      statusBadge.classList.remove('on');
+      setStatus('', 'Inactive');
       activateCard.style.display = 'block';
       controlsWrap.style.display = 'none';
+      statPage.textContent = '0';
       const isRestricted = /^(chrome|edge|about|chrome-extension):/i.test(activeTab.url || '');
       if (isRestricted) {
         enableBtn.disabled = true;
         enableMsg.textContent = 'Chrome restricts extensions on internal browser pages.';
+      } else {
+        enableBtn.disabled = false;
+        enableMsg.textContent = '';
       }
     }
   }
@@ -124,7 +158,7 @@
     enableMsg.textContent = 'Activating Lean Lens...';
     chrome.runtime.sendMessage({ type: 'INJECT_TAB', tabId: activeTab.id }, async (res) => {
       if (res?.ok) {
-        enableMsg.textContent = 'Enabled!';
+        enableMsg.textContent = '';
         await refresh();
       } else {
         enableBtn.disabled = false;

@@ -7,127 +7,234 @@
   <style>
     * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body {
-      margin: 0; width: 330px; background: #09090b; color: #f4f4f5;
-      padding: 14px; font-size: 13px;
+      margin: 0; width: 324px; background: #09090b; color: #f4f4f5;
+      padding: 13px; font-size: 13px; overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
-    .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
-    .head-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+
+    /* Header */
+    .head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding-bottom: 12px; margin-bottom: 11px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
     .glyph {
       width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
-      background: linear-gradient(180deg, rgba(59, 130, 246, 0.24) 0%, rgba(37, 99, 235, 0.12) 100%);
-      border: 1px solid rgba(96, 165, 250, 0.38);
+      background: linear-gradient(180deg, rgba(59, 130, 246, 0.22) 0%, rgba(37, 99, 235, 0.1) 100%);
+      border: 1px solid rgba(96, 165, 250, 0.36);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
       color: #93c5fd; font-size: 15.5px; font-weight: 700;
       display: flex; align-items: center; justify-content: center;
     }
-    .title { font-weight: 600; font-size: 14px; color: #f4f4f5; letter-spacing: -0.015em; }
-    .sub { font-size: 11px; color: #71717a; }
-    .status {
-      font-size: 10.6px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
-      background: rgba(255,255,255,0.05); color: #a1a1aa; border: 1px solid rgba(255,255,255,0.09);
+    .brand-copy { min-width: 0; }
+    .title { font-weight: 600; font-size: 13.8px; color: #f4f4f5; letter-spacing: -0.015em; line-height: 1.25; }
+    .sub {
+      font-size: 11px; color: #71717a; line-height: 1.3;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px;
     }
-    .status.on { background: rgba(34,197,94,0.14); color: #4ade80; border-color: rgba(34,197,94,0.32); }
-    .status.off { background: rgba(244,63,94,0.12); color: #fda4af; border-color: rgba(244,63,94,0.28); }
+    .head-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
+    .status {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 10.6px; font-weight: 600; padding: 3px 8.5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045); color: #a1a1aa;
+      border: 1px solid rgba(255, 255, 255, 0.085);
+    }
+    .status-dot {
+      width: 5.5px; height: 5.5px; border-radius: 50%; background: #71717a; flex-shrink: 0;
+    }
+    .status.on {
+      background: rgba(34, 197, 94, 0.11); color: #86efac; border-color: rgba(34, 197, 94, 0.28);
+    }
+    .status.on .status-dot { background: #4ade80; box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.22); }
+    .status.off {
+      background: rgba(255, 255, 255, 0.04); color: #a1a1aa; border-color: rgba(255, 255, 255, 0.09);
+    }
+    .status.off .status-dot { background: #52525b; }
+
+    /* Tactile Power Switch */
     .power-switch {
       position: relative; display: inline-flex; align-items: center; flex-shrink: 0;
-      width: 36px; height: 21px; cursor: pointer;
+      width: 36px; height: 20px; cursor: pointer;
     }
     .power-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
     .power-track {
-      position: relative; width: 36px; height: 21px; border-radius: 999px;
-      background: #1f1f26; border: 1px solid rgba(255,255,255,0.12);
-      box-shadow: inset 0 1px 3px rgba(0,0,0,0.55);
-      transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      position: relative; width: 36px; height: 20px; border-radius: 999px;
+      background: #1e1e25; border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+      transition: background 0.18s ease, border-color 0.18s ease;
     }
     .power-track::after {
       content: ''; position: absolute; top: 2px; left: 2px;
-      width: 15px; height: 15px; border-radius: 50%;
-      background: linear-gradient(180deg, #f4f4f5 0%, #d4d4d8 100%);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.55);
+      width: 14px; height: 14px; border-radius: 50%;
+      background: #d4d4d8;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
       transition: transform 0.18s cubic-bezier(0.2, 0.85, 0.25, 1), background 0.18s ease;
     }
     .power-switch input:checked + .power-track {
       background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
       border-color: rgba(96, 165, 250, 0.55);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 0 10px rgba(59,130,246,0.28);
     }
     .power-switch input:checked + .power-track::after {
-      transform: translateX(15px); background: #ffffff;
-    }
-    .paused-copy {
-      font-size: 11.8px; color: #a1a1aa; line-height: 1.5; margin: 0 0 10px 0;
+      transform: translateX(16px); background: #ffffff;
     }
 
+    /* Cards & Sections */
+    .stack { display: flex; flex-direction: column; gap: 10px; }
     .card {
       background: linear-gradient(180deg, #131318 0%, #0f0f13 100%);
-      border: 1px solid rgba(255,255,255,0.08);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 4px 14px rgba(0,0,0,0.32);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.26);
       border-radius: 13px;
-      padding: 11px 12px; margin-bottom: 10px;
+      padding: 11px 12px;
     }
-    .card-title { font-size: 11.5px; font-weight: 600; letter-spacing: -0.01em; color: #a1a1aa; margin-bottom: 9px; }
+    .section-label {
+      font-size: 11px; font-weight: 600; color: #71717a;
+      letter-spacing: 0.01em; margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
 
+    /* Paused Hero State */
+    .paused-card {
+      text-align: center; padding: 18px 14px 14px 14px;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    .paused-orb {
+      width: 42px; height: 42px; border-radius: 13px;
+      background: linear-gradient(180deg, #1c1c23 0%, #14141a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.35);
+      color: #a1a1aa;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 2px;
+    }
+    .paused-title {
+      font-size: 13.8px; font-weight: 600; color: #f4f4f5; letter-spacing: -0.015em;
+    }
+    .paused-copy {
+      font-size: 11.7px; color: #8b8b96; line-height: 1.5; margin: 0 0 6px 0; max-width: 248px;
+    }
+    .paused-meta {
+      margin-top: 4px; font-size: 11px; color: #71717a;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+
+    /* Crisp Primary Button (No Fuzzy Glow) */
     .primary-btn {
-      width: 100%;
+      width: 100%; height: 36px;
       background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-      color: #ffffff; border: 1px solid rgba(96, 165, 250, 0.45);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.24), 0 2px 10px rgba(37,99,235,0.3);
-      font-weight: 600; border-radius: 10px;
-      padding: 9px 12px; font-size: 12.5px; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      color: #ffffff; border: 1px solid rgba(96, 165, 250, 0.42);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 3px rgba(0, 0, 0, 0.45);
+      font-weight: 600; letter-spacing: -0.01em; border-radius: 10px;
+      padding: 0 14px; font-size: 12.6px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       transition: filter 0.14s ease, transform 0.1s ease;
     }
-    .primary-btn:hover { filter: brightness(1.08); }
+    .primary-btn:hover { filter: brightness(1.07); }
     .primary-btn:active { transform: scale(0.985); }
-    .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
 
-    .theme-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .pill-btn {
-      background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.02) 100%);
-      color: #d4d4d8; border: 1px solid rgba(255,255,255,0.09);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
-      border-radius: 9px; padding: 7.5px 10px; font-size: 12px; font-weight: 500; cursor: pointer;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    /* Segmented Reading Theme Control */
+    .seg-track {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+      padding: 3px; border-radius: 10px;
+      background: #0a0a0d; border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+    .seg-btn {
+      background: transparent; color: #8b8b96; border: 1px solid transparent;
+      border-radius: 7.5px; padding: 6.5px 6px; font-size: 11.8px; font-weight: 500;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .seg-btn svg { flex-shrink: 0; transition: color 0.14s ease; }
+    .seg-btn:hover { color: #e4e4e7; }
+    .seg-btn.active {
+      background: linear-gradient(180deg, #25252e 0%, #1c1c24 100%);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: #ffffff; font-weight: 600;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 1px 3px rgba(0, 0, 0, 0.45);
+    }
+    .seg-btn.active svg { color: #60a5fa; }
+
+    /* Side Panel Quick Launch Grid */
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .nav-tile {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.018) 100%);
+      color: #e4e4e7; border: 1px solid rgba(255, 255, 255, 0.085);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      border-radius: 10px; padding: 8px 10px; font-size: 12px; font-weight: 500; cursor: pointer;
+      display: flex; align-items: center; gap: 8px; text-align: left;
       transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
     }
-    .pill-btn svg { flex-shrink: 0; color: #a1a1aa; transition: color 0.14s ease; }
-    .pill-btn:hover svg { color: #e4e4e7; }
-    .pill-btn.active svg { color: #60a5fa; }
-    .pill-btn:hover {
-      border-color: rgba(255,255,255,0.18); color: #ffffff;
-      background: linear-gradient(180deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.04) 100%);
+    .nav-tile:hover {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.035) 100%);
+      border-color: rgba(255, 255, 255, 0.16); color: #ffffff;
     }
-    .pill-btn:active { transform: scale(0.97); }
-    .pill-btn.active {
-      background: linear-gradient(180deg, rgba(59,130,246,0.22) 0%, rgba(59,130,246,0.11) 100%);
-      border-color: rgba(96,165,250,0.48); color: #eff6ff; font-weight: 600;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.12);
+    .nav-tile:active { transform: scale(0.98); }
+    .tile-ico {
+      width: 24px; height: 24px; border-radius: 7px; flex-shrink: 0;
+      background: rgba(59, 130, 246, 0.11); border: 1px solid rgba(96, 165, 250, 0.2);
+      color: #60a5fa;
+      display: inline-flex; align-items: center; justify-content: center;
     }
+    .nav-tile-wide {
+      grid-column: 1 / -1; justify-content: space-between; padding: 7.5px 10px;
+    }
+    .nav-tile-wide-left { display: inline-flex; align-items: center; gap: 8px; }
+    .tile-chev { color: #71717a; flex-shrink: 0; }
 
-    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; text-align: center; }
-    .stat-box {
-      background: #0a0a0d; border: 1px solid rgba(255,255,255,0.075);
-      box-shadow: inset 0 1px 2px rgba(0,0,0,0.45);
-      border-radius: 9px; padding: 8px 4px;
+    /* Compact Metric Strip */
+    .metrics-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      background: linear-gradient(180deg, #131318 0%, #0f0f13 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      border-radius: 12px; padding: 9px 4px; text-align: center;
     }
-    .stat-num { font-size: 16px; font-weight: 600; color: #f4f4f5; font-variant-numeric: tabular-nums; }
-    .stat-lbl { font-size: 10.5px; color: #71717a; margin-top: 2px; }
+    .metric-cell {
+      display: flex; flex-direction: column; gap: 2px;
+      border-right: 1px solid rgba(255, 255, 255, 0.065);
+    }
+    .metric-cell:last-child { border-right: none; }
+    .stat-num { font-size: 15px; font-weight: 600; color: #f4f4f5; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .stat-lbl { font-size: 10.4px; color: #71717a; }
 
-    .shortcuts { display: flex; flex-direction: column; gap: 6px; font-size: 11.6px; color: #a1a1aa; }
+    /* Collapsible Shortcuts Bar */
+    .shortcuts-details {
+      background: linear-gradient(180deg, #121217 0%, #0e0e12 100%);
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      border-radius: 11px; padding: 8px 11px;
+    }
+    .shortcuts-summary {
+      list-style: none; cursor: pointer; user-select: none;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 11.6px; font-weight: 500; color: #a1a1aa;
+      transition: color 0.14s ease;
+    }
+    .shortcuts-summary::-webkit-details-marker { display: none; }
+    .shortcuts-summary:hover { color: #f4f4f5; }
+    .shortcuts-summary-left { display: inline-flex; align-items: center; gap: 6px; }
+    .shortcuts-chev { color: #71717a; transition: transform 0.16s ease; }
+    .shortcuts-details[open] .shortcuts-chev { transform: rotate(90deg); color: #60a5fa; }
+    .shortcuts {
+      display: flex; flex-direction: column; gap: 6px;
+      font-size: 11.4px; color: #a1a1aa;
+      margin-top: 9px; padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
     .sc-row { display: flex; justify-content: space-between; align-items: center; }
     kbd {
-      background: linear-gradient(180deg, #1b1b22 0%, #121217 100%);
-      border: 1px solid rgba(255,255,255,0.11);
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 1px 2px rgba(0,0,0,0.4);
-      border-radius: 6px; padding: 1.5px 6.5px; font-size: 10.5px;
+      background: #18181f; border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      border-radius: 5px; padding: 1.5px 6px; font-size: 10.4px;
       font-family: ui-monospace, Menlo, monospace; color: #e4e4e7;
     }
-    .msg { font-size: 11.5px; color: #a1a1aa; margin-top: 6px; min-height: 15px; }
+
+    .msg { font-size: 11.3px; color: #a1a1aa; margin-top: 7px; min-height: 0; }
+    .msg:empty { display: none; }
     .msg.err { color: #fb7185; }
   </style>
 </head>
@@ -135,13 +242,13 @@
   <div class="head">
     <div class="brand">
       <div class="glyph">∀</div>
-      <div>
+      <div class="brand-copy">
         <div class="title">Lean Lens</div>
-        <div class="sub">Study Board &amp; Tutor</div>
+        <div id="siteSub" class="sub">Study Board &amp; Tutor</div>
       </div>
     </div>
     <div class="head-right">
-      <span id="statusBadge" class="status">Inactive</span>
+      <span id="statusBadge" class="status"><span class="status-dot"></span><span id="statusText">Inactive</span></span>
       <label class="power-switch" title="Turn Lean Lens on or off">
         <input type="checkbox" id="powerSwitch" checked />
         <span class="power-track"></span>
@@ -149,95 +256,111 @@
     </div>
   </div>
 
-  <div id="pausedCard" class="card" style="display:none">
-    <div class="card-title">Lean Lens is Turned Off</div>
-    <p class="paused-copy">Page overlays, reading themes, and popovers are hidden. Your notes, highlights, and vocab remain saved.</p>
-    <button id="resumeBtn" class="primary-btn">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-      <span>Turn On Lean Lens</span>
-    </button>
-  </div>
+  <div class="stack">
+    <!-- Paused / Turned-Off State -->
+    <div id="pausedCard" class="card paused-card" style="display:none">
+      <div class="paused-orb" aria-hidden="true">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+      </div>
+      <div class="paused-title">Lean Lens is off</div>
+      <p class="paused-copy">Themes, floating dock, and popovers are hidden. Your notes, highlights, and vocab stay safely saved.</p>
+      <button id="resumeBtn" class="primary-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+        <span>Turn On Lean Lens</span>
+      </button>
+      <div id="pausedMeta" class="paused-meta"></div>
+    </div>
 
-  <div id="activateCard" class="card" style="display:none">
-    <div class="card-title">Use on Any Docs Site</div>
-    <button id="enableBtn" class="primary-btn">Enable Lean Lens on This Page</button>
-    <div id="enableMsg" class="msg"></div>
-  </div>
+    <!-- Enable on Custom Docs Site -->
+    <div id="activateCard" class="card" style="display:none">
+      <div class="section-label">Use on This Page</div>
+      <button id="enableBtn" class="primary-btn">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+        <span>Enable Lean Lens Here</span>
+      </button>
+      <div id="enableMsg" class="msg"></div>
+    </div>
 
-  <div id="controlsWrap">
-    <div class="card">
-      <div class="card-title">Reading Theme</div>
-      <div class="theme-row">
-        <button class="pill-btn" data-theme="dark">
+    <!-- Active Controls -->
+    <div id="controlsWrap" class="card">
+      <div class="section-label">Reading Theme</div>
+      <div class="seg-track" role="radiogroup" aria-label="Reading Theme">
+        <button class="seg-btn" data-theme="dark">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <span>Dark</span>
         </button>
-        <button class="pill-btn" data-theme="sepia">
+        <button class="seg-btn" data-theme="sepia">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
           <span>Sepia</span>
         </button>
-        <button class="pill-btn" data-theme="light">
+        <button class="seg-btn" data-theme="light">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           <span>Light</span>
         </button>
       </div>
     </div>
-  </div>
 
-  <div id="sidePanelCard" class="card">
-    <div class="card-title">Side Panel</div>
-    <div class="action-grid">
-      <button class="pill-btn" data-open="ai">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
-        <span>AI Tutor</span>
-      </button>
-      <button class="pill-btn" data-open="sandbox">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2z" fill="currentColor" stroke="none"/></svg>
-        <span>Run Sandbox</span>
-      </button>
-      <button class="pill-btn" data-open="vocab">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>
-        <span>Vocab Deck</span>
-      </button>
-      <button class="pill-btn" data-open="notes">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h10l5-5V6a3 3 0 0 0-3-3z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/><path d="M8 9h7"/><path d="M8 13h4"/></svg>
-        <span>Page Notes</span>
-      </button>
-      <button class="pill-btn" data-open="settings" style="grid-column: 1 / -1;">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="6" y2="6"/><line x1="10" x2="3" y1="6" y2="6"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="18" y2="18"/><line x1="12" x2="3" y1="18" y2="18"/><circle cx="12" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
-        <span>AI Settings</span>
-      </button>
+    <div id="sidePanelCard" class="card">
+      <div class="section-label">Side Panel</div>
+      <div class="action-grid">
+        <button class="nav-tile" data-open="ai">
+          <span class="tile-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg></span>
+          <span>AI Tutor</span>
+        </button>
+        <button class="nav-tile" data-open="sandbox">
+          <span class="tile-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3.5"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2z" fill="currentColor" stroke="none"/></svg></span>
+          <span>Sandbox</span>
+        </button>
+        <button class="nav-tile" data-open="vocab">
+          <span class="tile-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></span>
+          <span>Vocab</span>
+        </button>
+        <button class="nav-tile" data-open="notes">
+          <span class="tile-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h10l5-5V6a3 3 0 0 0-3-3z"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/><path d="M8 9h7"/><path d="M8 13h4"/></svg></span>
+          <span>Notes</span>
+        </button>
+        <button class="nav-tile nav-tile-wide" data-open="settings">
+          <span class="nav-tile-wide-left">
+            <span class="tile-ico" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="21" x2="14" y1="6" y2="6"/><line x1="10" x2="3" y1="6" y2="6"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="18" y2="18"/><line x1="12" x2="3" y1="18" y2="18"/><circle cx="12" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg></span>
+            <span>AI Setup &amp; Preferences</span>
+          </span>
+          <svg class="tile-chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
     </div>
-  </div>
 
-  <div class="card">
-    <div class="card-title">Study Progress</div>
-    <div class="stats-grid">
-      <div class="stat-box">
+    <div id="statsCard" class="metrics-strip">
+      <div class="metric-cell">
         <div id="statChapters" class="stat-num">0</div>
         <div class="stat-lbl">Chapters</div>
       </div>
-      <div class="stat-box">
+      <div class="metric-cell">
         <div id="statVocab" class="stat-num">0</div>
         <div class="stat-lbl">Vocab</div>
       </div>
-      <div class="stat-box">
+      <div class="metric-cell">
         <div id="statPage" class="stat-num">0</div>
         <div class="stat-lbl">Page Marks</div>
       </div>
     </div>
-  </div>
 
-  <div class="card" style="margin-bottom:0">
-    <div class="card-title">Shortcuts</div>
-    <div class="shortcuts">
-      <div class="sc-row"><span>Toggle Pen Board</span><kbd>Alt + D</kbd></div>
-      <div class="sc-row"><span>Drop Sticky Note</span><kbd>Alt + N</kbd></div>
-      <div class="sc-row"><span>Hide / Show Marks</span><kbd>Alt + H</kbd></div>
-      <div class="sc-row"><span>Open AI Tutor</span><kbd>Alt + A</kbd></div>
-      <div class="sc-row"><span>Live Lean 4 Sandbox</span><kbd>Alt + R</kbd></div>
-      <div class="sc-row"><span>Open Side Panel</span><kbd>Alt + S</kbd></div>
-    </div>
+    <details id="shortcutsCard" class="shortcuts-details">
+      <summary class="shortcuts-summary">
+        <span class="shortcuts-summary-left">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2.5"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+          <span>Keyboard shortcuts</span>
+        </span>
+        <svg class="shortcuts-chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+      </summary>
+      <div class="shortcuts">
+        <div class="sc-row"><span>Toggle Pen Board</span><kbd>Alt + D</kbd></div>
+        <div class="sc-row"><span>Drop Sticky Note</span><kbd>Alt + N</kbd></div>
+        <div class="sc-row"><span>Hide / Show Marks</span><kbd>Alt + H</kbd></div>
+        <div class="sc-row"><span>Open AI Tutor</span><kbd>Alt + A</kbd></div>
+        <div class="sc-row"><span>Live Lean 4 Sandbox</span><kbd>Alt + R</kbd></div>
+        <div class="sc-row"><span>Open Side Panel</span><kbd>Alt + S</kbd></div>
+      </div>
+    </details>
   </div>
 
   <script src="popup.js"></script>
