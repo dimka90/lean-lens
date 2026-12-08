@@ -373,12 +373,13 @@ html, body {
   transition: background 0.12s ease, color 0.12s ease;
 }
 .lsb-sbx-btn:hover { background: #1f1f1f; color: var(--text-1); }
-.lsb-sandbox-stage { flex: 1; position: relative; min-height: 0; background: #1e1e1e; contain: strict; }
+.lsb-sandbox-stage { flex: 1; position: relative; min-height: 0; background: #1e1e1e; contain: strict; overflow: hidden; }
 .lsb-sandbox-iframe {
   position: absolute; inset: 0; width: 100%; height: 100%; border: none;
-  background: #1e1e1e; display: none; contain: strict;
+  background: #1e1e1e; display: none; contain: strict; z-index: 1;
 }
 .lsb-sandbox-iframe.active { display: block; }
+.lsb-sandbox-stage.is-resizing-coach .lsb-sandbox-iframe { pointer-events: none; }
 
 /* Markdown Typography */
 .lsb-md-p { margin: 0 0 13px 0; line-height: 1.7; }
@@ -1130,22 +1131,56 @@ html, body {
   background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.42); color: #93c5fd;
 }
 
-/* Sandbox Inline AI Coach Sheet (Stay right in Run tab!) */
+/* Sandbox Inline AI Coach Sheet (Overlays bottom Infoview so top Code Editor stays tall & scrollable!) */
 .lsb-coach-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
   flex-direction: column;
-  max-height: 44%; min-height: 110px;
-  flex-shrink: 0;
+  height: 46%; min-height: 110px; max-height: 85%;
   background: linear-gradient(180deg, #111117 0%, #0b0b0f 100%);
-  border-top: 1px solid rgba(96, 165, 250, 0.28);
-  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
+  border-top: 1px solid rgba(96, 165, 250, 0.32);
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.65);
   overflow: hidden;
+}
+.lsb-coach-sheet.is-collapsed {
+  height: auto !important;
+  min-height: 0 !important;
+}
+.lsb-coach-sheet.is-collapsed .lsb-coach-resizer,
+.lsb-coach-sheet.is-collapsed .lsb-coach-sheet-body {
+  display: none;
+}
+.lsb-coach-sheet.is-collapsed .lsb-coach-toggle svg {
+  transform: rotate(180deg);
+}
+.lsb-coach-resizer {
+  height: 10px; flex-shrink: 0; cursor: ns-resize;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.015);
+  touch-action: none;
+}
+.lsb-coach-resizer:hover .lsb-coach-grip,
+.lsb-sandbox-stage.is-resizing-coach .lsb-coach-grip {
+  background: rgba(96, 165, 250, 0.7);
+  width: 44px;
+}
+.lsb-coach-grip {
+  width: 34px; height: 3px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  transition: background 0.14s ease, width 0.14s ease;
 }
 .lsb-coach-sheet-head {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 6px 10px 6px 12px; flex-shrink: 0;
+  padding: 4px 10px 6px 12px; flex-shrink: 0;
   background: rgba(255, 255, 255, 0.025);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  user-select: none;
 }
+.lsb-coach-sheet.is-collapsed .lsb-coach-sheet-head {
+  padding-top: 6px;
+  border-bottom: none;
+  cursor: pointer;
+}
+.lsb-coach-toggle svg { transition: transform 0.16s ease; }
 .lsb-coach-sheet-title {
   font-size: 11.8px; font-weight: 600; color: #e4e4e7;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1161,8 +1196,8 @@ html, body {
 }
 .lsb-coach-sheet-btn:hover { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.45); color: #ffffff; }
 .lsb-coach-sheet-body {
-  flex: 1; min-height: 0; overflow-y: auto;
-  padding: 10px 12px 12px 12px;
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 10px 12px 14px 12px;
   font-size: 12.8px; line-height: 1.62; color: #e4e4e7;
   contain: layout style;
 }

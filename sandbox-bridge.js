@@ -122,13 +122,105 @@
     return out;
   }
 
+  const SCROLLBAR_CSS = `
+    html.lsb-dark-modern {
+      color-scheme: dark !important;
+    }
+    html.lsb-dark-modern ::-webkit-scrollbar {
+      width: 8px !important;
+      height: 8px !important;
+    }
+    html.lsb-dark-modern ::-webkit-scrollbar-button {
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+    html.lsb-dark-modern ::-webkit-scrollbar-track,
+    html.lsb-dark-modern ::-webkit-scrollbar-corner {
+      background: transparent !important;
+    }
+    html.lsb-dark-modern ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.22) !important;
+      border: 2px solid transparent !important;
+      background-clip: content-box !important;
+      border-radius: 999px !important;
+    }
+    html.lsb-dark-modern ::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.42) !important;
+      background-clip: content-box !important;
+    }
+  `;
+
+  function polishInfoviewIframe(mode) {
+    const isDark = mode !== 'light';
+    document.querySelectorAll('.infoview iframe, #infopane iframe').forEach((ifr) => {
+      try {
+        const doc = ifr.contentDocument;
+        if (!doc || !doc.documentElement) return;
+        doc.documentElement.classList.toggle('lsb-dark-modern', isDark);
+        let st = doc.getElementById('lsb-infoview-polish');
+        if (!st) {
+          st = doc.createElement('style');
+          st.id = 'lsb-infoview-polish';
+          st.textContent = `
+            html, body { overscroll-behavior: contain !important; }
+            ${SCROLLBAR_CSS}
+          `;
+          (doc.head || doc.documentElement).appendChild(st);
+        }
+      } catch (_) {}
+    });
+  }
+
   function ensurePolishStyle(mode) {
     let style = document.getElementById('lsb-sandbox-polish');
     if (!style) {
       style = document.createElement('style');
       style.id = 'lsb-sandbox-polish';
       style.textContent = `
+        /* Lock outer live.lean-lang.org viewport so it NEVER spawns redundant outer scrollbars */
+        html, body, #root, .app {
+          height: 100% !important;
+          max-height: 100% !important;
+          overflow: hidden !important;
+          margin: 0 !important;
+          padding: 0 !important;
+        }
+        .editor {
+          flex: 1 1 0% !important;
+          min-height: 0 !important;
+          overflow: hidden !important;
+        }
+        .codeview-wrapper, .codeview, #infopane-container, #infopane {
+          min-height: 0 !important;
+          min-width: 0 !important;
+          overflow: hidden !important;
+        }
+        #infopane {
+          height: 100% !important;
+        }
+        /* Eliminate duplicate wrapper scrollbar around the Infoview iframe */
+        .infoview {
+          min-height: 0 !important;
+          height: 100% !important;
+          overscroll-behavior: contain !important;
+        }
+        .infoview:has(> iframe) {
+          overflow: hidden !important;
+        }
+        .infoview > iframe {
+          display: block !important;
+          width: 100% !important;
+          height: 100% !important;
+          border: none !important;
+        }
         /* Compact the live.lean-lang.org top navbar inside the Side Panel to maximize editor height */
+        .site-header .navbar {
+          padding: 2px 6px !important;
+        }
+        .site-header .navbar-container {
+          margin: 0 4px !important;
+        }
         nav {
           min-height: 26px !important;
           flex-wrap: nowrap !important;
@@ -153,12 +245,35 @@
         nav .dropdown-content .nav-link {
           padding: 6px 10px !important;
         }
+        ${SCROLLBAR_CSS}
       `;
       (document.head || document.documentElement).appendChild(style);
     }
     document.documentElement.classList.toggle('lsb-dark-modern', mode !== 'light');
+    try { window.scrollTo(0, 0); } catch (_) {}
+    polishInfoviewIframe(mode);
   }
   ensurePolishStyle(desiredMode);
+
+  let resizeObserverBound = false;
+  function bindEditorResizeLayout(editor) {
+    if (resizeObserverBound || typeof ResizeObserver !== 'function') return;
+    const host = document.querySelector('.codeview-wrapper, .codeview');
+    if (!host) return;
+    resizeObserverBound = true;
+    let rafId = null;
+    const ro = new ResizeObserver(() => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        try {
+          const live = findLeanHandles().editor || editor;
+          if (live && typeof live.layout === 'function') live.layout();
+        } catch (_) {}
+      });
+    });
+    ro.observe(host);
+  }
 
   function applyMonacoPerfOptions(editor) {
     if (!editor || tunedEditors.has(editor) || typeof editor.updateOptions !== 'function') return false;
@@ -177,8 +292,15 @@
         overviewRulerLanes: 0,
         wordBasedSuggestions: 'off',
         quickSuggestionsDelay: 250,
-        hover: { delay: 350 }
+        hover: { delay: 350 },
+        scrollBeyondLastLine: false,
+        scrollbar: {
+          verticalScrollbarSize: 8,
+          horizontalScrollbarSize: 8,
+          useShadows: false
+        }
       });
+      bindEditorResizeLayout(editor);
       return true;
     } catch (_) {
       return false;
@@ -231,7 +353,15 @@
       if (editor && !tunedEditors.has(editor)) {
         applyMonacoPerfOptions(editor);
       }
-      if (leanMonaco && editor && styledInstances.has(leanMonaco) && tunedEditors.has(editor)) {
+      polishInfoviewIframe(desiredMode);
+      const hasInfoviewStyle = Array.from(document.querySelectorAll('.infoview iframe, #infopane iframe')).every((ifr) => {
+        try {
+          return Boolean(ifr.contentDocument?.getElementById('lsb-infoview-polish'));
+        } catch (_) {
+          return true;
+        }
+      });
+      if (leanMonaco && editor && styledInstances.has(leanMonaco) && tunedEditors.has(editor) && hasInfoviewStyle && attempts >= 3) {
         return;
       }
       if (attempts < 60) {

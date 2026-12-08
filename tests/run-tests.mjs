@@ -536,4 +536,24 @@ test('full-extension performance optimizations are wired cleanly across all modu
   assert.ok(popJs.includes('Promise.all'), 'Expected parallel startup queries in popup.js');
 });
 
+test('sandbox eliminates duplicate scrollbars and overlays resizable collapsible Coach sheet', () => {
+  const bridge = fs.readFileSync(path.join(ROOT, 'sandbox-bridge.js'), 'utf8');
+  assert.ok(bridge.includes('html, body, #root, .app'), 'Expected outer viewport overflow lock in sandbox-bridge.js');
+  assert.ok(bridge.includes('.infoview:has(> iframe)'), 'Expected duplicate infoview scrollbar removal');
+  assert.ok(bridge.includes('polishInfoviewIframe'), 'Expected inner infoview dark scrollbar polish');
+  assert.ok(bridge.includes('bindEditorResizeLayout'), 'Expected ResizeObserver Monaco layout sync');
+
+  const spHtml = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
+  assert.ok(spHtml.includes('lsb-coach-resizer'), 'Expected draggable Coach sheet resize grip');
+  assert.ok(spHtml.includes('lsb-coach-toggle'), 'Expected minimize/expand Coach sheet toggle');
+
+  const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
+  assert.ok(spCss.includes('position: absolute; left: 0; right: 0; bottom: 0; z-index: 20'), 'Expected overlay Coach sheet inside sandbox stage');
+  assert.ok(spCss.includes('overscroll-behavior: contain'), 'Expected isolated Coach sheet scroll');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('setCoachCollapsed'), 'Expected collapsible Coach sheet handler');
+  assert.ok(spJs.includes('is-resizing-coach'), 'Expected iframe pointer-events guard during Coach drag resize');
+});
+
 console.log(`\nAll ${passed} tests passed!`);

@@ -203,10 +203,13 @@ def double (n : Nat) : Nat :=
     sandboxExtLink: document.querySelector('.lsb-sandbox-ext'),
     sandboxStage: document.querySelector('.lsb-sandbox-stage'),
     coachSheet: document.querySelector('.lsb-coach-sheet'),
+    coachResizer: document.querySelector('.lsb-coach-resizer'),
+    coachSheetHead: document.querySelector('.lsb-coach-sheet-head'),
     coachSheetTitle: document.querySelector('.lsb-coach-sheet-title'),
     coachSheetBody: document.querySelector('.lsb-coach-sheet-body'),
     coachOpenTutorBtn: document.querySelector('.lsb-coach-open-tutor'),
     coachStopBtn: document.querySelector('.lsb-coach-stop'),
+    coachToggleBtn: document.querySelector('.lsb-coach-toggle'),
     coachCloseBtn: document.querySelector('.lsb-coach-close'),
     coachExplainBtn: document.querySelector('.lsb-coach-explain'),
     coachTacticsBtn: document.querySelector('.lsb-coach-tactics'),
@@ -567,7 +570,7 @@ def double (n : Nat) : Nat :=
     iframe.className = 'lsb-sandbox-iframe';
     iframe.title = `Lean 4 Live Sandbox — ${name}`;
     iframe.allow = 'clipboard-read; clipboard-write';
-    ui.sandboxStage.appendChild(iframe);
+    ui.sandboxStage.insertBefore(iframe, ui.coachSheet || null);
 
     const tab = {
       id: uid('sbx'),
@@ -770,10 +773,24 @@ def double (n : Nat) : Nat :=
   const coachState = {
     port: null,
     scheduler: null,
+    collapsed: false,
+    heightPct: 46,
     lastPrompt: '',
     lastLabel: '',
     lastReply: ''
   };
+
+  function setCoachCollapsed(collapsed) {
+    coachState.collapsed = Boolean(collapsed);
+    if (!ui.coachSheet) return;
+    ui.coachSheet.classList.toggle('is-collapsed', coachState.collapsed);
+    if (!coachState.collapsed) {
+      ui.coachSheet.style.height = `${coachState.heightPct}%`;
+    }
+    if (ui.coachToggleBtn) {
+      ui.coachToggleBtn.title = coachState.collapsed ? 'Expand coach panel' : 'Minimize coach panel (peek Infoview)';
+    }
+  }
 
   function abortCoachStream() {
     if (coachState.scheduler) {
@@ -790,11 +807,54 @@ def double (n : Nat) : Nat :=
 
   function closeCoachSheet() {
     abortCoachStream();
+    setCoachCollapsed(false);
     if (ui.coachSheet) ui.coachSheet.style.display = 'none';
   }
 
   if (ui.coachStopBtn) ui.coachStopBtn.addEventListener('click', abortCoachStream);
   if (ui.coachCloseBtn) ui.coachCloseBtn.addEventListener('click', closeCoachSheet);
+  if (ui.coachToggleBtn) {
+    ui.coachToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setCoachCollapsed(!coachState.collapsed);
+    });
+  }
+  if (ui.coachSheetHead) {
+    ui.coachSheetHead.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      if (coachState.collapsed) setCoachCollapsed(false);
+    });
+    ui.coachSheetHead.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button')) return;
+      setCoachCollapsed(!coachState.collapsed);
+    });
+  }
+  if (ui.coachResizer && ui.coachSheet && ui.sandboxStage) {
+    ui.coachResizer.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (coachState.collapsed) setCoachCollapsed(false);
+      const stageRect = ui.sandboxStage.getBoundingClientRect();
+      if (!stageRect.height) return;
+      ui.sandboxStage.classList.add('is-resizing-coach');
+      try { ui.coachResizer.setPointerCapture(e.pointerId); } catch (_) {}
+
+      const onMove = (ev) => {
+        const nextPx = stageRect.bottom - ev.clientY;
+        const pct = Math.max(20, Math.min(85, (nextPx / stageRect.height) * 100));
+        coachState.heightPct = Math.round(pct * 10) / 10;
+        ui.coachSheet.style.height = `${coachState.heightPct}%`;
+      };
+      const onUp = () => {
+        ui.sandboxStage.classList.remove('is-resizing-coach');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  }
   if (ui.coachOpenTutorBtn) {
     ui.coachOpenTutorBtn.addEventListener('click', () => {
       if (!coachState.lastReply) return;
@@ -818,10 +878,13 @@ def double (n : Nat) : Nat :=
     coachState.lastLabel = titleText;
     coachState.lastReply = '';
 
+    setCoachCollapsed(false);
     ui.coachSheet.style.display = 'flex';
+    ui.coachSheet.style.height = `${coachState.heightPct}%`;
     if (ui.coachSheetTitle) ui.coachSheetTitle.textContent = titleText;
     if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'inline-flex';
     if (ui.coachOpenTutorBtn) ui.coachOpenTutorBtn.style.display = 'none';
+    ui.coachSheetBody.scrollTop = 0;
     ui.coachSheetBody.innerHTML = '<div class="lsb-thinking"><span class="lsb-spinner"></span><span>Thinking...</span></div>';
 
     const callbacks = {
@@ -856,9 +919,9 @@ def double (n : Nat) : Nat :=
     coachState.port = port;
     const streamScheduler = window.LSB_GENUI.createStreamScheduler(() => {
       const scroller = ui.coachSheetBody;
-      const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90;
+      const prevTop = scroller.scrollTop;
       window.LSB_GENUI.renderMessageInto(ui.coachSheetBody, coachState.lastReply, callbacks);
-      if (nearBottom) scroller.scrollTop = scroller.scrollHeight;
+      scroller.scrollTop = prevTop;
     }, 48);
     coachState.scheduler = streamScheduler;
     let settled = false;

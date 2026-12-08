@@ -132,19 +132,26 @@
             <a class="lsb-sbx-btn lsb-sandbox-ext" href="https://live.lean-lang.org/?theme=dark&wordWrap=true" target="_blank" rel="noopener" title="Open active tab in full browser tab"></a>
           </div>
         </div>
-        <div class="lsb-sandbox-stage"></div>
-        <div class="lsb-coach-sheet" style="display:none">
-          <div class="lsb-coach-sheet-head">
-            <span class="lsb-coach-sheet-title">Coach</span>
-            <div class="lsb-coach-sheet-acts">
-              <button type="button" class="lsb-coach-sheet-btn lsb-coach-open-tutor" style="display:none" title="Continue this thread in Tutor">Open in Tutor ↗</button>
-              <button type="button" class="lsb-coach-sheet-btn lsb-coach-stop" style="display:none" title="Stop generating">Stop</button>
-              <button type="button" class="lsb-card-close-btn lsb-coach-close" title="Close coach panel">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-              </button>
+        <div class="lsb-sandbox-stage">
+          <div class="lsb-coach-sheet" style="display:none">
+            <div class="lsb-coach-resizer" title="Drag to resize Coach panel">
+              <span class="lsb-coach-grip" aria-hidden="true"></span>
             </div>
+            <div class="lsb-coach-sheet-head">
+              <span class="lsb-coach-sheet-title">Coach</span>
+              <div class="lsb-coach-sheet-acts">
+                <button type="button" class="lsb-coach-sheet-btn lsb-coach-open-tutor" style="display:none" title="Continue this thread in Tutor">Open in Tutor ↗</button>
+                <button type="button" class="lsb-coach-sheet-btn lsb-coach-stop" style="display:none" title="Stop generating">Stop</button>
+                <button type="button" class="lsb-card-close-btn lsb-coach-toggle" title="Minimize / expand coach panel">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <button type="button" class="lsb-card-close-btn lsb-coach-close" title="Close coach panel">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="lsb-coach-sheet-body"></div>
           </div>
-          <div class="lsb-coach-sheet-body"></div>
         </div>
         <div class="lsb-sandbox-coach">
           <span class="lsb-coach-label">
