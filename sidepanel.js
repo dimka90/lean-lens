@@ -201,6 +201,12 @@ def double (n : Nat) : Nat :=
     sandboxStarterBtn: document.querySelector('.lsb-sandbox-starter'),
     sandboxExtLink: document.querySelector('.lsb-sandbox-ext'),
     sandboxStage: document.querySelector('.lsb-sandbox-stage'),
+    coachSheet: document.querySelector('.lsb-coach-sheet'),
+    coachSheetTitle: document.querySelector('.lsb-coach-sheet-title'),
+    coachSheetBody: document.querySelector('.lsb-coach-sheet-body'),
+    coachOpenTutorBtn: document.querySelector('.lsb-coach-open-tutor'),
+    coachStopBtn: document.querySelector('.lsb-coach-stop'),
+    coachCloseBtn: document.querySelector('.lsb-coach-close'),
     coachExplainBtn: document.querySelector('.lsb-coach-explain'),
     coachTacticsBtn: document.querySelector('.lsb-coach-tactics'),
     coachHintsBtn: document.querySelector('.lsb-coach-hints'),
@@ -750,7 +756,154 @@ def double (n : Nat) : Nat :=
     }
   });
 
-  // ---------------- Live Sandbox AI Coach (Explain / Tactic Coach / 3-Step Hints) ----------------
+  // ---------------- Live Inline Sandbox AI Coach (Stays right on Run tab!) ----------------
+  const coachState = {
+    port: null,
+    lastPrompt: '',
+    lastLabel: '',
+    lastReply: ''
+  };
+
+  function abortCoachStream() {
+    if (coachState.port) {
+      try { coachState.port.postMessage({ type: 'abort' }); } catch (_) {}
+      try { coachState.port.disconnect(); } catch (_) {}
+      coachState.port = null;
+    }
+    if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+  }
+
+  function closeCoachSheet() {
+    abortCoachStream();
+    if (ui.coachSheet) ui.coachSheet.style.display = 'none';
+  }
+
+  if (ui.coachStopBtn) ui.coachStopBtn.addEventListener('click', abortCoachStream);
+  if (ui.coachCloseBtn) ui.coachCloseBtn.addEventListener('click', closeCoachSheet);
+  if (ui.coachOpenTutorBtn) {
+    ui.coachOpenTutorBtn.addEventListener('click', () => {
+      if (!coachState.lastReply) return;
+      abortChatStream();
+      state.chat.messages.push(
+        { role: 'user', content: coachState.lastPrompt, display: coachState.lastLabel },
+        { role: 'assistant', content: coachState.lastReply }
+      );
+      updateTutorEmptyState();
+      persistCurrentChat();
+      renderChatThread(ui.drawerChat, state.chat.messages);
+      switchTab('ai');
+    });
+  }
+
+  function streamInlineCoach(promptText, titleText, opts = {}) {
+    abortCoachStream();
+    if (!ui.coachSheet || !ui.coachSheetBody) return;
+
+    coachState.lastPrompt = promptText;
+    coachState.lastLabel = titleText;
+    coachState.lastReply = '';
+
+    ui.coachSheet.style.display = 'flex';
+    if (ui.coachSheetTitle) ui.coachSheetTitle.textContent = titleText;
+    if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'inline-flex';
+    if (ui.coachOpenTutorBtn) ui.coachOpenTutorBtn.style.display = 'none';
+    ui.coachSheetBody.innerHTML = '<div class="lsb-thinking"><span class="lsb-spinner"></span><span>Thinking...</span></div>';
+
+    const callbacks = {
+      onCopy: (txt) => {
+        copyToClipboard(txt);
+        showToast('Code copied');
+      },
+      onRunLean: async (leanCode) => {
+        const active = getActiveSandboxTab();
+        if (active) {
+          await replaceSandboxTabContent(active, leanCode);
+          showToast(`Loaded into ${active.name}`);
+        } else {
+          runInSandbox(leanCode);
+        }
+      },
+      onUserSubmit: (val) => {
+        switchTab('ai');
+        sendAiMessage(val, val);
+      }
+    };
+
+    let port;
+    try {
+      port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+    } catch (_) {
+      if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+      renderChatError(ui.coachSheetBody, 'Could not reach the Lean Lens service worker. Try again.');
+      return;
+    }
+
+    coachState.port = port;
+    let settled = false;
+
+    const finishUi = () => {
+      if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+      if (ui.coachOpenTutorBtn && coachState.lastReply.trim()) {
+        ui.coachOpenTutorBtn.style.display = 'inline-flex';
+      }
+    };
+
+    port.onDisconnect.addListener(() => {
+      if (settled) return;
+      settled = true;
+      coachState.port = null;
+      finishUi();
+      if (!coachState.lastReply.trim()) {
+        renderChatError(ui.coachSheetBody, 'Connection closed before a reply arrived.');
+      }
+    });
+
+    port.onMessage.addListener((ev) => {
+      if (ev.type === 'delta') {
+        const scroller = ui.coachSheetBody;
+        const nearBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90;
+        coachState.lastReply += ev.text;
+        window.LSB_GENUI.renderMessageInto(ui.coachSheetBody, coachState.lastReply, callbacks);
+        if (nearBottom) scroller.scrollTop = scroller.scrollHeight;
+      } else if (ev.type === 'done') {
+        settled = true;
+        coachState.port = null;
+        finishUi();
+        if (!coachState.lastReply.trim()) {
+          renderChatError(ui.coachSheetBody, 'The model returned an empty response.', { showSettingsBtn: true });
+        } else if (typeof opts.onDone === 'function') {
+          Promise.resolve(opts.onDone(coachState.lastReply)).catch(() => {});
+        }
+        try { port.disconnect(); } catch (_) {}
+      } else if (ev.type === 'aborted') {
+        settled = true;
+        coachState.port = null;
+        finishUi();
+        if (!coachState.lastReply.trim()) {
+          ui.coachSheetBody.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
+        }
+        try { port.disconnect(); } catch (_) {}
+      } else if (ev.type === 'error') {
+        settled = true;
+        coachState.port = null;
+        finishUi();
+        renderChatError(ui.coachSheetBody, ev.message, { showSettingsBtn: ev.code === 'NO_API_KEY' });
+        try { port.disconnect(); } catch (_) {}
+      }
+    });
+
+    port.postMessage({
+      type: 'chat',
+      messages: [{ role: 'user', content: promptText }],
+      pageContext: {
+        surface: 'popover',
+        depth: 'simple',
+        title: state.activePage.title,
+        url: state.activePage.url
+      }
+    });
+  }
+
   async function runSandboxCoach(mode) {
     const active = getActiveSandboxTab();
     if (!active) {
@@ -796,28 +949,27 @@ def double (n : Nat) : Nat :=
         showToast('Type or paste Rust / Go / TS code in the editor first');
         return;
       }
-      label = `Translate ${active.name} → Lean 4`;
-      prompt = `Translate this code snippet into idiomatic, complete, runnable Lean 4 code.\n1. Show a side-by-side \`compare\` GenUI card comparing the original language with Lean 4 (make sure the Lean 4 tab compiles cleanly on its own with a small \`#eval\` or \`#check\` line).\n2. Explain the 2–3 key Lean 4 differences calmly.\n\n\`\`\`\n${stripped.slice(0, 3200)}\n\`\`\``;
+      label = `Translated ${active.name} → Lean 4`;
+      prompt = `Translate this code snippet into idiomatic, complete, runnable Lean 4 code.\n1. Output the complete compiling Lean 4 translation first in a single \`\`\`lean code block (include a small \`#eval\` or \`#check\` line so the learner sees live output in the Infoview).\n2. Follow with 2–3 short bullet points highlighting the key Lean 4 differences.\n\n\`\`\`\n${stripped.slice(0, 3200)}\n\`\`\``;
       onDone = async (reply) => {
         const leanCode = extractFirstLeanSnippet(reply);
         if (leanCode) {
           await replaceSandboxTabContent(active, leanCode);
-          showToast(`Replaced ${active.name} with Lean 4 translation`);
+          showToast(`Translated live into ${active.name}`);
         }
       };
     } else if (mode === 'explain') {
-      label = `Explain Sandbox (${active.name} · L${cursorLine})`;
-      prompt = `Look at my live Lean 4 sandbox code and Infoview output below. Explain clearly why Lean produced this error, output, or goal state, and show the smallest clean fix in a runnable Lean 4 block.\n\n${contextBlock}`;
+      label = `Explain · ${active.name} L${cursorLine}`;
+      prompt = `Look at my live Lean 4 sandbox code and Infoview output below. Explain clearly and concisely why Lean produced this error, output, or goal state, and show the smallest clean fix in a runnable Lean 4 block.\n\n${contextBlock}`;
     } else if (mode === 'tactics') {
-      label = `Tactic Coach (${active.name} · L${cursorLine})`;
+      label = `Tactic Coach · ${active.name} L${cursorLine}`;
       prompt = `Act as my Lean 4 Tactic Coach. Look at my code and current \`⊢\` goal state / local hypotheses below. Do NOT spoil the entire proof. Instead:\n1. Briefly state what the current \`⊢\` goal is asking us to prove.\n2. Recommend the 2–3 best next tactics to try right now, explaining in 1 short line what each tactic will transform the goal into.\n3. Optionally show just the single next tactic line I should try first.\n\n${contextBlock}`;
     } else {
-      label = `3-Step Hints (${active.name})`;
+      label = `3-Step Hints · ${active.name}`;
       prompt = `Give me a Socratic 3-step \`hint_ladder\` GenUI card for my current Lean 4 code / \`sorry\` below so I can solve it step by step without spoiling the answer up front (Hint 1: direction only, Hint 2: key pattern or tactic skeleton, Hint 3: complete runnable solution).\n\n${contextBlock}`;
     }
 
-    switchTab('ai');
-    sendAiMessage(prompt, label, { onDone });
+    streamInlineCoach(prompt, label, { onDone });
   }
 
   if (ui.coachExplainBtn) ui.coachExplainBtn.addEventListener('click', () => runSandboxCoach('explain'));

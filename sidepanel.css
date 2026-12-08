@@ -1122,6 +1122,46 @@ html, body {
   background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.42); color: #93c5fd;
 }
 
+/* Sandbox Inline AI Coach Sheet (Stay right in Run tab!) */
+.lsb-coach-sheet {
+  flex-direction: column;
+  max-height: 44%; min-height: 110px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #111117 0%, #0b0b0f 100%);
+  border-top: 1px solid rgba(96, 165, 250, 0.28);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+.lsb-coach-sheet-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 10px 6px 12px; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+.lsb-coach-sheet-title {
+  font-size: 11.8px; font-weight: 600; color: #e4e4e7;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lsb-coach-sheet-acts {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+}
+.lsb-coach-sheet-btn {
+  background: rgba(255, 255, 255, 0.05); color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 6px;
+  padding: 2.5px 8px; font-size: 11px; font-weight: 500; cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.lsb-coach-sheet-btn:hover { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.45); color: #ffffff; }
+.lsb-coach-sheet-body {
+  flex: 1; min-height: 0; overflow-y: auto;
+  padding: 10px 12px 12px 12px;
+  font-size: 12.8px; line-height: 1.62; color: #e4e4e7;
+}
+.lsb-coach-sheet-body .lsb-md-p { margin: 0 0 9px 0; }
+.lsb-coach-sheet-body .lsb-md-p:last-child { margin-bottom: 0; }
+.lsb-coach-sheet-body .lsb-code-card { margin: 9px 0; }
+.lsb-coach-sheet-body .lsb-code-block { font-size: 12.4px; padding: 9px 11px; }
+
 /* Sandbox Live AI Coach Footer Bar */
 .lsb-sandbox-coach {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
