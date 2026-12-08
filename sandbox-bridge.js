@@ -511,16 +511,24 @@
     }
 
     if (msg.action === 'restart') {
-      if (leanMonaco && typeof leanMonaco.restart === 'function') {
+      const ivText = readInfoviewText();
+      const serverDead = /lean server has stopped|stopped unexpectedly|disconnected/i.test(ivText);
+      const clients = typeof leanMonaco?.clientProvider?.getClients === 'function'
+        ? leanMonaco.clientProvider.getClients()
+        : [];
+      const hasLiveClient = Array.isArray(clients) && clients.length > 0;
+
+      if (!serverDead && hasLiveClient && leanMonaco && typeof leanMonaco.restart === 'function') {
         try {
           cachedHandles = { editor: null, leanMonaco: null };
           leanMonaco.restart();
-          reply({ ok: true });
+          reply({ ok: true, mode: 'soft' });
         } catch (_) {
           reply({ ok: false, reason: 'restart_failed' });
         }
       } else {
-        reply({ ok: false, reason: 'leanmonaco_not_ready' });
+        // Dead WebSocket / recycled container: tell Side Panel to hard-reload iframe cleanly (preserving code)
+        reply({ ok: false, reason: serverDead ? 'server_stopped' : 'no_active_client' });
       }
       return;
     }

@@ -554,6 +554,8 @@ test('sandbox eliminates duplicate scrollbars and overlays resizable collapsible
   const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
   assert.ok(spJs.includes('setCoachCollapsed'), 'Expected collapsible Coach sheet handler');
   assert.ok(spJs.includes('is-resizing-coach'), 'Expected iframe pointer-events guard during Coach drag resize');
+  assert.ok(spJs.includes('forceHardReload'), 'Expected hard iframe reconnect fallback on dead Lean server');
+  assert.ok(bridge.includes('server_stopped'), 'Expected dead server detection in sandbox-bridge restart');
 });
 
 console.log(`\nAll ${passed} tests passed!`);

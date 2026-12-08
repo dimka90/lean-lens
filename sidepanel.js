@@ -718,18 +718,26 @@ def double (n : Nat) : Nat :=
     ui.sandboxRestartBtn.addEventListener('click', async () => {
       const active = getActiveSandboxTab();
       if (!active) return;
+      const now = Date.now();
+      const forceHardReload = now - (active.lastRestartAt || 0) < 15000;
+      active.lastRestartAt = now;
+
       const live = await sendSandboxBridgeCommand(active, { action: 'get' }, 900);
       if (live?.ok) {
         active.code = live.code;
         active.url = window.LSB_GENUI.buildPlaygroundUrl(live.code, state.sandbox.theme || 'dark');
       }
-      const res = await sendSandboxBridgeCommand(active, { action: 'restart' }, 1200);
-      if (res?.ok) {
-        showToast(`Restarting Lean server in ${active.name}...`);
-      } else {
-        loadTabIframe(active, active.code || DEFAULT_SANDBOX_CODE, { allowEmpty: true });
-        showToast(`Reloading ${active.name}...`);
+
+      if (!forceHardReload) {
+        const res = await sendSandboxBridgeCommand(active, { action: 'restart' }, 1200);
+        if (res?.ok) {
+          showToast(`Restarting Lean server in ${active.name}... (click again for full reload)`);
+          return;
+        }
       }
+
+      loadTabIframe(active, active.code || DEFAULT_SANDBOX_CODE, { allowEmpty: true });
+      showToast(`Reconnecting fresh Lean server in ${active.name}...`);
     });
   }
 
