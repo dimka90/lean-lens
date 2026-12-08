@@ -1149,6 +1149,16 @@ html, body {
   background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.45); color: #ffffff;
 }
 .lsb-coach-btn:active { transform: scale(0.97); }
+.lsb-coach-translate {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.34);
+  color: #bfdbfe;
+}
+.lsb-coach-translate:hover {
+  background: rgba(59, 130, 246, 0.26);
+  border-color: rgba(96, 165, 250, 0.56);
+  color: #ffffff;
+}
 
 /* Socratic 3-Step Hint Ladder Widget */
 .lsb-hint-list { display: flex; flex-direction: column; gap: 7px; }

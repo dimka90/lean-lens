@@ -204,6 +204,7 @@ def double (n : Nat) : Nat :=
     coachExplainBtn: document.querySelector('.lsb-coach-explain'),
     coachTacticsBtn: document.querySelector('.lsb-coach-tactics'),
     coachHintsBtn: document.querySelector('.lsb-coach-hints'),
+    coachTranslateBtn: document.querySelector('.lsb-coach-translate'),
     vocabList: document.querySelector('.lsb-vocab-list'),
     vocabSearch: document.querySelector('.lsb-vocab-search'),
     notesSubtabs: Array.from(document.querySelectorAll('.lsb-notes-subtab')),
@@ -784,7 +785,27 @@ def double (n : Nat) : Nat :=
 
     let prompt;
     let label;
-    if (mode === 'explain') {
+    let onDone;
+    if (mode === 'translate') {
+      const stripped = code
+        .split('\n')
+        .filter((l) => !/^--\s*(Lean 4 Live Sandbox|Edit any line below)/i.test(l.trim()))
+        .join('\n')
+        .trim();
+      if (!stripped) {
+        showToast('Type or paste Rust / Go / TS code in the editor first');
+        return;
+      }
+      label = `Translate ${active.name} → Lean 4`;
+      prompt = `Translate this code snippet into idiomatic, complete, runnable Lean 4 code.\n1. Show a side-by-side \`compare\` GenUI card comparing the original language with Lean 4 (make sure the Lean 4 tab compiles cleanly on its own with a small \`#eval\` or \`#check\` line).\n2. Explain the 2–3 key Lean 4 differences calmly.\n\n\`\`\`\n${stripped.slice(0, 3200)}\n\`\`\``;
+      onDone = async (reply) => {
+        const leanCode = extractFirstLeanSnippet(reply);
+        if (leanCode) {
+          await replaceSandboxTabContent(active, leanCode);
+          showToast(`Replaced ${active.name} with Lean 4 translation`);
+        }
+      };
+    } else if (mode === 'explain') {
       label = `Explain Sandbox (${active.name} · L${cursorLine})`;
       prompt = `Look at my live Lean 4 sandbox code and Infoview output below. Explain clearly why Lean produced this error, output, or goal state, and show the smallest clean fix in a runnable Lean 4 block.\n\n${contextBlock}`;
     } else if (mode === 'tactics') {
@@ -796,12 +817,13 @@ def double (n : Nat) : Nat :=
     }
 
     switchTab('ai');
-    sendAiMessage(prompt, label);
+    sendAiMessage(prompt, label, { onDone });
   }
 
   if (ui.coachExplainBtn) ui.coachExplainBtn.addEventListener('click', () => runSandboxCoach('explain'));
   if (ui.coachTacticsBtn) ui.coachTacticsBtn.addEventListener('click', () => runSandboxCoach('tactics'));
   if (ui.coachHintsBtn) ui.coachHintsBtn.addEventListener('click', () => runSandboxCoach('hints'));
+  if (ui.coachTranslateBtn) ui.coachTranslateBtn.addEventListener('click', () => runSandboxCoach('translate'));
 
   // ---------------- Tutor Streaming Chat & Saved History ----------------
   function updateTutorEmptyState() {
