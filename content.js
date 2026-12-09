@@ -535,14 +535,8 @@ def double (n : Nat) : Nat :=
     svgLayer.replaceChildren(frag);
   }
 
-  function cloneStrokes(strokes) {
-    return typeof structuredClone === 'function'
-      ? structuredClone(strokes)
-      : JSON.parse(JSON.stringify(strokes));
-  }
-
   function pushUndoSnapshot() {
-    state.undoStack.push(cloneStrokes(state.strokes));
+    state.undoStack.push(state.strokes.slice());
     if (state.undoStack.length > 60) state.undoStack.shift();
     state.redoStack = [];
     updateUndoRedoButtons();
@@ -550,7 +544,7 @@ def double (n : Nat) : Nat :=
 
   function undoStroke() {
     if (!state.undoStack.length) return;
-    state.redoStack.push(cloneStrokes(state.strokes));
+    state.redoStack.push(state.strokes.slice());
     state.strokes = state.undoStack.pop();
     renderAllStrokes();
     scheduleSavePageData();
@@ -559,7 +553,7 @@ def double (n : Nat) : Nat :=
 
   function redoStroke() {
     if (!state.redoStack.length) return;
-    state.undoStack.push(cloneStrokes(state.strokes));
+    state.undoStack.push(state.strokes.slice());
     state.strokes = state.redoStack.pop();
     renderAllStrokes();
     scheduleSavePageData();
@@ -734,8 +728,14 @@ def double (n : Nat) : Nat :=
       pushUndoSnapshot();
       erasedInGesture = true;
     }
+    const removed = state.strokes[idx];
     state.strokes.splice(idx, 1);
-    renderAllStrokes();
+    const el = removed ? svgLayer.querySelector(`[data-stroke-id="${removed.id}"]`) : null;
+    if (el && el.parentNode) {
+      el.parentNode.removeChild(el);
+    } else {
+      renderAllStrokes();
+    }
     scheduleSavePageData();
   }
 

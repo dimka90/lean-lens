@@ -397,7 +397,8 @@ def double (n : Nat) : Nat :=
         const scratch = createSandboxTab({
           kind: 'scratch',
           name: 'Scratch.lean',
-          code: DEFAULT_SANDBOX_CODE
+          code: DEFAULT_SANDBOX_CODE,
+          deferLoad: true
         });
         activateSandboxTab(scratch.id);
       }
@@ -436,7 +437,7 @@ def double (n : Nat) : Nat :=
 
   function sendSandboxBridgeCommand(tab, payload, timeoutMs = 450) {
     return new Promise((resolve) => {
-      if (!tab?.iframeEl?.contentWindow) {
+      if (!tab?.loaded || !tab?.iframeEl?.contentWindow) {
         resolve({ ok: false, reason: 'no_window' });
         return;
       }
@@ -488,8 +489,10 @@ def double (n : Nat) : Nat :=
     const url = window.LSB_GENUI.buildPlaygroundUrl(code, state.sandbox.theme || 'dark');
     tab.code = code;
     tab.url = url;
+    tab.loaded = true;
     tab.loadSeq = (tab.loadSeq || 0) + 1;
     const seq = tab.loadSeq;
+    updateSandboxStartOverlay();
 
     if (!tab.iframeEl) return;
     const currentSrc = tab.iframeEl.getAttribute('src') || '';
@@ -565,7 +568,36 @@ def double (n : Nat) : Nat :=
       : `New Lean file tab (${state.sandbox.tabs.length}/${MAX_SANDBOX_TABS})`;
   }
 
-  function createSandboxTab({ kind, name, code }) {
+  let sandboxStartEl = null;
+
+  function getSandboxStartEl() {
+    if (sandboxStartEl) return sandboxStartEl;
+    sandboxStartEl = document.createElement('div');
+    sandboxStartEl.className = 'lsb-sandbox-start';
+    sandboxStartEl.innerHTML =
+      '<div class="lsb-sandbox-start-title">Lean 4 sandbox</div>' +
+      '<div class="lsb-sandbox-start-sub">Starts on first use so it does not load in the background.</div>';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lsb-genui-primary-btn';
+    btn.textContent = 'Start Lean 4';
+    btn.addEventListener('click', () => {
+      const tab = getActiveSandboxTab();
+      if (tab) loadTabIframe(tab, tab.code || DEFAULT_SANDBOX_CODE);
+    });
+    sandboxStartEl.appendChild(btn);
+    ui.sandboxStage.insertBefore(sandboxStartEl, ui.sandboxStage.firstChild);
+    return sandboxStartEl;
+  }
+
+  function updateSandboxStartOverlay() {
+    if (!ui.sandboxStage) return;
+    const tab = getActiveSandboxTab();
+    const show = !tab || !tab.loaded;
+    getSandboxStartEl().classList.toggle('is-hidden', !show);
+  }
+
+  function createSandboxTab({ kind, name, code, deferLoad = false }) {
     const iframe = document.createElement('iframe');
     iframe.className = 'lsb-sandbox-iframe';
     iframe.title = `Lean 4 Live Sandbox — ${name}`;
@@ -579,10 +611,16 @@ def double (n : Nat) : Nat :=
       code: '',
       url: '',
       iframeEl: iframe,
-      loadSeq: 0
+      loadSeq: 0,
+      loaded: false
     };
     state.sandbox.tabs.push(tab);
-    loadTabIframe(tab, code);
+    if (deferLoad) {
+      tab.code = String(code || '').replace(/\r\n/g, '\n');
+      tab.url = window.LSB_GENUI.buildPlaygroundUrl(tab.code, state.sandbox.theme || 'dark');
+    } else {
+      loadTabIframe(tab, code);
+    }
     renderSandboxTabsBar();
     return tab;
   }
@@ -597,6 +635,7 @@ def double (n : Nat) : Nat :=
     }
     renderSandboxTabsBar();
     if (activeTab) updateSandboxBarMeta(activeTab);
+    updateSandboxStartOverlay();
   }
 
   function closeSandboxTab(tabId) {
@@ -746,6 +785,10 @@ def double (n : Nat) : Nat :=
     saveGlobal('lsb_sandbox_theme', state.sandbox.theme);
     updateSandboxThemeBtn();
     for (const tab of state.sandbox.tabs) {
+      if (!tab.loaded) {
+        tab.url = window.LSB_GENUI.buildPlaygroundUrl(tab.code || '', state.sandbox.theme);
+        continue;
+      }
       const swapped = await sendSandboxBridgeCommand(tab, { action: 'setTheme', theme: state.sandbox.theme });
       if (swapped?.ok) {
         tab.url = window.LSB_GENUI.buildPlaygroundUrl(tab.code || '', state.sandbox.theme);
@@ -1099,6 +1142,10 @@ def double (n : Nat) : Nat :=
       showToast('Open or create a Lean file tab first');
       return;
     }
+    if (!active.loaded) {
+      showToast('Start the Lean 4 sandbox first');
+      return;
+    }
 
     const inspected = await sendSandboxBridgeCommand(active, { action: 'inspect' }, 900);
     const code = (inspected?.ok && typeof inspected.code === 'string' ? inspected.code : active.code || '').trim();
@@ -1207,6 +1254,25 @@ def double (n : Nat) : Nat :=
   }
 
   let persistChatTimer = null;
+
+  function chatStorageKey(id) {
+    return `lsb_chat:${id}`;
+  }
+
+  function chatMeta(entry) {
+    return {
+      id: entry.id,
+      title: entry.title,
+      pageTitle: entry.pageTitle,
+      pageUrl: entry.pageUrl,
+      updatedAt: entry.updatedAt
+    };
+  }
+
+  function saveChatIndex() {
+    saveGlobal('lsb_chat_history', state.chatHistory.map(chatMeta));
+  }
+
   function persistCurrentChatNow() {
     const cleanMsgs = state.chat.messages
       .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.content.trim().length > 0))
@@ -1232,8 +1298,16 @@ def double (n : Nat) : Nat :=
       messages: cleanMsgs
     };
 
+    const previousIds = state.chatHistory.map((c) => c.id);
     state.chatHistory = [entry, ...state.chatHistory.filter((c) => c.id !== entry.id)].slice(0, 30);
-    saveGlobal('lsb_chat_history', state.chatHistory);
+    const keptIds = new Set(state.chatHistory.map((c) => c.id));
+    const evicted = previousIds.filter((id) => id && !keptIds.has(id));
+
+    saveGlobal(chatStorageKey(entry.id), entry);
+    saveChatIndex();
+    if (evicted.length) {
+      try { chrome.storage.local.remove(evicted.map(chatStorageKey)); } catch (_) {}
+    }
     if (state.chat.historyOpen) {
       renderChatHistoryList();
     } else {
@@ -1289,7 +1363,8 @@ def double (n : Nat) : Nat :=
       del.addEventListener('click', async (e) => {
         e.stopPropagation();
         state.chatHistory = state.chatHistory.filter((c) => c.id !== chat.id);
-        await saveGlobal('lsb_chat_history', state.chatHistory);
+        await saveGlobal('lsb_chat_history', state.chatHistory.map(chatMeta));
+        try { await chrome.storage.local.remove(chatStorageKey(chat.id)); } catch (_) {}
         if (state.chat.id === chat.id) state.chat.id = null;
         renderChatHistoryList();
       });
@@ -1654,8 +1729,12 @@ def double (n : Nat) : Nat :=
     toggleChatHistoryPanel();
   });
   ui.historyClearAll.addEventListener('click', async () => {
+    const ids = state.chatHistory.map((c) => c.id).filter(Boolean);
     state.chatHistory = [];
     await saveGlobal('lsb_chat_history', []);
+    if (ids.length) {
+      try { await chrome.storage.local.remove(ids.map(chatStorageKey)); } catch (_) {}
+    }
     renderChatHistoryList();
     showToast('Cleared chat history');
   });
@@ -2020,12 +2099,30 @@ def double (n : Nat) : Nat :=
     } catch (_) {}
   }
 
+  async function readMasterySnapshot() {
+    const wants = (k) => k === 'lsb_completed' || k === 'lsb_vocab' || k.startsWith('lsb_page:');
+    try {
+      if (chrome?.storage?.local?.getKeys) {
+        const keys = await chrome.storage.local.getKeys();
+        const needed = keys.filter(wants);
+        return needed.length ? await chrome.storage.local.get(needed) : {};
+      }
+    } catch (_) {}
+    try {
+      const raw = await chrome.storage.local.get(null);
+      const filtered = {};
+      for (const k of Object.keys(raw)) {
+        if (wants(k)) filtered[k] = raw[k];
+      }
+      return filtered;
+    } catch (_) {
+      return {};
+    }
+  }
+
   async function renderMasteryMap() {
     if (!ui.masteryView) return;
-    let all = {};
-    try {
-      all = await chrome.storage.local.get(null);
-    } catch (_) {}
+    const all = await readMasterySnapshot();
 
     const completedMap = all.lsb_completed && typeof all.lsb_completed === 'object' ? all.lsb_completed : {};
     const vocabCount = Array.isArray(all.lsb_vocab) ? all.lsb_vocab.length : state.vocab.length;
@@ -2551,7 +2648,28 @@ def double (n : Nat) : Nat :=
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
     state.completed = data.lsb_completed && typeof data.lsb_completed === 'object' ? data.lsb_completed : {};
-    state.chatHistory = Array.isArray(data.lsb_chat_history) ? data.lsb_chat_history : [];
+
+    const chatMetas = Array.isArray(data.lsb_chat_history)
+      ? data.lsb_chat_history.filter((c) => c && c.id)
+      : [];
+    const missingKeys = chatMetas
+      .filter((c) => !Array.isArray(c.messages))
+      .map((c) => chatStorageKey(c.id));
+    let chatValues = {};
+    if (missingKeys.length) {
+      try { chatValues = await chrome.storage.local.get(missingKeys); } catch (_) {}
+    }
+    state.chatHistory = chatMetas.map((meta) => {
+      if (Array.isArray(meta.messages)) return meta;
+      const full = chatValues[chatStorageKey(meta.id)];
+      return { ...meta, messages: Array.isArray(full?.messages) ? full.messages : [] };
+    });
+    if (chatMetas.some((c) => Array.isArray(c.messages))) {
+      const writes = { lsb_chat_history: state.chatHistory.map(chatMeta) };
+      for (const chat of state.chatHistory) writes[chatStorageKey(chat.id)] = chat;
+      try { chrome.storage.local.set(writes).catch(() => {}); } catch (_) {}
+    }
+
     state.sandbox.theme = data.lsb_sandbox_theme === 'light' ? 'light' : 'dark';
 
     updateSandboxThemeBtn();

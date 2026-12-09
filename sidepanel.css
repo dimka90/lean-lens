@@ -379,6 +379,14 @@ html, body {
   background: #1e1e1e; display: none; contain: strict; z-index: 1;
 }
 .lsb-sandbox-iframe.active { display: block; }
+.lsb-sandbox-start {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; padding: 24px;
+  text-align: center; background: radial-gradient(circle at 50% 35%, #26262b 0%, #1e1e1e 70%);
+}
+.lsb-sandbox-start.is-hidden { display: none; }
+.lsb-sandbox-start-title { color: var(--text-1); font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+.lsb-sandbox-start-sub { color: var(--text-2); font-size: 12px; line-height: 1.5; max-width: 240px; }
 .lsb-sandbox-stage.is-resizing-coach .lsb-sandbox-iframe { pointer-events: none; }
 
 /* Markdown Typography */

@@ -498,6 +498,101 @@ test('genui.createStreamScheduler coalesces burst updates and supports flush/can
   assert.equal(runs, 1, 'Expected cancelled schedule not to render on flush');
 });
 
+test('genui.splitStreamingMarkdownChunks keeps fenced code and display math intact', () => {
+  assert.deepEqual(genui.splitStreamingMarkdownChunks('One\n\nTwo'), ['One', 'Two']);
+
+  const fenced = genui.splitStreamingMarkdownChunks(
+    'Intro\n\n```lean\ntheorem a : True\n\ntheorem b : True\n```\n\nOutro'
+  );
+  assert.equal(fenced.length, 3);
+  assert.ok(fenced[1].includes('theorem a') && fenced[1].includes('theorem b'));
+
+  const math = genui.splitStreamingMarkdownChunks('a\n\n$$\nx + y\n\nz\n$$\n\nb');
+  assert.equal(math.length, 3);
+  assert.ok(math[1].includes('x + y') && math[1].includes('z'));
+});
+
+test('genui.createStreamingRenderer reuses stable chunks and rebuilds only the tail', () => {
+  class FakeNode {
+    constructor() {
+      this.childNodes = [];
+      this.parentNode = null;
+      this.__frag = false;
+    }
+    appendChild(n) {
+      if (n.__frag) {
+        for (const c of n.childNodes.slice()) this.appendChild(c);
+        n.childNodes = [];
+        return n;
+      }
+      if (n.parentNode) n.parentNode.removeChild(n);
+      n.parentNode = this;
+      this.childNodes.push(n);
+      return n;
+    }
+    removeChild(n) {
+      const i = this.childNodes.indexOf(n);
+      if (i >= 0) {
+        this.childNodes.splice(i, 1);
+        n.parentNode = null;
+      }
+      return n;
+    }
+    replaceChildren(...args) {
+      for (const c of this.childNodes) c.parentNode = null;
+      this.childNodes = [];
+      for (const a of args) this.appendChild(a);
+    }
+  }
+  class FakeEl extends FakeNode {
+    constructor() {
+      super();
+      this.dataset = {};
+      this.classList = { add() {}, remove() {}, toggle() {} };
+    }
+    set className(v) { this._className = v; }
+    get className() { return this._className || ''; }
+    set innerHTML(v) { this._html = String(v); }
+    get innerHTML() { return this._html || ''; }
+    querySelectorAll() { return []; }
+  }
+
+  const prevDoc = global.document;
+  global.document = {
+    createElement: () => new FakeEl(),
+    createDocumentFragment: () => {
+      const f = new FakeNode();
+      f.__frag = true;
+      return f;
+    }
+  };
+
+  try {
+    const container = new FakeEl();
+    const renderer = genui.createStreamingRenderer(container);
+
+    renderer.update('Alpha\n\nBeta');
+    assert.equal(container.childNodes.length, 2);
+    const first = container.childNodes[0];
+
+    renderer.update('Alpha\n\nBeta grows');
+    assert.equal(container.childNodes.length, 2);
+    assert.equal(container.childNodes[0], first, 'stable leading chunk must be reused');
+    const tail = container.childNodes[1];
+
+    renderer.update('Alpha\n\nBeta grows\n\nGamma');
+    assert.equal(container.childNodes.length, 3);
+    assert.equal(container.childNodes[0], first);
+    assert.equal(container.childNodes[1], tail, 'completed middle chunk must be reused');
+
+    renderer.update('Alpha');
+    assert.equal(container.childNodes.length, 1, 'shrinking output removes stale nodes');
+  } finally {
+    if (prevDoc === undefined) delete global.document;
+    else global.document = prevDoc;
+  }
+});
+
 test('full-extension performance optimizations are wired cleanly across all modules', () => {
   const bridge = fs.readFileSync(path.join(ROOT, 'sandbox-bridge.js'), 'utf8');
   assert.ok(bridge.includes('cachedHandles'), 'Expected cached Monaco handles in sandbox-bridge.js');
@@ -506,8 +601,12 @@ test('full-extension performance optimizations are wired cleanly across all modu
 
   const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
   assert.ok(spJs.includes('createStreamScheduler'), 'Expected coalesced streaming in sidepanel.js');
+  assert.ok(spJs.includes('createStreamingRenderer'), 'Expected incremental streaming renderer in sidepanel.js');
   assert.ok(spJs.includes('scheduleVocabRender'), 'Expected debounced vocab search');
   assert.ok(spJs.includes('scheduleMasteryRender'), 'Expected debounced mastery sync');
+  assert.ok(spJs.includes('readMasterySnapshot'), 'Expected scoped mastery storage snapshot');
+  assert.ok(spJs.includes('chatStorageKey'), 'Expected per-chat storage keys');
+  assert.ok(spJs.includes('deferLoad'), 'Expected lazy sandbox iframe loading');
 
   const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
   assert.ok(spCss.includes('contain: strict'), 'Expected strict containment on Monaco iframe stage');
@@ -516,6 +615,8 @@ test('full-extension performance optimizations are wired cleanly across all modu
 
   const contentJs = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
   assert.ok(contentJs.includes('createStreamScheduler'), 'Expected coalesced streaming in popover');
+  assert.ok(contentJs.includes('createStreamingRenderer'), 'Expected incremental streaming renderer in popover');
+  assert.ok(contentJs.includes('locateHighlightSlices'), 'Expected batched highlight slice lookup');
   assert.ok(contentJs.includes('progressRafPending'), 'Expected rAF-throttled reading progress');
   assert.ok(contentJs.includes('updateStrokeElementInPlace'), 'Expected in-place SVG stroke updates');
   assert.ok(contentJs.includes('EXCERPT_CACHE_TTL_MS'), 'Expected memoized page excerpt cache');
