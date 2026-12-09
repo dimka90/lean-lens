@@ -1515,7 +1515,7 @@ def double (n : Nat) : Nat :=
     drawerBtn.className = 'lsb-dock-btn';
     drawerBtn.innerHTML = ICONS.panel;
     drawerBtn.title = 'Open Lean Lens Side Panel (Alt+S)';
-    drawerBtn.addEventListener('click', () => openSidePanel('ai'));
+    drawerBtn.addEventListener('click', () => openSidePanel('sandbox'));
 
     const powerDivider = document.createElement('span');
     powerDivider.className = 'lsb-dock-sep';
@@ -2546,7 +2546,7 @@ def double (n : Nat) : Nat :=
       openSidePanel("sandbox");
     } else if (e.altKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
-      openSidePanel("ai");
+      openSidePanel("sandbox");
     } else if (state.mode === "draw" && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       if (e.shiftKey) redoStroke();
