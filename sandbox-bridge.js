@@ -174,6 +174,34 @@
     }
   `;
 
+  // Infoview (the bottom panel) renders inside its own iframe and falls back to a white
+  // page when it doesn't receive a VS Code theme, so we feed it the "Default Dark Modern" palette.
+  const INFOVIEW_DARK_CSS = `
+    html.lsb-dark-modern {
+      --vscode-editor-background: #1f1f1f;
+      --vscode-editor-foreground: #cccccc;
+      --vscode-foreground: #cccccc;
+      --vscode-descriptionForeground: #9d9d9d;
+      --vscode-disabledForeground: #8b8b8b;
+      --vscode-editorWidget-background: #202020;
+      --vscode-editorWidget-border: #454545;
+      --vscode-editorHoverWidget-background: #202020;
+      --vscode-editorHoverWidget-border: #454545;
+      --vscode-panel-border: #2b2b2b;
+      --vscode-textLink-foreground: #4daafc;
+      --vscode-list-hoverBackground: #2a2d2e;
+      --vscode-input-background: #313131;
+      --vscode-input-foreground: #cccccc;
+      --vscode-input-border: #3c3c3c;
+    }
+    html.lsb-dark-modern,
+    html.lsb-dark-modern body,
+    html.lsb-dark-modern #root {
+      background-color: #1f1f1f !important;
+      color: #cccccc !important;
+    }
+  `;
+
   function polishInfoviewIframe(mode) {
     const isDark = mode !== 'light';
     document.querySelectorAll('.infoview iframe, #infopane iframe').forEach((ifr) => {
@@ -185,12 +213,14 @@
         if (!st) {
           st = doc.createElement('style');
           st.id = 'lsb-infoview-polish';
-          st.textContent = `
-            html, body { overscroll-behavior: contain !important; }
-            ${SCROLLBAR_CSS}
-          `;
           (doc.head || doc.documentElement).appendChild(st);
         }
+        const css = `
+          html, body { overscroll-behavior: contain !important; }
+          ${SCROLLBAR_CSS}
+          ${isDark ? INFOVIEW_DARK_CSS : ''}
+        `;
+        if (st.textContent !== css) st.textContent = css;
       } catch (_) {}
     });
   }
@@ -236,6 +266,12 @@
           width: 100% !important;
           height: 100% !important;
           border: none !important;
+        }
+        /* Dark wrapper behind the Infoview so no white flashes around the iframe */
+        html.lsb-dark-modern .infoview,
+        html.lsb-dark-modern #infopane,
+        html.lsb-dark-modern #infopane-container {
+          background-color: #1f1f1f !important;
         }
         /* Compact the live.lean-lang.org top navbar inside the Side Panel to maximize editor height */
         .site-header .navbar {
