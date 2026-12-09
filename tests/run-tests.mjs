@@ -510,6 +510,9 @@ test('genui.splitStreamingMarkdownChunks keeps fenced code and display math inta
   const math = genui.splitStreamingMarkdownChunks('a\n\n$$\nx + y\n\nz\n$$\n\nb');
   assert.equal(math.length, 3);
   assert.ok(math[1].includes('x + y') && math[1].includes('z'));
+
+  const fencedDollar = genui.splitStreamingMarkdownChunks('```lean\n$$\n\ntheorem a : True\n```\n\nAfter');
+  assert.equal(fencedDollar.length, 2, 'math delimiters inside code fences must not block later splits');
 });
 
 test('genui.createStreamingRenderer reuses stable chunks and rebuilds only the tail', () => {

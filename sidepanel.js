@@ -648,7 +648,12 @@ def double (n : Nat) : Nat :=
     }
 
     if (!state.sandbox.tabs.length) {
-      const fresh = createSandboxTab({ kind: 'scratch', name: 'Scratch.lean', code: DEFAULT_SANDBOX_CODE });
+      const fresh = createSandboxTab({
+        kind: 'scratch',
+        name: 'Scratch.lean',
+        code: DEFAULT_SANDBOX_CODE,
+        deferLoad: true
+      });
       activateSandboxTab(fresh.id);
     } else if (state.sandbox.activeTabId === tabId) {
       const nextTab = state.sandbox.tabs[Math.max(0, idx - 1)];

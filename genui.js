@@ -1003,10 +1003,13 @@
     let inDisplayMath = false;
     for (const line of lines) {
       const trimmed = line.trim();
-      if (/^```/.test(trimmed)) inFence = !inFence;
-      else if (trimmed === '$$') inDisplayMath = !inDisplayMath;
-      else if (trimmed === '\\[') inDisplayMath = true;
-      else if (trimmed === '\\]') inDisplayMath = false;
+      if (/^```/.test(trimmed)) {
+        inFence = !inFence;
+      } else if (!inFence) {
+        if (trimmed === '$$') inDisplayMath = !inDisplayMath;
+        else if (trimmed === '\\[') inDisplayMath = true;
+        else if (trimmed === '\\]') inDisplayMath = false;
+      }
       if (!inFence && !inDisplayMath && trimmed === '') {
         if (cur.length) {
           chunks.push(cur.join('\n'));
