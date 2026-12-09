@@ -1103,7 +1103,14 @@
       started = false;
     }
 
-    return { update, reset };
+    function finalize(rawText) {
+      try {
+        renderMessageInto(container, rawText, callbacks);
+      } catch (_) {}
+      reset();
+    }
+
+    return { update, reset, finalize };
   }
 
   function buildWidget(spec, callbacks) {

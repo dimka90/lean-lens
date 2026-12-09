@@ -2135,6 +2135,7 @@ def double (n : Nat) : Nat :=
           isInvalidated ? { showReloadBtn: true } : { onRetry: retryFn }
         );
       } else {
+        streamRenderer.finalize(assistantMsg.content);
         activeBubble.actionsEl.style.display = 'flex';
       }
     });
@@ -2154,6 +2155,7 @@ def double (n : Nat) : Nat :=
             : 'The model returned an empty response (it may have timed out or been blocked by SERV Guard).';
           renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
         } else {
+          streamRenderer.finalize(assistantMsg.content);
           const scroller = ui.popBody || ui.popChat;
           const wasNearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 110);
           activeBubble.actionsEl.style.display = 'flex';
@@ -2171,6 +2173,7 @@ def double (n : Nat) : Nat :=
         if (!assistantMsg.content.trim()) {
           activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
         } else {
+          streamRenderer.finalize(assistantMsg.content);
           activeBubble.actionsEl.style.display = 'flex';
         }
         try { port.disconnect(); } catch (_) {}

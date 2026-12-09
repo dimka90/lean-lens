@@ -590,6 +590,14 @@ test('genui.createStreamingRenderer reuses stable chunks and rebuilds only the t
 
     renderer.update('Alpha');
     assert.equal(container.childNodes.length, 1, 'shrinking output removes stale nodes');
+
+    renderer.finalize('Alpha\n\nBeta\n\nGamma');
+    assert.equal(container.childNodes.length, 1, 'finalize renders the whole markdown as one stable block');
+    assert.equal(container.childNodes[0].className, 'lsb-md');
+
+    renderer.update('Fresh');
+    assert.equal(container.childNodes.length, 1);
+    assert.equal(container.childNodes[0].className, 'lsb-md lsb-stream-chunk', 'renderer remains usable after finalize');
   } finally {
     if (prevDoc === undefined) delete global.document;
     else global.document = prevDoc;
@@ -610,6 +618,7 @@ test('full-extension performance optimizations are wired cleanly across all modu
   assert.ok(spJs.includes('readMasterySnapshot'), 'Expected scoped mastery storage snapshot');
   assert.ok(spJs.includes('chatStorageKey'), 'Expected per-chat storage keys');
   assert.ok(spJs.includes('deferLoad'), 'Expected lazy sandbox iframe loading');
+  assert.ok(spJs.includes('chatRenderer.finalize'), 'Expected stable final chat render');
 
   const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
   assert.ok(spCss.includes('contain: strict'), 'Expected strict containment on Monaco iframe stage');
@@ -619,6 +628,7 @@ test('full-extension performance optimizations are wired cleanly across all modu
   const contentJs = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
   assert.ok(contentJs.includes('createStreamScheduler'), 'Expected coalesced streaming in popover');
   assert.ok(contentJs.includes('createStreamingRenderer'), 'Expected incremental streaming renderer in popover');
+  assert.ok(contentJs.includes('streamRenderer.finalize'), 'Expected stable final popover render');
   assert.ok(contentJs.includes('locateHighlightSlices'), 'Expected batched highlight slice lookup');
   assert.ok(contentJs.includes('progressRafPending'), 'Expected rAF-throttled reading progress');
   assert.ok(contentJs.includes('updateStrokeElementInPlace'), 'Expected in-place SVG stroke updates');

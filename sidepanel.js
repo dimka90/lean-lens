@@ -999,6 +999,10 @@ def double (n : Nat) : Nat :=
       finishUi();
       if (!coachState.lastReply.trim()) {
         renderChatError(ui.coachSheetBody, 'Connection closed before a reply arrived.');
+      } else {
+        const prevTop = ui.coachSheetBody.scrollTop;
+        coachRenderer.finalize(coachState.lastReply);
+        ui.coachSheetBody.scrollTop = prevTop;
       }
     });
 
@@ -1014,8 +1018,13 @@ def double (n : Nat) : Nat :=
         finishUi();
         if (!coachState.lastReply.trim()) {
           renderChatError(ui.coachSheetBody, 'The model returned an empty response.', { showSettingsBtn: true });
-        } else if (typeof opts.onDone === 'function') {
-          Promise.resolve(opts.onDone(coachState.lastReply)).catch(() => {});
+        } else {
+          const prevTop = ui.coachSheetBody.scrollTop;
+          coachRenderer.finalize(coachState.lastReply);
+          ui.coachSheetBody.scrollTop = prevTop;
+          if (typeof opts.onDone === 'function') {
+            Promise.resolve(opts.onDone(coachState.lastReply)).catch(() => {});
+          }
         }
         try { port.disconnect(); } catch (_) {}
       } else if (ev.type === 'aborted') {
@@ -1026,6 +1035,10 @@ def double (n : Nat) : Nat :=
         finishUi();
         if (!coachState.lastReply.trim()) {
           ui.coachSheetBody.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
+        } else {
+          const prevTop = ui.coachSheetBody.scrollTop;
+          coachRenderer.finalize(coachState.lastReply);
+          ui.coachSheetBody.scrollTop = prevTop;
         }
         try { port.disconnect(); } catch (_) {}
       } else if (ev.type === 'error') {
@@ -1577,6 +1590,7 @@ def double (n : Nat) : Nat :=
       if (!assistantMsg.content.trim()) {
         renderChatError(activeBubble.contentEl, 'Connection closed before a reply arrived.', { onRetry: retryFn });
       } else {
+        chatRenderer.finalize(assistantMsg.content);
         activeBubble.actionsEl.style.display = 'flex';
         persistCurrentChat({ immediate: true });
       }
@@ -1597,6 +1611,7 @@ def double (n : Nat) : Nat :=
             : 'The model returned an empty response.';
           renderChatError(activeBubble.contentEl, reason, { onRetry: retryFn, showSettingsBtn: true });
         } else {
+          chatRenderer.finalize(assistantMsg.content);
           const wasNearBottom = ui.drawerChat.scrollHeight - ui.drawerChat.scrollTop - ui.drawerChat.clientHeight < 110;
           activeBubble.actionsEl.style.display = 'flex';
           persistCurrentChat({ immediate: true });
@@ -1617,6 +1632,7 @@ def double (n : Nat) : Nat :=
         if (!assistantMsg.content.trim()) {
           activeBubble.contentEl.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
         } else {
+          chatRenderer.finalize(assistantMsg.content);
           activeBubble.actionsEl.style.display = 'flex';
           persistCurrentChat({ immediate: true });
         }
