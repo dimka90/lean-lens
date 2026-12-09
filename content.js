@@ -896,7 +896,10 @@ def double (n : Nat) : Nat :=
       acceptNode(node) {
         if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
         const p = node.parentElement;
-        if (!p || p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, .lsb-page-run-btn, script, style, mark.lsb-hl')) {
+        if (!p) return NodeFilter.FILTER_REJECT;
+        const tag = (p.tagName || '').toUpperCase();
+        if (tag === 'SCRIPT' || tag === 'STYLE') return NodeFilter.FILTER_REJECT;
+        if (p.closest && p.closest('#lsb-svg-layer, #lsb-pins-layer, #lsb-shadow-host, .lsb-page-code-actions, .lsb-page-run-btn, mark.lsb-hl')) {
           return NodeFilter.FILTER_REJECT;
         }
         return NodeFilter.FILTER_ACCEPT;
@@ -904,7 +907,8 @@ def double (n : Nat) : Nat :=
     });
 
     const chars = [];
-    const map = [];
+    const nodes = [];
+    const offsets = [];
     let lastBlock = null;
     let lastWasSpace = true;
     let n;
@@ -917,7 +921,8 @@ def double (n : Nat) : Nat :=
       }
       if (lastBlock && blk && blk !== lastBlock && !lastWasSpace) {
         chars.push(' ');
-        map.push(null);
+        nodes.push(null);
+        offsets.push(-1);
         lastWasSpace = true;
       }
       lastBlock = blk;
@@ -927,18 +932,20 @@ def double (n : Nat) : Nat :=
         if (/\s/.test(ch)) {
           if (!lastWasSpace) {
             chars.push(' ');
-            map.push({ node: n, offset: i });
+            nodes.push(n);
+            offsets.push(i);
             lastWasSpace = true;
           }
         } else {
           chars.push(ch);
-          map.push({ node: n, offset: i });
+          nodes.push(n);
+          offsets.push(i);
           lastWasSpace = false;
         }
       }
     }
 
-    return { text: chars.join(''), map };
+    return { text: chars.join(''), nodes, offsets };
   }
 
   function wrapSingleTextRange(range, id, color) {
@@ -1125,55 +1132,88 @@ def double (n : Nat) : Nat :=
     return hl;
   }
 
-  function restoreSingleHighlight(hl) {
-    if (!hl || !hl.quote) return false;
+  function locateHighlightSlices(index, hl, claimed) {
+    if (!index || !hl || !hl.quote) return null;
     const normQuote = String(hl.quote).replace(/\s+/g, ' ').trim();
-    if (!normQuote) return false;
+    if (!normQuote) return null;
 
-    const { text: full, map } = buildNormalizedTextIndex(anchorEl);
+    const full = index.text;
     const normPrefix = String(hl.prefix || '').replace(/\s+/g, ' ');
     const normSuffix = String(hl.suffix || '').replace(/\s+/g, ' ');
+    const needle = (normPrefix || normSuffix) ? normPrefix + normQuote + normSuffix : '';
+
+    const overlapsClaimed = (start, end) => {
+      if (!claimed || !claimed.length) return false;
+      for (const c of claimed) {
+        if (start < c.end && end > c.start) return true;
+      }
+      return false;
+    };
 
     let matchPos = -1;
-    if (normPrefix || normSuffix) {
-      const needle = normPrefix + normQuote + normSuffix;
-      const ctxIdx = full.indexOf(needle);
-      if (ctxIdx !== -1) matchPos = ctxIdx + normPrefix.length;
+    let from = 0;
+    while (from <= full.length) {
+      let candidate = -1;
+      if (needle) {
+        const ctxIdx = full.indexOf(needle, from);
+        if (ctxIdx !== -1) candidate = ctxIdx + normPrefix.length;
+      }
+      if (candidate === -1) {
+        const qIdx = full.indexOf(normQuote, from);
+        if (qIdx !== -1) candidate = qIdx;
+      }
+      if (candidate === -1) break;
+      const candidateEnd = candidate + normQuote.length;
+      if (!overlapsClaimed(candidate, candidateEnd)) {
+        matchPos = candidate;
+        break;
+      }
+      from = candidate + 1;
     }
-    if (matchPos === -1) matchPos = full.indexOf(normQuote);
-    if (matchPos === -1) return false;
+    if (matchPos === -1) return null;
 
     const matchEnd = matchPos + normQuote.length;
+    if (claimed) claimed.push({ start: matchPos, end: matchEnd });
     const nodeBounds = new Map();
-    for (let i = matchPos; i < matchEnd && i < map.length; i++) {
-      const entry = map[i];
-      if (!entry || !entry.node) continue;
-      const cur = nodeBounds.get(entry.node);
+    for (let i = matchPos; i < matchEnd && i < index.nodes.length; i++) {
+      const node = index.nodes[i];
+      if (!node) continue;
+      const offset = index.offsets[i];
+      const cur = nodeBounds.get(node);
       if (!cur) {
-        nodeBounds.set(entry.node, { start: entry.offset, end: entry.offset + 1 });
+        nodeBounds.set(node, { start: offset, end: offset + 1, pos: i });
       } else {
-        if (entry.offset < cur.start) cur.start = entry.offset;
-        if (entry.offset + 1 > cur.end) cur.end = entry.offset + 1;
+        if (offset < cur.start) cur.start = offset;
+        if (offset + 1 > cur.end) cur.end = offset + 1;
       }
     }
 
-    const slices = Array.from(nodeBounds.entries()).map(([node, b]) => ({
-      node,
-      start: b.start,
-      end: b.end
-    }));
-    if (!slices.length) return false;
+    const slices = [];
+    for (const [node, b] of nodeBounds) {
+      if (b.end > b.start) slices.push({ node, start: b.start, end: b.end, pos: b.pos });
+    }
+    if (!slices.length) return null;
+    return { matchPos, slices };
+  }
 
+  function applyHighlightSlices(slices, hl) {
     let wrappedCount = 0;
-    for (let i = slices.length - 1; i >= 0; i--) {
-      const { node, start, end } = slices[i];
+    const ordered = slices.slice().sort((a, b) => b.pos - a.pos);
+    for (const { node, start, end } of ordered) {
       if (end <= start) continue;
       const r = document.createRange();
       r.setStart(node, start);
       r.setEnd(node, end);
       if (wrapSingleTextRange(r, hl.id, hl.color)) wrappedCount++;
     }
-    return wrappedCount > 0;
+    return wrappedCount;
+  }
+
+  function restoreSingleHighlight(hl) {
+    if (!hl || !hl.quote) return false;
+    const match = locateHighlightSlices(buildNormalizedTextIndex(anchorEl), hl);
+    if (!match) return false;
+    return applyHighlightSlices(match.slices, hl) > 0;
   }
 
   function restoreAllHighlights() {
@@ -1182,10 +1222,20 @@ def double (n : Nat) : Nat :=
     anchorEl.querySelectorAll('mark.lsb-hl[data-lsb-hl-id]').forEach((m) => {
       if (m.dataset.lsbHlId) existingIds.add(m.dataset.lsbHlId);
     });
-    for (const hl of state.highlights) {
-      if (!existingIds.has(hl.id)) {
-        restoreSingleHighlight(hl);
-      }
+    const pending = state.highlights.filter((hl) => !existingIds.has(hl.id));
+    if (!pending.length) return;
+
+    const index = buildNormalizedTextIndex(anchorEl);
+    const claimed = [];
+    const jobs = [];
+    for (const hl of pending) {
+      const match = locateHighlightSlices(index, hl, claimed);
+      if (match) jobs.push({ hl, matchPos: match.matchPos, slices: match.slices });
+    }
+    jobs.sort((a, b) => b.matchPos - a.matchPos);
+
+    for (const job of jobs) {
+      applyHighlightSlices(job.slices, job.hl);
     }
   }
 
@@ -2055,10 +2105,11 @@ def double (n : Nat) : Nat :=
     }
 
     state.popover.port = port;
+    const streamRenderer = window.LSB_GENUI.createStreamingRenderer(activeBubble.contentEl, activeBubble.callbacks);
     const streamScheduler = window.LSB_GENUI.createStreamScheduler(() => {
       const scroller = ui.popBody || ui.popChat;
       const wasNearBottom = !scroller || (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 90);
-      window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
+      streamRenderer.update(assistantMsg.content);
       if (scroller && wasNearBottom) {
         scroller.scrollTop = scroller.scrollHeight;
       }
@@ -3015,6 +3066,7 @@ def double (n : Nat) : Nat :=
       /* Markdown Typography */
       .lsb-md-p { margin: 0 0 13px 0; line-height: 1.68; }
       .lsb-md-p:last-child { margin-bottom: 0; }
+      .lsb-md.lsb-stream-chunk + .lsb-md.lsb-stream-chunk { margin-top: 13px; }
       .lsb-md-h { margin: 20px 0 9px 0; color: var(--text-1); font-size: 14.8px; font-weight: 600; letter-spacing: -0.01em; }
       .lsb-md-h:first-child { margin-top: 0; }
       .lsb-md-hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }

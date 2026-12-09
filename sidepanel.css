@@ -384,6 +384,7 @@ html, body {
 /* Markdown Typography */
 .lsb-md-p { margin: 0 0 13px 0; line-height: 1.7; }
 .lsb-md-p:last-child { margin-bottom: 0; }
+.lsb-md.lsb-stream-chunk + .lsb-md.lsb-stream-chunk { margin-top: 13px; }
 .lsb-md-h { margin: 20px 0 9px 0; color: var(--text-1); font-size: 14.8px; font-weight: 600; letter-spacing: -0.01em; }
 .lsb-md-h:first-child { margin-top: 0; }
 .lsb-md-hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }

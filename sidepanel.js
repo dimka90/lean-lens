@@ -925,10 +925,11 @@ def double (n : Nat) : Nat :=
     }
 
     coachState.port = port;
+    const coachRenderer = window.LSB_GENUI.createStreamingRenderer(ui.coachSheetBody, callbacks);
     const streamScheduler = window.LSB_GENUI.createStreamScheduler(() => {
       const scroller = ui.coachSheetBody;
       const prevTop = scroller.scrollTop;
-      window.LSB_GENUI.renderMessageInto(ui.coachSheetBody, coachState.lastReply, callbacks);
+      coachRenderer.update(coachState.lastReply);
       scroller.scrollTop = prevTop;
     }, 48);
     coachState.scheduler = streamScheduler;
@@ -1475,9 +1476,10 @@ def double (n : Nat) : Nat :=
     }
 
     state.chat.port = port;
+    const chatRenderer = window.LSB_GENUI.createStreamingRenderer(activeBubble.contentEl, activeBubble.callbacks);
     const streamScheduler = window.LSB_GENUI.createStreamScheduler(() => {
       const wasNearBottom = ui.drawerChat.scrollHeight - ui.drawerChat.scrollTop - ui.drawerChat.clientHeight < 90;
-      window.LSB_GENUI.renderMessageInto(activeBubble.contentEl, assistantMsg.content, activeBubble.callbacks);
+      chatRenderer.update(assistantMsg.content);
       if (wasNearBottom) {
         ui.drawerChat.scrollTop = ui.drawerChat.scrollHeight;
       }

@@ -988,6 +988,121 @@
     }
   }
 
+  /**
+   * Split a markdown segment into stable render chunks at blank lines that are
+   * outside fenced code blocks. This lets streaming re-render only the growing
+   * tail instead of the whole message on every token.
+   */
+  function splitStreamingMarkdownChunks(markdown) {
+    const text = String(markdown || '');
+    if (!text) return [];
+    const lines = text.split('\n');
+    const chunks = [];
+    let cur = [];
+    let inFence = false;
+    let inDisplayMath = false;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (/^```/.test(trimmed)) inFence = !inFence;
+      else if (trimmed === '$$') inDisplayMath = !inDisplayMath;
+      else if (trimmed === '\\[') inDisplayMath = true;
+      else if (trimmed === '\\]') inDisplayMath = false;
+      if (!inFence && !inDisplayMath && trimmed === '') {
+        if (cur.length) {
+          chunks.push(cur.join('\n'));
+          cur = [];
+        }
+        continue;
+      }
+      cur.push(line);
+    }
+    if (cur.length) chunks.push(cur.join('\n'));
+    return chunks;
+  }
+
+  /**
+   * Incremental message renderer. Keeps a keyed list of rendered nodes and only
+   * rebuilds items whose signature changed (the unstable streaming tail).
+   */
+  function createStreamingRenderer(container, callbacks = {}) {
+    let rendered = [];
+    let started = false;
+
+    function buildMarkdownNode(content) {
+      const div = document.createElement('div');
+      div.className = 'lsb-md lsb-stream-chunk';
+      div.innerHTML = renderMarkdownHtml(content);
+      wireCodeBlockActions(div, callbacks);
+      return div;
+    }
+
+    function buildLoadingNode() {
+      const loader = document.createElement('div');
+      loader.className = 'lsb-genui-card lsb-genui-loading';
+      loader.innerHTML = '<span class="lsb-spinner"></span><span>Preparing interactive card...</span>';
+      return loader;
+    }
+
+    function buildItems(rawText) {
+      const items = [];
+      for (const seg of parseSegments(rawText)) {
+        if (seg.type === 'markdown') {
+          for (const chunk of splitStreamingMarkdownChunks(seg.content)) {
+            items.push({ sig: 'md\0' + chunk, build: () => buildMarkdownNode(chunk) });
+          }
+        } else if (seg.type === 'genui_streaming') {
+          items.push({ sig: 'genui-streaming', build: buildLoadingNode });
+        } else if (seg.type === 'genui') {
+          const key = 'genui\0' + (seg.raw || '');
+          items.push({ sig: key, build: () => buildWidget(seg.spec, callbacks) });
+        }
+      }
+      return items;
+    }
+
+    function update(rawText) {
+      if (!container) return;
+      const items = buildItems(rawText);
+
+      if (!started) {
+        started = true;
+        if (typeof container.replaceChildren === 'function') container.replaceChildren();
+        else container.textContent = '';
+      }
+
+      let reuse = 0;
+      const max = Math.min(items.length, rendered.length);
+      while (reuse < max && rendered[reuse].node && rendered[reuse].sig === items[reuse].sig) reuse++;
+
+      for (let i = rendered.length - 1; i >= reuse; i--) {
+        const node = rendered[i].node;
+        if (node && node.parentNode === container) container.removeChild(node);
+      }
+
+      const next = rendered.slice(0, reuse);
+      const frag = document.createDocumentFragment();
+      for (let i = reuse; i < items.length; i++) {
+        let node = null;
+        try {
+          node = items[i].build();
+        } catch (_) {
+          node = null;
+        }
+        if (node) frag.appendChild(node);
+        next.push({ sig: items[i].sig, node });
+      }
+      if (frag.childNodes.length) container.appendChild(frag);
+      rendered = next;
+    }
+
+    function reset() {
+      rendered = [];
+      started = false;
+    }
+
+    return { update, reset };
+  }
+
   function buildWidget(spec, callbacks) {
     const type = canonicalWidgetType(spec.type) || String(spec.type || '').toLowerCase();
     switch (type) {
@@ -1955,6 +2070,8 @@
     parseSegments,
     renderMarkdownHtml,
     renderMessageInto,
+    createStreamingRenderer,
+    splitStreamingMarkdownChunks,
     highlightLineHtml,
     buildHighlightedCodeHtml,
     createCodeCardEl,
