@@ -17,6 +17,29 @@
   const CHANNEL = 'lean-lens-sandbox';
   const styledInstances = new WeakSet();
   const tunedEditors = new WeakSet();
+  const watchedEditors = new WeakSet();
+
+  // Push live editor edits up to the Side Panel (debounced) so work survives panel / extension reloads
+  function bindContentSync(editor) {
+    if (!editor || watchedEditors.has(editor) || typeof editor.onDidChangeModelContent !== 'function') return;
+    watchedEditors.add(editor);
+    let timer = null;
+    editor.onDidChangeModelContent(() => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          const model = editor.getModel();
+          if (!model) return;
+          window.parent.postMessage({
+            channel: CHANNEL,
+            type: 'contentChanged',
+            code: model.getValue(),
+            lineCount: model.getLineCount()
+          }, '*');
+        } catch (_) {}
+      }, 150);
+    });
+  }
   let cachedHandles = { editor: null, leanMonaco: null };
   let desiredMode = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
 
@@ -353,6 +376,7 @@
       if (editor && !tunedEditors.has(editor)) {
         applyMonacoPerfOptions(editor);
       }
+      if (editor) bindContentSync(editor);
       polishInfoviewIframe(desiredMode);
       const hasInfoviewStyle = Array.from(document.querySelectorAll('.infoview iframe, #infopane iframe')).every((ifr) => {
         try {
@@ -361,7 +385,7 @@
           return true;
         }
       });
-      if (leanMonaco && editor && styledInstances.has(leanMonaco) && tunedEditors.has(editor) && hasInfoviewStyle && attempts >= 3) {
+      if (leanMonaco && editor && styledInstances.has(leanMonaco) && tunedEditors.has(editor) && watchedEditors.has(editor) && hasInfoviewStyle && attempts >= 3) {
         return;
       }
       if (attempts < 60) {
@@ -544,6 +568,7 @@
     } else if (editor && !tunedEditors.has(editor)) {
       applyMonacoPerfOptions(editor);
     }
+    bindContentSync(editor);
 
     if (msg.action === 'ping') {
       reply({ ok: true });

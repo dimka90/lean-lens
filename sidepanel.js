@@ -427,7 +427,12 @@ def double (n : Nat) : Nat :=
   window.addEventListener('message', (ev) => {
     if (ev.origin !== 'https://live.lean-lang.org') return;
     const data = ev.data;
-    if (!data || data.channel !== SANDBOX_BRIDGE_CHANNEL || !data.reqId) return;
+    if (!data || data.channel !== SANDBOX_BRIDGE_CHANNEL) return;
+    if (data.type === 'contentChanged') {
+      handleSandboxContentChanged(ev.source, data);
+      return;
+    }
+    if (!data.reqId) return;
     const pending = sandboxBridgePending.get(data.reqId);
     if (!pending) return;
     clearTimeout(pending.timer);
@@ -493,12 +498,14 @@ def double (n : Nat) : Nat :=
     tab.loadSeq = (tab.loadSeq || 0) + 1;
     const seq = tab.loadSeq;
     updateSandboxStartOverlay();
+    scheduleSandboxPersist();
 
     if (!tab.iframeEl) return;
     const currentSrc = tab.iframeEl.getAttribute('src') || '';
     if (!currentSrc || currentSrc === 'about:blank') {
       tab.iframeEl.src = url;
     } else {
+      tab.contentIgnoreUntil = Date.now() + 600;
       tab.iframeEl.src = 'about:blank';
       setTimeout(() => {
         if (tab.loadSeq === seq && tab.iframeEl && tab.iframeEl.isConnected) {
@@ -514,6 +521,7 @@ def double (n : Nat) : Nat :=
       tab.code = res.code;
       tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
       updateSandboxBarMeta(tab);
+      scheduleSandboxPersist();
       return true;
     }
     loadTabIframe(tab, nextCode, { allowEmpty: true });
@@ -569,6 +577,95 @@ def double (n : Nat) : Nat :=
   }
 
   let sandboxStartEl = null;
+  let sandboxRestoring = false;
+  let sandboxPersistTimer = null;
+
+  function sandboxStateSnapshot() {
+    return {
+      tabs: state.sandbox.tabs.map((tab) => ({
+        id: tab.id,
+        kind: tab.kind,
+        name: tab.name,
+        code: tab.code || ''
+      })),
+      activeTabId: state.sandbox.activeTabId,
+      nextCustomNum: state.sandbox.nextCustomNum
+    };
+  }
+
+  function persistSandboxStateNow() {
+    saveGlobal('lsb_sandbox_state', sandboxStateSnapshot());
+  }
+
+  function scheduleSandboxPersist() {
+    if (sandboxRestoring || sandboxPersistTimer) return;
+    sandboxPersistTimer = setTimeout(() => {
+      sandboxPersistTimer = null;
+      persistSandboxStateNow();
+    }, 300);
+  }
+
+  function flushSandboxPersist() {
+    if (!sandboxPersistTimer) return;
+    clearTimeout(sandboxPersistTimer);
+    sandboxPersistTimer = null;
+    persistSandboxStateNow();
+  }
+
+  window.addEventListener('pagehide', flushSandboxPersist);
+
+  function handleSandboxContentChanged(source, data) {
+    const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === source);
+    if (!tab || typeof data.code !== 'string') return;
+    if (tab.contentIgnoreUntil && Date.now() < tab.contentIgnoreUntil) return;
+    const next = data.code.replace(/\r\n/g, '\n');
+    if (next === tab.code) return;
+    tab.code = next;
+    tab.url = window.LSB_GENUI.buildPlaygroundUrl(tab.code, state.sandbox.theme || 'dark');
+    if (tab.id === state.sandbox.activeTabId) updateSandboxBarMeta(tab);
+    scheduleSandboxPersist();
+  }
+
+  function restoreSandboxState(saved) {
+    const rawTabs = saved && Array.isArray(saved.tabs) ? saved.tabs : [];
+    const validTabs = rawTabs
+      .filter((t) => t && typeof t === 'object' && typeof t.code === 'string')
+      .slice(0, MAX_SANDBOX_TABS);
+    if (!validTabs.length) return false;
+
+    sandboxRestoring = true;
+    try {
+      for (const savedTab of validTabs) {
+        const kind = savedTab.kind === 'preview' || savedTab.kind === 'scratch' ? savedTab.kind : 'custom';
+        const name = typeof savedTab.name === 'string' && savedTab.name.trim()
+          ? savedTab.name.trim().slice(0, 60)
+          : 'Untitled.lean';
+        createSandboxTab({
+          id: typeof savedTab.id === 'string' && savedTab.id ? savedTab.id : undefined,
+          kind,
+          name,
+          code: savedTab.code,
+          deferLoad: true
+        });
+      }
+
+      const wantedId = saved && typeof saved.activeTabId === 'string' ? saved.activeTabId : null;
+      const activeTab = state.sandbox.tabs.find((t) => t.id === wantedId)
+        || state.sandbox.tabs[state.sandbox.tabs.length - 1];
+      if (activeTab) activateSandboxTab(activeTab.id);
+
+      const maxNum = state.sandbox.tabs.reduce((max, tab) => {
+        const match = /^File(\d+)\.lean$/.exec(tab.name);
+        return match ? Math.max(max, Number(match[1]) + 1) : max;
+      }, 2);
+      const savedNum = Number(saved && saved.nextCustomNum);
+      state.sandbox.nextCustomNum = Number.isFinite(savedNum) && savedNum > 2 ? Math.max(savedNum, maxNum) : maxNum;
+    } finally {
+      sandboxRestoring = false;
+    }
+
+    return true;
+  }
 
   function getSandboxStartEl() {
     if (sandboxStartEl) return sandboxStartEl;
@@ -583,7 +680,7 @@ def double (n : Nat) : Nat :=
     btn.textContent = 'Start Lean 4';
     btn.addEventListener('click', () => {
       const tab = getActiveSandboxTab();
-      if (tab) loadTabIframe(tab, tab.code || DEFAULT_SANDBOX_CODE);
+      if (tab) loadTabIframe(tab, tab.code || '', { allowEmpty: true });
     });
     sandboxStartEl.appendChild(btn);
     ui.sandboxStage.insertBefore(sandboxStartEl, ui.sandboxStage.firstChild);
@@ -597,7 +694,7 @@ def double (n : Nat) : Nat :=
     getSandboxStartEl().classList.toggle('is-hidden', !show);
   }
 
-  function createSandboxTab({ kind, name, code, deferLoad = false }) {
+  function createSandboxTab({ kind, name, code, deferLoad = false, id }) {
     const iframe = document.createElement('iframe');
     iframe.className = 'lsb-sandbox-iframe';
     iframe.title = `Lean 4 Live Sandbox — ${name}`;
@@ -605,7 +702,7 @@ def double (n : Nat) : Nat :=
     ui.sandboxStage.insertBefore(iframe, ui.coachSheet || null);
 
     const tab = {
-      id: uid('sbx'),
+      id: id || uid('sbx'),
       kind,
       name,
       code: '',
@@ -622,6 +719,7 @@ def double (n : Nat) : Nat :=
       loadTabIframe(tab, code);
     }
     renderSandboxTabsBar();
+    scheduleSandboxPersist();
     return tab;
   }
 
@@ -636,6 +734,7 @@ def double (n : Nat) : Nat :=
     renderSandboxTabsBar();
     if (activeTab) updateSandboxBarMeta(activeTab);
     updateSandboxStartOverlay();
+    scheduleSandboxPersist();
   }
 
   function closeSandboxTab(tabId) {
@@ -661,6 +760,7 @@ def double (n : Nat) : Nat :=
     } else {
       renderSandboxTabsBar();
     }
+    scheduleSandboxPersist();
     showToast(`Closed ${removed.name} (RAM freed)`);
   }
 
@@ -673,6 +773,7 @@ def double (n : Nat) : Nat :=
       if (victim) {
         victim.kind = 'preview';
         victim.name = 'Preview.lean';
+        scheduleSandboxPersist();
         return { tab: victim, created: false };
       }
     }
@@ -709,6 +810,7 @@ def double (n : Nat) : Nat :=
       tab.code = res.code;
       tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
       updateSandboxBarMeta(tab);
+      scheduleSandboxPersist();
       if (res.skipped) {
         showToast(`Already at end of ${tab.name}`);
       } else {
@@ -770,6 +872,7 @@ def double (n : Nat) : Nat :=
       if (live?.ok) {
         active.code = live.code;
         active.url = window.LSB_GENUI.buildPlaygroundUrl(live.code, state.sandbox.theme || 'dark');
+        scheduleSandboxPersist();
       }
 
       if (!forceHardReload) {
@@ -2664,7 +2767,8 @@ def double (n : Nat) : Nat :=
       'lsb_vocab',
       'lsb_completed',
       'lsb_chat_history',
-      'lsb_sandbox_theme'
+      'lsb_sandbox_theme',
+      'lsb_sandbox_state'
     ]);
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
@@ -2692,6 +2796,7 @@ def double (n : Nat) : Nat :=
     }
 
     state.sandbox.theme = data.lsb_sandbox_theme === 'light' ? 'light' : 'dark';
+    restoreSandboxState(data.lsb_sandbox_state);
 
     updateSandboxThemeBtn();
     updateTutorEmptyState();

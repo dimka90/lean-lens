@@ -609,6 +609,7 @@ test('full-extension performance optimizations are wired cleanly across all modu
   assert.ok(bridge.includes('cachedHandles'), 'Expected cached Monaco handles in sandbox-bridge.js');
   assert.ok(bridge.includes('applyMonacoPerfOptions'), 'Expected direct Monaco option tuning');
   assert.ok(bridge.includes('maxLines'), 'Expected rolling Preview.lean line cap');
+  assert.ok(bridge.includes('contentChanged'), 'Expected live editor content sync from the sandbox');
 
   const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
   assert.ok(spJs.includes('createStreamScheduler'), 'Expected coalesced streaming in sidepanel.js');
@@ -619,6 +620,9 @@ test('full-extension performance optimizations are wired cleanly across all modu
   assert.ok(spJs.includes('chatStorageKey'), 'Expected per-chat storage keys');
   assert.ok(spJs.includes('deferLoad'), 'Expected lazy sandbox iframe loading');
   assert.ok(spJs.includes('chatRenderer.finalize'), 'Expected stable final chat render');
+  assert.ok(spJs.includes('lsb_sandbox_state'), 'Expected persisted sandbox tabs and code');
+  assert.ok(spJs.includes('handleSandboxContentChanged'), 'Expected live sandbox edit sync');
+  assert.ok(spJs.includes('restoreSandboxState'), 'Expected sandbox tabs restored on boot');
 
   const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
   assert.ok(spCss.includes('contain: strict'), 'Expected strict containment on Monaco iframe stage');
