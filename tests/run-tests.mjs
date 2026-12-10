@@ -623,6 +623,7 @@ test('full-extension performance optimizations are wired cleanly across all modu
   assert.ok(spJs.includes('lsb_sandbox_state'), 'Expected persisted sandbox tabs and code');
   assert.ok(spJs.includes('handleSandboxContentChanged'), 'Expected live sandbox edit sync');
   assert.ok(spJs.includes('restoreSandboxState'), 'Expected sandbox tabs restored on boot');
+  assert.ok(spJs.includes('lsb_active_tab'), 'Expected last open panel restored on boot');
 
   const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
   assert.ok(spCss.includes('contain: strict'), 'Expected strict containment on Monaco iframe stage');

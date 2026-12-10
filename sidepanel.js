@@ -388,8 +388,11 @@ def double (n : Nat) : Nat :=
   });
 
   // ---------------- Tabs Navigation ----------------
+  const KNOWN_PANELS = new Set(['ai', 'vocab', 'notes', 'settings', 'sandbox']);
+
   function switchTab(tab) {
     state.activeTab = tab;
+    saveGlobal('lsb_active_tab', tab);
     document.querySelectorAll('.lsb-dtab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.lsb-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
     if (tab === 'sandbox') {
@@ -883,7 +886,7 @@ def double (n : Nat) : Nat :=
         }
       }
 
-      loadTabIframe(active, active.code || DEFAULT_SANDBOX_CODE, { allowEmpty: true });
+      loadTabIframe(active, active.code || '', { allowEmpty: true });
       showToast(`Reconnecting fresh Lean server in ${active.name}...`);
     });
   }
@@ -2768,7 +2771,8 @@ def double (n : Nat) : Nat :=
       'lsb_completed',
       'lsb_chat_history',
       'lsb_sandbox_theme',
-      'lsb_sandbox_state'
+      'lsb_sandbox_state',
+      'lsb_active_tab'
     ]);
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
@@ -2802,6 +2806,8 @@ def double (n : Nat) : Nat :=
     updateTutorEmptyState();
     renderChatHistoryList();
     populateSettingsForm();
+    const bootPanel = KNOWN_PANELS.has(data.lsb_active_tab) ? data.lsb_active_tab : 'ai';
+    switchTab(bootPanel);
     initDone = true;
     while (earlyCommands.length) {
       handleIncomingCommand(earlyCommands.shift());
