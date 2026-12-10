@@ -78,21 +78,30 @@ Also works out of the box with **Claude (Anthropic)** (`sk-ant-...`), **OpenAI (
 
 ```text
 lean-lens/
-├── manifest.json       # Chrome Manifest V3 configuration (including Side Panel)
-├── dark-theme.css      # Native Verso dark & sepia themes + highlight marks
-├── glossary.js         # Offline Lean 4 & FP glossary (with Rust/Go/TS analogies)
-├── genui.js            # MV3 CSP-safe GenUI block parser, markdown, and widget renderer
-├── background.js       # Streaming SSE service worker, Side Panel hub, web lookup, tab injector
-├── content.js          # Shadow DOM dock, SVG pen board, sticky notes, highlights, popover
-├── sidepanel.html      # Native Chrome Side Panel shell
-├── sidepanel.css       # Pitch-black OLED Side Panel styles + VS Code Dark+ cards
-├── sidepanel.js        # Persistent Tutor, chat history, multi-tab Lean 4 sandbox, vocab, notes, setup
-├── sandbox-bridge.js   # MAIN-world live.lean-lang.org bridge (zero-reload append & Dark Modern theme)
-├── popup.html          # Browser toolbar popup UI
-├── popup.js            # Toolbar popup controller
-├── icons/              # 16px, 48px, 128px ∀ PNG icons
+├── manifest.json
+├── README.md
+├── assets/
+│   └── icons/                         # 16/48/128 ∀ PNG icons
+├── src/
+│   ├── background/
+│   │   └── service-worker.js          # MV3 service worker: streaming, side panel hub, injection
+│   ├── content/
+│   │   ├── content-script.js          # Dock, SVG pen board, sticky notes, highlights, popover
+│   │   └── dark-theme.css             # Native Verso dark/sepia themes + highlight marks
+│   ├── sandbox/
+│   │   └── bridge.js                  # MAIN-world live.lean-lang.org bridge (zero-reload/theme)
+│   ├── sidepanel/
+│   │   ├── sidepanel.html             # Native Chrome Side Panel shell
+│   │   ├── sidepanel.css              # Side panel styles
+│   │   └── sidepanel.js               # Tutor, chat history, sandbox tabs, vocab, notes, setup
+│   ├── popup/
+│   │   ├── popup.html                 # Browser toolbar popup UI
+│   │   └── popup.js                   # Toolbar popup controller
+│   └── shared/
+│       ├── genui.js                   # CSP-safe GenUI parser, markdown, widgets
+│       └── glossary.js                 # Offline Lean 4 & FP glossary
 └── tests/
-    └── run-tests.mjs   # Zero-dependency Node unit test suite
+    └── run-tests.mjs                  # Zero-dependency Node unit tests
 ```
 
 Run tests locally:

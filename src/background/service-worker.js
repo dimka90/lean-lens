@@ -935,11 +935,11 @@ async function testConnection(overrideSettings) {
 async function injectIntoTab(tabId) {
   await chrome.scripting.insertCSS({
     target: { tabId },
-    files: ['dark-theme.css']
+    files: ['src/content/dark-theme.css']
   });
   await chrome.scripting.executeScript({
     target: { tabId },
-    files: ['glossary.js', 'genui.js', 'content.js']
+    files: ['src/shared/glossary.js', 'src/shared/genui.js', 'src/content/content-script.js']
   });
   return { ok: true };
 }

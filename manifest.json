@@ -10,7 +10,7 @@
     "sidePanel"
   ],
   "side_panel": {
-    "default_path": "sidepanel.html"
+    "default_path": "src/sidepanel/sidepanel.html"
   },
   "host_permissions": [
     "https://inference-api.openserv.ai/*",
@@ -29,21 +29,21 @@
     "http://*/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "src/background/service-worker.js"
   },
   "action": {
-    "default_popup": "popup.html",
+    "default_popup": "src/popup/popup.html",
     "default_title": "Lean Lens — Study Board & GenUI Tutor",
     "default_icon": {
-      "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
+      "16": "assets/icons/icon16.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
     }
   },
   "icons": {
-    "16": "icons/icon16.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
   },
   "content_scripts": [
     {
@@ -53,12 +53,12 @@
         "https://leanprover-community.github.io/*"
       ],
       "css": [
-        "dark-theme.css"
+        "src/content/dark-theme.css"
       ],
       "js": [
-        "glossary.js",
-        "genui.js",
-        "content.js"
+        "src/shared/glossary.js",
+        "src/shared/genui.js",
+        "src/content/content-script.js"
       ],
       "run_at": "document_idle"
     },
@@ -67,7 +67,7 @@
         "https://live.lean-lang.org/*"
       ],
       "js": [
-        "sandbox-bridge.js"
+        "src/sandbox/bridge.js"
       ],
       "all_frames": true,
       "world": "MAIN",

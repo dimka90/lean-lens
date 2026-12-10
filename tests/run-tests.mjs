@@ -6,8 +6,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 
-const glossary = require(path.join(ROOT, 'glossary.js'));
-const genui = require(path.join(ROOT, 'genui.js'));
+const glossary = require(path.join(ROOT, 'src/shared/glossary.js'));
+const genui = require(path.join(ROOT, 'src/shared/genui.js'));
 
 let passed = 0;
 function test(name, fn) {
@@ -33,18 +33,18 @@ test('manifest.json is valid MV3 and all referenced assets exist', () => {
       assert.ok(fs.existsSync(path.join(ROOT, f)), `Missing content script file: ${f}`);
     }
   }
-  const bridge = manifest.content_scripts.find((cs) => (cs.js || []).includes('sandbox-bridge.js'));
-  assert.ok(bridge, 'Expected sandbox-bridge.js content script in manifest');
+  const bridge = manifest.content_scripts.find((cs) => (cs.js || []).includes('src/sandbox/bridge.js'));
+  assert.ok(bridge, 'Expected src/sandbox/bridge.js content script in manifest');
   assert.equal(bridge.all_frames, true);
   assert.equal(bridge.world, 'MAIN');
   assert.ok(manifest.permissions.includes('sidePanel'), 'Expected sidePanel permission in manifest');
   assert.ok(manifest.host_permissions.includes('https://api.anthropic.com/*'), 'Expected Anthropic host permission');
   assert.ok(manifest.host_permissions.includes('https://generativelanguage.googleapis.com/*'), 'Expected Gemini host permission');
   assert.ok(manifest.host_permissions.includes('https://api.groq.com/*'), 'Expected Groq host permission');
-  assert.equal(manifest.side_panel?.default_path, 'sidepanel.html');
-  assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.html')));
-  assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.css')));
-  assert.ok(fs.existsSync(path.join(ROOT, 'sidepanel.js')));
+  assert.equal(manifest.side_panel?.default_path, 'src/sidepanel/sidepanel.html');
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/sidepanel/sidepanel.html')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/sidepanel/sidepanel.css')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/sidepanel/sidepanel.js')));
 });
 
 // 2. Offline Glossary tests
@@ -379,28 +379,28 @@ test('genui adds Run button only to Lean 4 code blocks and not Rust/Go/TS blocks
 });
 
 test('Simple / Deep default explanation mode is wired across Setup, Content, and Background', () => {
-  const html = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
   assert.ok(html.includes('data-depth="simple"'));
   assert.ok(html.includes('data-depth="deep"'));
 
-  for (const file of ['background.js', 'sidepanel.js', 'content.js']) {
+  for (const file of ['src/background/service-worker.js', 'src/sidepanel/sidepanel.js', 'src/content/content-script.js']) {
     const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
     assert.ok(src.includes("explainDepth: 'simple'"), `Expected explainDepth default in ${file}`);
   }
 });
 
 test('Power Off / Pause and Resume controls are wired across Popup, Content, Side Panel, and Theme CSS', () => {
-  const popupHtml = fs.readFileSync(path.join(ROOT, 'popup.html'), 'utf8');
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'src/popup/popup.html'), 'utf8');
   assert.ok(popupHtml.includes('id="powerSwitch"'));
   assert.ok(popupHtml.includes('id="resumeBtn"'));
-  const popupJs = fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'src/popup/popup.js'), 'utf8');
   assert.ok(popupJs.includes('lsb_paused'));
-  const contentJs = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
   assert.ok(contentJs.includes('applyPausedState'));
   assert.ok(contentJs.includes('lsb-dock-power'));
-  const sidepanelJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  const sidepanelJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
   assert.ok(sidepanelJs.includes('changes.lsb_paused'));
-  const darkCss = fs.readFileSync(path.join(ROOT, 'dark-theme.css'), 'utf8');
+  const darkCss = fs.readFileSync(path.join(ROOT, 'src/content/dark-theme.css'), 'utf8');
   assert.ok(darkCss.includes('html[data-lsb-paused="1"]'));
 });
 
@@ -446,16 +446,16 @@ test('genui expands VS Code-style Lean 4 backslash abbreviations at cursor', () 
 });
 
 test('v2 features (Sandbox Coach, Rosetta Stone, Mastery Map) are wired cleanly', () => {
-  const bridge = fs.readFileSync(path.join(ROOT, 'sandbox-bridge.js'), 'utf8');
+  const bridge = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
   assert.ok(bridge.includes("msg.action === 'inspect'"));
   assert.ok(bridge.includes('readInfoviewText'));
 
-  const spHtml = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
+  const spHtml = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
   assert.ok(spHtml.includes('lsb-rosetta-panel'));
   assert.ok(spHtml.includes('lsb-sandbox-coach'));
   assert.ok(spHtml.includes('data-notes-view="mastery"'));
 
-  const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
   assert.ok(spJs.includes('runSandboxCoach'));
   assert.ok(spJs.includes('renderMasteryMap'));
   assert.ok(spJs.includes('setupDrawerLeanSymbols'));
@@ -605,15 +605,15 @@ test('genui.createStreamingRenderer reuses stable chunks and rebuilds only the t
 });
 
 test('full-extension performance optimizations are wired cleanly across all modules', () => {
-  const bridge = fs.readFileSync(path.join(ROOT, 'sandbox-bridge.js'), 'utf8');
-  assert.ok(bridge.includes('cachedHandles'), 'Expected cached Monaco handles in sandbox-bridge.js');
+  const bridge = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
+  assert.ok(bridge.includes('cachedHandles'), 'Expected cached Monaco handles in src/sandbox/bridge.js');
   assert.ok(bridge.includes('applyMonacoPerfOptions'), 'Expected direct Monaco option tuning');
   assert.ok(bridge.includes('maxLines'), 'Expected rolling Preview.lean line cap');
   assert.ok(bridge.includes('contentChanged'), 'Expected live editor content sync from the sandbox');
 
-  const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
-  assert.ok(spJs.includes('createStreamScheduler'), 'Expected coalesced streaming in sidepanel.js');
-  assert.ok(spJs.includes('createStreamingRenderer'), 'Expected incremental streaming renderer in sidepanel.js');
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('createStreamScheduler'), 'Expected coalesced streaming in src/sidepanel/sidepanel.js');
+  assert.ok(spJs.includes('createStreamingRenderer'), 'Expected incremental streaming renderer in src/sidepanel/sidepanel.js');
   assert.ok(spJs.includes('scheduleVocabRender'), 'Expected debounced vocab search');
   assert.ok(spJs.includes('scheduleMasteryRender'), 'Expected debounced mastery sync');
   assert.ok(spJs.includes('readMasterySnapshot'), 'Expected scoped mastery storage snapshot');
@@ -625,12 +625,12 @@ test('full-extension performance optimizations are wired cleanly across all modu
   assert.ok(spJs.includes('restoreSandboxState'), 'Expected sandbox tabs restored on boot');
   assert.ok(spJs.includes('lsb_active_tab'), 'Expected last open panel restored on boot');
 
-  const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
+  const spCss = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.css'), 'utf8');
   assert.ok(spCss.includes('contain: strict'), 'Expected strict containment on Monaco iframe stage');
   assert.ok(spCss.includes('content-visibility: auto'), 'Expected content-visibility on deck/note cards');
   assert.ok(!spCss.includes('backdrop-filter: blur(12px)'), 'Expected GPU blur removed from settings footer');
 
-  const contentJs = fs.readFileSync(path.join(ROOT, 'content.js'), 'utf8');
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
   assert.ok(contentJs.includes('createStreamScheduler'), 'Expected coalesced streaming in popover');
   assert.ok(contentJs.includes('createStreamingRenderer'), 'Expected incremental streaming renderer in popover');
   assert.ok(contentJs.includes('streamRenderer.finalize'), 'Expected stable final popover render');
@@ -639,38 +639,38 @@ test('full-extension performance optimizations are wired cleanly across all modu
   assert.ok(contentJs.includes('updateStrokeElementInPlace'), 'Expected in-place SVG stroke updates');
   assert.ok(contentJs.includes('EXCERPT_CACHE_TTL_MS'), 'Expected memoized page excerpt cache');
 
-  const darkCss = fs.readFileSync(path.join(ROOT, 'dark-theme.css'), 'utf8');
+  const darkCss = fs.readFileSync(path.join(ROOT, 'src/content/dark-theme.css'), 'utf8');
   assert.ok(darkCss.includes('transform: scaleX(0)'), 'Expected GPU scaleX progress bar');
 
-  const bgJs = fs.readFileSync(path.join(ROOT, 'background.js'), 'utf8');
+  const bgJs = fs.readFileSync(path.join(ROOT, 'src/background/service-worker.js'), 'utf8');
   assert.ok(bgJs.includes('cachedSettings'), 'Expected cached settings in service worker');
   assert.ok(bgJs.includes('MAX_HISTORY_MESSAGES'), 'Expected capped outbound chat context');
   assert.ok(bgJs.includes('WEB_LOOKUP_CACHE'), 'Expected web lookup LRU cache');
   assert.ok(bgJs.includes('flushChunkDelta'), 'Expected chunk-batched SSE IPC flushing');
 
-  const glossJs = fs.readFileSync(path.join(ROOT, 'glossary.js'), 'utf8');
+  const glossJs = fs.readFileSync(path.join(ROOT, 'src/shared/glossary.js'), 'utf8');
   assert.ok(glossJs.includes('MULTI_WORD_ENTRIES'), 'Expected pre-indexed multi-word glossary table');
 
-  const popJs = fs.readFileSync(path.join(ROOT, 'popup.js'), 'utf8');
-  assert.ok(popJs.includes('Promise.all'), 'Expected parallel startup queries in popup.js');
+  const popJs = fs.readFileSync(path.join(ROOT, 'src/popup/popup.js'), 'utf8');
+  assert.ok(popJs.includes('Promise.all'), 'Expected parallel startup queries in src/popup/popup.js');
 });
 
 test('sandbox eliminates duplicate scrollbars and overlays resizable collapsible Coach sheet', () => {
-  const bridge = fs.readFileSync(path.join(ROOT, 'sandbox-bridge.js'), 'utf8');
-  assert.ok(bridge.includes('html, body, #root, .app'), 'Expected outer viewport overflow lock in sandbox-bridge.js');
+  const bridge = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
+  assert.ok(bridge.includes('html, body, #root, .app'), 'Expected outer viewport overflow lock in src/sandbox/bridge.js');
   assert.ok(bridge.includes('.infoview:has(> iframe)'), 'Expected duplicate infoview scrollbar removal');
   assert.ok(bridge.includes('polishInfoviewIframe'), 'Expected inner infoview dark scrollbar polish');
   assert.ok(bridge.includes('bindEditorResizeLayout'), 'Expected ResizeObserver Monaco layout sync');
 
-  const spHtml = fs.readFileSync(path.join(ROOT, 'sidepanel.html'), 'utf8');
+  const spHtml = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
   assert.ok(spHtml.includes('lsb-coach-resizer'), 'Expected draggable Coach sheet resize grip');
   assert.ok(spHtml.includes('lsb-coach-toggle'), 'Expected minimize/expand Coach sheet toggle');
 
-  const spCss = fs.readFileSync(path.join(ROOT, 'sidepanel.css'), 'utf8');
+  const spCss = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.css'), 'utf8');
   assert.ok(spCss.includes('position: absolute; left: 0; right: 0; bottom: 0; z-index: 20'), 'Expected overlay Coach sheet inside sandbox stage');
   assert.ok(spCss.includes('overscroll-behavior: contain'), 'Expected isolated Coach sheet scroll');
 
-  const spJs = fs.readFileSync(path.join(ROOT, 'sidepanel.js'), 'utf8');
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
   assert.ok(spJs.includes('setCoachCollapsed'), 'Expected collapsible Coach sheet handler');
   assert.ok(spJs.includes('is-resizing-coach'), 'Expected iframe pointer-events guard during Coach drag resize');
   assert.ok(spJs.includes('forceHardReload'), 'Expected hard iframe reconnect fallback on dead Lean server');
