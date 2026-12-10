@@ -616,6 +616,9 @@ def double (n : Nat) : Nat :=
   }
 
   window.addEventListener('pagehide', flushSandboxPersist);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') flushSandboxPersist();
+  });
 
   function handleSandboxContentChanged(source, data) {
     const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === source);
