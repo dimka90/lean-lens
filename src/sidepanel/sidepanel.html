@@ -87,14 +87,9 @@
         </div>
 
         <div class="lsb-ai-stage">
-          <div class="lsb-drawer-chat"></div>
+          <h2 class="lsb-empty-title">What are we working on?</h2>
 
-          <div class="lsb-drawer-starters">
-            <button type="button" class="lsb-starter-pill" data-starter="summary">Break down chapter</button>
-            <button type="button" class="lsb-starter-pill" data-starter="translate">Translate Rust / Go / TS</button>
-            <button type="button" class="lsb-starter-pill" data-starter="hints">3-step hints</button>
-            <button type="button" class="lsb-starter-pill" data-starter="compare">Compare languages</button>
-          </div>
+          <div class="lsb-drawer-chat"></div>
 
           <form class="lsb-drawer-form">
             <div class="lsb-composer-wrap">
@@ -115,6 +110,25 @@
               </div>
             </div>
           </form>
+
+          <div class="lsb-drawer-starters">
+            <button type="button" class="lsb-starter-pill" data-starter="summary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              <span>Break down this chapter</span>
+            </button>
+            <button type="button" class="lsb-starter-pill" data-starter="translate">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              <span>Translate Rust / Go / TS to Lean 4</span>
+            </button>
+            <button type="button" class="lsb-starter-pill" data-starter="hints">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>Guide me with 3-step hints</span>
+            </button>
+            <button type="button" class="lsb-starter-pill" data-starter="compare">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Compare with Rust, Go &amp; TypeScript</span>
+            </button>
+          </div>
         </div>
       </section>
 
