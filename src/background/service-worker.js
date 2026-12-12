@@ -25,6 +25,30 @@ function isAnthropicProvider(settings) {
   );
 }
 
+function isLocalhostHost(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1';
+}
+
+function validateEndpointUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch (_) {
+    return { ok: false, message: 'Invalid API endpoint URL. Use https://... (or http://localhost for local models).' };
+  }
+  if (parsed.protocol === 'https:') {
+    return { ok: true, url: parsed.toString(), isLocal: isLocalhostHost(parsed.hostname) };
+  }
+  if (parsed.protocol === 'http:' && isLocalhostHost(parsed.hostname)) {
+    return { ok: true, url: parsed.toString(), isLocal: true };
+  }
+  return {
+    ok: false,
+    message: 'Remote API endpoints must use HTTPS. Plain HTTP is only allowed for localhost / 127.0.0.1.'
+  };
+}
+
 function normalizeChatUrl(baseUrl) {
   const trimmed = String(baseUrl || '').trim().replace(/\/+$/, '');
   if (!trimmed) return 'https://inference-api.openserv.ai/v1/chat/completions';
@@ -67,7 +91,7 @@ function buildSystemPrompt(settings, pageContext) {
   const isDeepRequest =
     pageContext?.depth === 'deep' ||
     (pageContext?.depth !== 'simple' && defaultDeep);
-  const rawSelected = String(pageContext?.selectedText || '').trim();
+  const rawSelected = String(pageContext?.selectedText || '').trim().slice(0, 4000);
   const isBigSelection =
     rawSelected.length >= 240 ||
     /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(rawSelected);
@@ -344,12 +368,16 @@ ${[title, url, selected, surrounding].filter(Boolean).join('\n')}`;
 }
 
 const MAX_HISTORY_MESSAGES = 24;
+const MAX_SINGLE_MESSAGE_CHARS = 16000;
 let cachedSettings = null;
 
 function trimMessagesForApi(rawMessages, maxCount = MAX_HISTORY_MESSAGES) {
   const arr = Array.isArray(rawMessages) ? rawMessages : [];
-  if (arr.length <= maxCount) return arr;
-  return arr.slice(-maxCount);
+  const sliced = arr.length <= maxCount ? arr : arr.slice(-maxCount);
+  return sliced.map((m) => ({
+    role: m?.role === 'assistant' ? 'assistant' : 'user',
+    content: String(m?.content || '').slice(0, MAX_SINGLE_MESSAGE_CHARS)
+  }));
 }
 
 async function getSettings() {
@@ -480,6 +508,14 @@ chrome.runtime.onConnect.addListener((port) => {
           body.temperature = 0.35;
         }
       }
+
+      const endpointCheck = validateEndpointUrl(endpoint);
+      if (!endpointCheck.ok) {
+        clearTimeout(connectTimer);
+        port.postMessage({ type: 'error', message: endpointCheck.message });
+        return;
+      }
+      endpoint = endpointCheck.url;
 
       let resp = await fetch(endpoint, {
         method: 'POST',
@@ -765,10 +801,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         windowId: sender.tab.windowId
       };
       const syncMsg = { type: 'LSB_PAGE_SYNC', page: activePageState };
+      let delivered = false;
       for (const port of sidePanelPorts) {
-        try { port.postMessage(syncMsg); } catch (_) { sidePanelPorts.delete(port); }
+        try {
+          port.postMessage(syncMsg);
+          delivered = true;
+        } catch (_) {
+          sidePanelPorts.delete(port);
+        }
       }
-      chrome.runtime.sendMessage(syncMsg).catch(() => {});
+      if (!delivered) {
+        chrome.runtime.sendMessage(syncMsg).catch(() => {});
+      }
     }
     sendResponse({ ok: true });
     return;
@@ -933,7 +977,9 @@ async function testConnection(overrideSettings) {
   const useAnthropic = isAnthropicProvider(settings);
 
   if (useAnthropic) {
-    const endpoint = normalizeAnthropicUrl(settings.baseUrl);
+    const endpointCheck = validateEndpointUrl(normalizeAnthropicUrl(settings.baseUrl));
+    if (!endpointCheck.ok) return { ok: false, message: endpointCheck.message };
+    const endpoint = endpointCheck.url;
     const model = settings.model || 'claude-sonnet-4-6';
     const resp = await fetchWithTimeout(
       endpoint,
@@ -971,7 +1017,9 @@ async function testConnection(overrideSettings) {
     return { ok: true, message: `Connected (${model}) — reply: "${reply.slice(0, 40)}"` };
   }
 
-  const endpoint = normalizeChatUrl(settings.baseUrl);
+  const endpointCheck = validateEndpointUrl(normalizeChatUrl(settings.baseUrl));
+  if (!endpointCheck.ok) return { ok: false, message: endpointCheck.message };
+  const endpoint = endpointCheck.url;
   const headers = { 'Content-Type': 'application/json' };
   if (settings.apiKey) headers['Authorization'] = `Bearer ${settings.apiKey.trim()}`;
 

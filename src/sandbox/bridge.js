@@ -9,12 +9,29 @@
 (function () {
   'use strict';
 
-  // Only run when embedded inside an iframe (never touch standalone live.lean-lang.org tabs)
+  // Only run when embedded inside a Chrome extension iframe (never touch standalone tabs or third-party embeds)
   if (!window.parent || window.parent === window) return;
+  const initialParentOrigin = (() => {
+    try {
+      const ao = window.location?.ancestorOrigins;
+      if (ao && ao.length > 0) return String(ao[0] || '');
+    } catch (_) {}
+    return '';
+  })();
+  if (initialParentOrigin && !/^chrome-extension:\/\//.test(initialParentOrigin)) return;
   if (window.__LSB_SANDBOX_BRIDGE__) return;
   window.__LSB_SANDBOX_BRIDGE__ = true;
 
   const CHANNEL = 'lean-lens-sandbox';
+  let verifiedParentOrigin = /^chrome-extension:\/\//.test(initialParentOrigin) ? initialParentOrigin : '';
+
+  function postToParent(payload) {
+    if (!verifiedParentOrigin) return;
+    try {
+      window.parent.postMessage({ channel: CHANNEL, ...payload }, verifiedParentOrigin);
+    } catch (_) {}
+  }
+
   const styledInstances = new WeakSet();
   const tunedEditors = new WeakSet();
   const watchedEditors = new WeakSet();
@@ -30,12 +47,11 @@
       try {
         const model = editor.getModel();
         if (!model) return;
-        window.parent.postMessage({
-          channel: CHANNEL,
+        postToParent({
           type: 'contentChanged',
           code: model.getValue(),
           lineCount: model.getLineCount()
-        }, '*');
+        });
       } catch (_) {}
     };
     editor.onDidChangeModelContent(() => {
@@ -49,9 +65,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flushIfPending();
     });
-    try {
-      window.parent.postMessage({ channel: CHANNEL, type: 'bridgeReady' }, '*');
-    } catch (_) {}
+    postToParent({ type: 'bridgeReady' });
   }
   let cachedHandles = { editor: null, leanMonaco: null };
   let desiredMode = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
@@ -718,13 +732,14 @@
 
   window.addEventListener('message', (ev) => {
     if (ev.source !== window.parent) return;
+    if (!/^chrome-extension:\/\//.test(ev.origin || '')) return;
+    if (verifiedParentOrigin && ev.origin !== verifiedParentOrigin) return;
+    verifiedParentOrigin = ev.origin;
     const msg = ev.data;
     if (!msg || msg.channel !== CHANNEL) return;
 
     const reply = (payload) => {
-      try {
-        window.parent.postMessage({ channel: CHANNEL, reqId: msg.reqId, ...payload }, '*');
-      } catch (_) {}
+      postToParent({ reqId: msg.reqId, ...payload });
     };
 
     const { editor, leanMonaco } = findLeanHandles();

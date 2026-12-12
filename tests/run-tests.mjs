@@ -905,4 +905,32 @@ test('auto-fix anti-cheat guard rejects deleted commands/declarations and new so
   assert.ok(spJs.includes('NEVER delete, drop, or comment out'), 'Expected explicit anti-deletion rule in Fix prompt');
 });
 
+test('pre-store security, postMessage origin lock, URL validation, and performance hardening', () => {
+  const bridge = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
+  assert.ok(bridge.includes('ancestorOrigins'), 'Expected ancestorOrigins check in bridge.js');
+  assert.ok(bridge.includes('/^chrome-extension:\\/\\//.test(ev.origin'), 'Expected strict chrome-extension:// origin check in bridge.js');
+  assert.ok(!bridge.includes(", '*')"), 'Expected zero wildcard postMessage targetOrigin in bridge.js');
+
+  const sw = fs.readFileSync(path.join(ROOT, 'src/background/service-worker.js'), 'utf8');
+  assert.ok(sw.includes('function validateEndpointUrl'), 'Expected HTTPS/localhost endpoint URL validation in service-worker.js');
+  assert.ok(sw.includes('MAX_SINGLE_MESSAGE_CHARS'), 'Expected per-message payload size cap in service-worker.js');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('function safeHttpUrl'), 'Expected safeHttpUrl sanitizer for stored links in sidepanel.js');
+  assert.ok(spJs.includes('noopener noreferrer'), 'Expected rel="noopener noreferrer" on external links in sidepanel.js');
+  assert.ok(spJs.includes('bgReconnectDelay'), 'Expected exponential backoff on port reconnect in sidepanel.js');
+  assert.ok(spJs.includes('if (sender?.id && sender.id !== chrome.runtime.id) return;'), 'Expected runtime sender check in sidepanel.js');
+
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
+  assert.ok(contentJs.includes('function escapeAttrValue'), 'Expected CSS attribute escaping for highlight IDs');
+  assert.ok(contentJs.includes('dockResizeRaf'), 'Expected rAF throttling on window resize dock clamping');
+  assert.ok(!contentJs.includes('PROVIDER_PRESETS'), 'Expected dead PROVIDER_PRESETS removed from content-script.js');
+  assert.ok(contentJs.includes('if (sender?.id && sender.id !== chrome.runtime.id) return;'), 'Expected runtime sender check in content-script.js');
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const warMatches = (manifest.web_accessible_resources || []).flatMap((e) => e.matches || []);
+  assert.ok(!warMatches.includes('<all_urls>'), 'Expected tighter http/https web_accessible_resources matches instead of <all_urls>');
+  assert.ok(warMatches.includes('https://*/*') && warMatches.includes('http://*/*'));
+});
+
 console.log(`\nAll ${passed} tests passed!`);

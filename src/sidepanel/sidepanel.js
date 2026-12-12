@@ -263,6 +263,14 @@ def double (n : Nat) : Nat :=
     return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
   }
 
+  function safeHttpUrl(raw) {
+    try {
+      const u = new URL(String(raw || '').trim());
+      if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+    } catch (_) {}
+    return '';
+  }
+
   function copyToClipboard(text) {
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(text).catch(() => {});
@@ -380,20 +388,32 @@ def double (n : Nat) : Nat :=
     }
   }
 
+  let bgReconnectDelay = 400;
   function connectBackgroundPort() {
+    if (!chrome.runtime?.id) return;
     try {
       bgPort = chrome.runtime.connect({ name: 'lsb-sidepanel' });
-      bgPort.onMessage.addListener(handleIncomingCommand);
+      bgPort.onMessage.addListener((msg) => {
+        bgReconnectDelay = 400;
+        handleIncomingCommand(msg);
+      });
       bgPort.onDisconnect.addListener(() => {
         bgPort = null;
-        setTimeout(connectBackgroundPort, 400);
+        if (!chrome.runtime?.id) return;
+        const delay = bgReconnectDelay;
+        bgReconnectDelay = Math.min(bgReconnectDelay * 2, 5000);
+        setTimeout(connectBackgroundPort, delay);
       });
     } catch (_) {
-      setTimeout(connectBackgroundPort, 800);
+      if (!chrome.runtime?.id) return;
+      const delay = bgReconnectDelay;
+      bgReconnectDelay = Math.min(bgReconnectDelay * 2, 5000);
+      setTimeout(connectBackgroundPort, delay);
     }
   }
 
-  chrome.runtime.onMessage.addListener((msg) => {
+  chrome.runtime.onMessage.addListener((msg, sender) => {
+    if (sender?.id && sender.id !== chrome.runtime.id) return;
     if (msg?.type === 'LSB_PANEL_CMD' || msg?.type === 'LSB_PAGE_SYNC') {
       handleIncomingCommand(msg);
     }
@@ -519,7 +539,7 @@ def double (n : Nat) : Nat :=
   function updateSandboxBarMeta(tab) {
     if (!tab) return;
     if (ui.sandboxExtLink) {
-      ui.sandboxExtLink.href = tab.url || 'https://live.lean-lang.org/?theme=dark&wordWrap=true';
+      ui.sandboxExtLink.href = safeHttpUrl(tab.url) || 'https://live.lean-lang.org/?theme=dark&wordWrap=true';
     }
     if (ui.sandboxStatus) {
       const trimmed = (tab.code || '').trim();
@@ -2510,13 +2530,14 @@ def double (n : Nat) : Nat :=
       const foot = document.createElement('div');
       foot.className = 'lsb-card-foot';
 
-      if (v.pageUrl) {
+      const safeVocabUrl = safeHttpUrl(v.pageUrl);
+      if (safeVocabUrl) {
         const link = document.createElement('a');
         link.className = 'lsb-item-link';
-        link.href = v.pageUrl;
+        link.href = safeVocabUrl;
         link.target = '_blank';
-        link.rel = 'noopener';
-        link.innerHTML = `<span>${window.LSB_GENUI.escapeHtml(v.pageTitle || v.pageUrl)}</span>${ICONS.arrowUpRight}`;
+        link.rel = 'noopener noreferrer';
+        link.innerHTML = `<span>${window.LSB_GENUI.escapeHtml(v.pageTitle || safeVocabUrl)}</span>${ICONS.arrowUpRight}`;
         foot.appendChild(link);
       } else {
         foot.appendChild(document.createElement('span'));
@@ -2893,13 +2914,18 @@ def double (n : Nat) : Nat :=
         chTag.className = 'lsb-note-badge badge-blue';
         chTag.innerHTML = `<span class="lsb-note-dot" aria-hidden="true"></span><span>${window.LSB_GENUI.escapeHtml(item.chapterTitle.slice(0, 32))}</span>`;
 
-        const openLink = document.createElement('a');
-        openLink.className = 'lsb-item-link';
-        openLink.href = item.url;
-        openLink.target = '_blank';
-        openLink.rel = 'noopener';
-        openLink.innerHTML = `<span>Open</span>${ICONS.arrowUpRight}`;
-        head.append(chTag, openLink);
+        const safeItemUrl = safeHttpUrl(item.url);
+        if (safeItemUrl) {
+          const openLink = document.createElement('a');
+          openLink.className = 'lsb-item-link';
+          openLink.href = safeItemUrl;
+          openLink.target = '_blank';
+          openLink.rel = 'noopener noreferrer';
+          openLink.innerHTML = `<span>Open</span>${ICONS.arrowUpRight}`;
+          head.append(chTag, openLink);
+        } else {
+          head.append(chTag);
+        }
 
         const body = document.createElement('div');
         body.className = 'lsb-note-quote is-clamped';
@@ -2943,11 +2969,14 @@ def double (n : Nat) : Nat :=
       frag.appendChild(chHeader);
 
       for (const ch of chapters) {
-        const row = document.createElement('a');
+        const safeChUrl = safeHttpUrl(ch.url);
+        const row = document.createElement(safeChUrl ? 'a' : 'div');
         row.className = 'lsb-chapter-row';
-        row.href = ch.url;
-        row.target = '_blank';
-        row.rel = 'noopener';
+        if (safeChUrl) {
+          row.href = safeChUrl;
+          row.target = '_blank';
+          row.rel = 'noopener noreferrer';
+        }
 
         const top = document.createElement('div');
         top.className = 'lsb-chapter-row-top';
