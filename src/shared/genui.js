@@ -1849,7 +1849,7 @@
 
     if (!errors.length && infoview) {
       const errMatch = infoview.match(
-        /(?:^|\n)([^\n]*\b(?:error:|type mismatch|application type mismatch|unknown identifier|unknown constant|failed to synthesize|unsolved goals|expected token|tactic '[^']+' failed|invalid field|function expected)[^\n]*(?:\n[^\n]{1,140})?)/i
+        /(?:^|\n)([^\n]*\b(?:error:|unexpected token|unexpected end of input|expected command|expected token|expected '|type mismatch|application type mismatch|unknown identifier|unknown constant|unknown tactic|unknown namespace|failed to synthesize|unsolved goals|tactic '[^']+' failed|invalid field|invalid syntax|invalid dotted identifier|function expected|cannot be applied|missing cases|redundant alternative|don't know how to synthesize)[^\n]*(?:\n[^\n]{1,140})?)/i
       );
       if (errMatch) {
         errors.push(errMatch[1].trim());

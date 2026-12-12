@@ -787,6 +787,17 @@ test('genui extracts Lean 4 goal states, compiler diagnostics, and Before/After 
   assert.equal(errCheck.hasErrors, true);
   assert.ok(errCheck.errorSummary.includes('Line 3: type mismatch'));
 
+  const syntaxErrCheck = genui.analyzeLeanInspection({
+    diagnostics: [],
+    infoview: "All Messages (1)\nMathlibDemo.lean:10:0\nunexpected token '#'; expected command"
+  });
+  assert.equal(syntaxErrCheck.hasErrors, true);
+  assert.ok(syntaxErrCheck.errorSummary.includes("unexpected token '#'"));
+
+  const bridge = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
+  assert.ok(bridge.includes('readInfoviewDiagnostics'), 'Expected DOM diagnostic extraction from lean4-infoview iframe');
+  assert.ok(bridge.includes('squiggly-error'), 'Expected Monaco squiggly-error decoration fallback');
+
   const solvedDiff = genui.buildGoalDiff('n : Nat\n⊢ n + 0 = n', 'Goals accomplished', { diagnostics: [], infoview: 'No goals' });
   assert.equal(solvedDiff.status, 'solved');
 

@@ -577,20 +577,122 @@
     return cleaned[0].slice(0, 2600);
   }
 
+  function readInfoviewDiagnostics() {
+    const out = [];
+    const seen = new Set();
+
+    function scanDoc(doc) {
+      if (!doc) return;
+      doc.querySelectorAll('details').forEach((details) => {
+        const summary = details.querySelector(':scope > summary') || details.querySelector('summary');
+        if (!summary) return;
+        const sevEl = summary.querySelector('.error, .warning, .information, .hint');
+        if (!sevEl) return;
+
+        const cls = sevEl.classList;
+        const severity = cls.contains('error')
+          ? 'error'
+          : cls.contains('warning')
+            ? 'warning'
+            : cls.contains('information')
+              ? 'info'
+              : 'hint';
+
+        const headerText = (sevEl.textContent || summary.textContent || '').trim();
+        const locMatch = /:(\d+):(\d+)/.exec(headerText);
+        const line = locMatch ? Number(locMatch[1]) : 1;
+        const col = locMatch ? Number(locMatch[2]) : 0;
+
+        const pre = details.querySelector('pre');
+        let message = (pre?.innerText || pre?.textContent || '').trim();
+        if (!message) {
+          const clone = details.cloneNode(true);
+          clone.querySelector('summary')?.remove();
+          message = (clone.innerText || clone.textContent || '').trim();
+        }
+        message = message.replace(/\r\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        if (!message) return;
+
+        const key = `${severity}|${line}|${col}|${message}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ line, col, severity, message: message.slice(0, 600) });
+      });
+    }
+
+    scanDoc(document);
+    document.querySelectorAll('.infoview iframe, #infopane iframe, iframe').forEach((ifr) => {
+      try {
+        scanDoc(ifr.contentDocument);
+      } catch (_) {}
+    });
+
+    return out.slice(0, 16);
+  }
+
   function readDiagnostics(editor, model) {
+    const results = [];
+    const seen = new Set();
+
+    const addDiag = (d) => {
+      const key = `${d.severity}|${d.line}|${d.message}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      results.push(d);
+    };
+
+    // 1. Global Monaco markers API (when exposed)
     try {
       const monacoApi = window.monaco;
       if (monacoApi?.editor?.getModelMarkers && model?.uri) {
         const markers = monacoApi.editor.getModelMarkers({ resource: model.uri }) || [];
-        return markers.slice(0, 12).map((m) => ({
-          line: m.startLineNumber,
-          col: m.startColumn,
-          severity: m.severity >= 8 ? 'error' : m.severity >= 4 ? 'warning' : 'info',
-          message: String(m.message || '').trim()
-        }));
+        for (const m of markers.slice(0, 12)) {
+          addDiag({
+            line: m.startLineNumber,
+            col: m.startColumn,
+            severity: m.severity >= 8 ? 'error' : m.severity >= 4 ? 'warning' : 'info',
+            message: String(m.message || '').trim()
+          });
+        }
       }
     } catch (_) {}
-    return [];
+
+    // 2. Live lean4-infoview DOM diagnostics (authoritative in live.lean-lang.org ES-module bundles)
+    try {
+      for (const d of readInfoviewDiagnostics()) {
+        addDiag(d);
+      }
+    } catch (_) {}
+
+    // 3. Monaco model red-squiggle decorations fallback (even if Infoview is collapsed/paused)
+    try {
+      if (typeof model?.getAllDecorations === 'function') {
+        const decs = model.getAllDecorations() || [];
+        const coveredErrorLines = new Set(
+          results.filter((d) => d.severity === 'error').map((d) => d.line)
+        );
+        for (const dec of decs) {
+          const cls = `${dec?.options?.className || ''} ${dec?.options?.inlineClassName || ''}`;
+          if (!/squiggly-error|cdr-error/i.test(cls)) continue;
+          const line = dec?.range?.startLineNumber || 1;
+          if (coveredErrorLines.has(line)) continue;
+          coveredErrorLines.add(line);
+          const hoverVal = dec?.options?.hoverMessage;
+          const hoverMsg = Array.isArray(hoverVal)
+            ? hoverVal.map((h) => h?.value || '').filter(Boolean).join('\n')
+            : (hoverVal?.value || '');
+          const lineSrc = typeof model.getLineContent === 'function' ? model.getLineContent(line).trim() : '';
+          addDiag({
+            line,
+            col: dec?.range?.startColumn || 1,
+            severity: 'error',
+            message: hoverMsg.trim() || `Compiler error on line ${line}${lineSrc ? `: ${lineSrc}` : ''}`
+          });
+        }
+      }
+    } catch (_) {}
+
+    return results.slice(0, 16);
   }
 
   window.addEventListener('message', (ev) => {
