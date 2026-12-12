@@ -809,7 +809,7 @@ test('genui extracts Lean 4 goal states, compiler diagnostics, and Before/After 
   assert.equal(errDiff.status, 'error');
 });
 
-test('genui parses tactics widgets and wires Auto-Verify/Fix, Tactic Insert, and Solve across modules', () => {
+test('genui parses tactics widgets and wires Tactic Insert and Solve across modules', () => {
   const sample = '```tactics\n{"title":"Next","goal":"⊢ n + 0 = n","suggestions":[{"tactic":"rfl","why":"Closes definitional equality"}]}\n```';
   const segs = genui.parseSegments(sample);
   assert.equal(segs.length, 1);
@@ -823,11 +823,9 @@ test('genui parses tactics widgets and wires Auto-Verify/Fix, Tactic Insert, and
   assert.ok(bridge.includes("msg.action === 'focusSorry'"), 'Expected focusSorry bridge command');
 
   const spHtml = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
-  assert.ok(spHtml.includes('lsb-coach-fix'), 'Expected Fix button in Coach bar');
+  assert.ok(!spHtml.includes('lsb-coach-fix'), 'Expected Fix button removed from Coach bar');
 
   const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
-  assert.ok(spJs.includes('autoFixSandboxCode'), 'Expected Compiler-in-the-Loop autoFixSandboxCode');
-  assert.ok(spJs.includes('verifyAfterTranslate'), 'Expected automatic verification after Lean 4 translation');
   assert.ok(spJs.includes('insertTacticIntoSandbox'), 'Expected one-click tactic insert + goal diff');
   assert.ok(spJs.includes('solveExerciseInSandbox'), 'Expected sorry exercise loader');
 
@@ -872,37 +870,6 @@ test('bundled Inter & JetBrains Mono fonts and Matte Studio Monochrome surfaces 
   assert.ok(contentJs.includes('ensureBundledFonts'), 'Expected ensureBundledFonts() in content-script.js for Shadow DOM typography');
   assert.ok(!contentJs.includes('linear-gradient(180deg, #3b82f6'), 'Expected no glossy blue gradient buttons in content-script.js');
   assert.ok(!contentJs.includes('lsb-dock-run'), 'Expected redundant Run button removed from floating dock');
-});
-
-test('auto-fix anti-cheat guard rejects deleted commands/declarations and new sorry, accepts in-place typo fixes', () => {
-  const broken = 'def main : IO Unit := IO.println "Hello, world!"\n\n#eva main';
-
-  const deleted = 'def main : IO Unit := IO.println "Hello, world!"';
-  const rDel = genui.checkFixPreservesIntent(broken, deleted);
-  assert.equal(rDel.ok, false);
-  assert.ok(rDel.reason.includes('#eva main'));
-
-  const commented = 'def main : IO Unit := IO.println "Hello, world!"\n\n-- #eva main';
-  const rCom = genui.checkFixPreservesIntent(broken, commented);
-  assert.equal(rCom.ok, false);
-
-  const repaired = 'def main : IO Unit := IO.println "Hello, world!"\n\n#eval main';
-  const rOk = genui.checkFixPreservesIntent(broken, repaired);
-  assert.equal(rOk.ok, true);
-
-  const theoremBroken = 'theorem foo (n : Nat) : n + 0 = n := by\n  intro x';
-  const theoremSorryCheat = 'theorem foo (n : Nat) : n + 0 = n := by\n  sorry';
-  assert.equal(genui.checkFixPreservesIntent(theoremBroken, theoremSorryCheat).ok, false);
-
-  const theoremDeleted = '-- removed';
-  assert.equal(genui.checkFixPreservesIntent(theoremBroken, theoremDeleted).ok, false);
-
-  const theoremFixed = 'theorem foo (n : Nat) : n + 0 = n := by\n  rfl';
-  assert.equal(genui.checkFixPreservesIntent(theoremBroken, theoremFixed).ok, true);
-
-  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
-  assert.ok(spJs.includes('checkFixPreservesIntent'), 'Expected anti-cheat guard wired into autoFixSandboxCode');
-  assert.ok(spJs.includes('NEVER delete, drop, or comment out'), 'Expected explicit anti-deletion rule in Fix prompt');
 });
 
 test('pre-store security, postMessage origin lock, URL validation, and performance hardening', () => {
