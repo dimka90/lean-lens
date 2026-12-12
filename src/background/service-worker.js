@@ -357,11 +357,32 @@ if (chrome.storage?.onChanged) {
   });
 }
 
+function isExtensionPageSender(sender) {
+  const url = sender?.url || '';
+  if (sender?.id && sender.id !== chrome.runtime.id) return false;
+  return Boolean(url && url.startsWith(chrome.runtime.getURL('')));
+}
+
+function isTrustedSender(sender) {
+  const url = sender?.url || '';
+  if (sender?.id && sender.id !== chrome.runtime.id) return false;
+  if (!url) return false;
+  return isExtensionPageSender(sender) || /^https?:\/\//i.test(url);
+}
+
+function isInjectableTabUrl(url) {
+  return /^https?:\/\//i.test(String(url || ''));
+}
+
 // ==========================================================================
 // 1. Streaming AI Chat via chrome.runtime.connect Port
 // ==========================================================================
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'lsb-ai-stream') return;
+  if (!isTrustedSender(port.sender)) {
+    try { port.disconnect(); } catch (_) {}
+    return;
+  }
 
   let controller = null;
 
@@ -654,6 +675,10 @@ function deliverToSidePanel(cmd) {
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'lsb-sidepanel') return;
+  if (!isExtensionPageSender(port.sender)) {
+    try { port.disconnect(); } catch (_) {}
+    return;
+  }
   sidePanelPorts.add(port);
 
   if (activePageState) {
@@ -688,6 +713,11 @@ if (chrome.tabs?.onActivated) {
 // 3. One-Shot Messages: Side Panel, Page Sync, Lookup, Test, Inject
 // ==========================================================================
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!isTrustedSender(sender)) {
+    sendResponse?.({ ok: false, message: 'Untrusted sender.' });
+    return;
+  }
+
   if (msg.type === 'LSB_OPEN_SIDEPANEL') {
     const windowId = msg.windowId || sender.tab?.windowId;
     // CRITICAL: Must call chrome.sidePanel.open() synchronously before any async work
@@ -731,13 +761,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'LSB_GET_ACTIVE_PAGE') {
+    if (!isExtensionPageSender(sender)) {
+      sendResponse({ ok: false, message: 'Extension page required.' });
+      return;
+    }
     sendResponse({ ok: true, page: activePageState });
     return;
   }
 
   if (msg.type === 'LSB_TO_PAGE') {
-    const targetTabId = msg.tabId || activePageState?.tabId;
-    if (!targetTabId) {
+    if (!isExtensionPageSender(sender)) {
+      sendResponse({ ok: false, message: 'Extension page required.' });
+      return;
+    }
+    const targetTabId = Number(msg.tabId || activePageState?.tabId);
+    if (!Number.isInteger(targetTabId)) {
       sendResponse({ ok: false, message: 'No active study page connected.' });
       return;
     }
@@ -755,6 +793,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'TEST_AI_CONNECTION') {
+    if (!isExtensionPageSender(sender)) {
+      sendResponse({ ok: false, message: 'Extension page required.' });
+      return;
+    }
     testConnection(msg.settings)
       .then((res) => sendResponse(res))
       .catch((err) => sendResponse({ ok: false, message: err?.message || String(err) }));
@@ -762,10 +804,29 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 
   if (msg.type === 'INJECT_TAB') {
-    chrome.storage.local.set({ lsb_paused: false }).catch(() => {});
-    injectIntoTab(msg.tabId)
-      .then((res) => sendResponse(res))
-      .catch((err) => sendResponse({ ok: false, message: err?.message || String(err) }));
+    if (!isExtensionPageSender(sender)) {
+      sendResponse({ ok: false, message: 'Extension page required.' });
+      return;
+    }
+    const tabId = Number(msg.tabId);
+    if (!Number.isInteger(tabId)) {
+      sendResponse({ ok: false, message: 'Invalid tab id.' });
+      return;
+    }
+    chrome.tabs.get(tabId, (tab) => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ ok: false, message: chrome.runtime.lastError.message || 'Tab not found.' });
+        return;
+      }
+      if (!isInjectableTabUrl(tab?.pendingUrl || tab?.url)) {
+        sendResponse({ ok: false, message: 'Lean Lens can only be enabled on http/https pages.' });
+        return;
+      }
+      chrome.storage.local.set({ lsb_paused: false }).catch(() => {});
+      injectIntoTab(tabId)
+        .then((res) => sendResponse(res))
+        .catch((err) => sendResponse({ ok: false, message: err?.message || String(err) }));
+    });
     return true;
   }
 });

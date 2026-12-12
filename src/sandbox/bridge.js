@@ -19,25 +19,35 @@
   const tunedEditors = new WeakSet();
   const watchedEditors = new WeakSet();
 
-  // Push live editor edits up to the Side Panel (debounced) so work survives panel / extension reloads
+  // Push live editor edits up to the Side Panel (debounced, with flush on hide/unload)
   function bindContentSync(editor) {
     if (!editor || watchedEditors.has(editor) || typeof editor.onDidChangeModelContent !== 'function') return;
     watchedEditors.add(editor);
     let timer = null;
+    const emitNow = () => {
+      clearTimeout(timer);
+      timer = null;
+      try {
+        const model = editor.getModel();
+        if (!model) return;
+        window.parent.postMessage({
+          channel: CHANNEL,
+          type: 'contentChanged',
+          code: model.getValue(),
+          lineCount: model.getLineCount()
+        }, '*');
+      } catch (_) {}
+    };
     editor.onDidChangeModelContent(() => {
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        try {
-          const model = editor.getModel();
-          if (!model) return;
-          window.parent.postMessage({
-            channel: CHANNEL,
-            type: 'contentChanged',
-            code: model.getValue(),
-            lineCount: model.getLineCount()
-          }, '*');
-        } catch (_) {}
-      }, 150);
+      timer = setTimeout(emitNow, 150);
+    });
+    const flushIfPending = () => {
+      if (timer !== null) emitNow();
+    };
+    window.addEventListener('pagehide', flushIfPending);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushIfPending();
     });
   }
   let cachedHandles = { editor: null, leanMonaco: null };
@@ -188,9 +198,15 @@
   `;
   const INFOVIEW_SCROLLBAR_CSS = SCROLLBAR_CSS.split('html.lsb-dark-modern ').join('');
 
+  const watchedInfoviewFrames = new WeakSet();
+
   function polishInfoviewIframe(mode) {
     const isDark = mode !== 'light';
     document.querySelectorAll('.infoview iframe, #infopane iframe').forEach((ifr) => {
+      if (!watchedInfoviewFrames.has(ifr)) {
+        watchedInfoviewFrames.add(ifr);
+        ifr.addEventListener('load', () => polishInfoviewIframe(desiredMode));
+      }
       try {
         const doc = ifr.contentDocument;
         if (!doc || !doc.documentElement) return;
@@ -209,8 +225,39 @@
     });
   }
 
-  // Re-apply if lean4monaco rebuilds the iframe (e.g. on file restart). Cheap: it only rewrites on change.
-  setInterval(() => polishInfoviewIframe(desiredMode), 1500);
+  // Event-driven Infoview observer: re-applies polish only when lean4monaco mounts/rebuilds an iframe (zero idle timer wakeups)
+  function observeInfoviewIframes() {
+    if (typeof MutationObserver !== 'function') return;
+    let rafPending = false;
+    const schedule = () => {
+      if (rafPending) return;
+      rafPending = true;
+      requestAnimationFrame(() => {
+        rafPending = false;
+        polishInfoviewIframe(desiredMode);
+      });
+    };
+    const root = document.body || document.documentElement;
+    if (!root) return;
+    const mo = new MutationObserver((mutations) => {
+      for (const m of mutations) {
+        if (m.addedNodes && m.addedNodes.length) {
+          for (const node of m.addedNodes) {
+            if (node.nodeType === 1 && (node.tagName === 'IFRAME' || node.querySelector?.('iframe'))) {
+              schedule();
+              return;
+            }
+          }
+        }
+      }
+    });
+    mo.observe(root, { childList: true, subtree: true });
+  }
+  if (document.body) {
+    observeInfoviewIframes();
+  } else {
+    document.addEventListener('DOMContentLoaded', observeInfoviewIframes, { once: true });
+  }
 
   function ensurePolishStyle(mode) {
     let style = document.getElementById('lsb-sandbox-polish');

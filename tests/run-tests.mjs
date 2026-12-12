@@ -675,6 +675,30 @@ test('sandbox eliminates duplicate scrollbars and overlays resizable collapsible
   assert.ok(spJs.includes('is-resizing-coach'), 'Expected iframe pointer-events guard during Coach drag resize');
   assert.ok(spJs.includes('forceHardReload'), 'Expected hard iframe reconnect fallback on dead Lean server');
   assert.ok(bridge.includes('server_stopped'), 'Expected dead server detection in sandbox-bridge restart');
+  assert.ok(bridge.includes('observeInfoviewIframes'), 'Expected event-driven Infoview iframe observer');
+  assert.ok(!bridge.includes('setInterval('), 'Expected no perpetual setInterval in sandbox bridge');
+  assert.ok(bridge.includes('flushIfPending'), 'Expected pagehide/visibilitychange edit flush in sandbox bridge');
+});
+
+test('Chrome Web Store compliance, Delete All Data integrity, and sender hardening', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.description.length <= 132, `manifest.description exceeds CWS 132-char limit (${manifest.description.length})`);
+  assert.equal(manifest.optional_host_permissions, undefined, 'Unused broad optional_host_permissions should be omitted');
+  assert.ok(fs.existsSync(path.join(ROOT, 'PRIVACY.md')), 'Expected PRIVACY.md in repo root');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('.lsb-delete-all-data'), 'Expected Delete All Data handler');
+  assert.ok(!spJs.includes('setSandboxEmptyState'), 'Removed non-existent setSandboxEmptyState call');
+  assert.ok(!spJs.includes('ui.chatLog'), 'Removed non-existent ui.chatLog reference');
+  assert.ok(!spJs.includes('state.activeChatId'), 'Removed non-existent state.activeChatId reference');
+  assert.ok(!spJs.includes('state.currentChat'), 'Removed non-existent state.currentChat reference');
+
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
+  assert.ok(contentJs.includes('changes[PAGE_STORAGE_KEY]'), 'Expected open tabs to clear DOM marks when local data is deleted');
+
+  const bgJs = fs.readFileSync(path.join(ROOT, 'src/background/service-worker.js'), 'utf8');
+  assert.ok(bgJs.includes('isExtensionPageSender'), 'Expected extension-page sender validation for privileged actions');
+  assert.ok(bgJs.includes('tab?.pendingUrl || tab?.url'), 'Expected pendingUrl fallback in INJECT_TAB');
 });
 
 console.log(`\nAll ${passed} tests passed!`);

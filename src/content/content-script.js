@@ -2570,6 +2570,9 @@ def double (n : Nat) : Nat :=
         applyPausedState(nextPaused);
       }
     }
+    if (changes.lsb_theme) {
+      applyTheme(changes.lsb_theme.newValue || "dark", { skipSave: true });
+    }
     if (changes.lsb_settings) {
       state.settings = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
     }
@@ -2578,6 +2581,30 @@ def double (n : Nat) : Nat :=
     }
     if (changes.lsb_completed) {
       state.completed = changes.lsb_completed.newValue || {};
+    }
+    if (changes[PAGE_STORAGE_KEY] && changes[PAGE_STORAGE_KEY].newValue === undefined) {
+      clearTimeout(savePageTimer);
+      savePageTimer = null;
+      document.querySelectorAll("mark.lsb-hl").forEach((mark) => {
+        const parent = mark.parentNode;
+        if (!parent) return;
+        while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+        parent.removeChild(mark);
+        parent.normalize();
+      });
+      state.strokes = [];
+      state.undoStack = [];
+      state.redoStack = [];
+      state.pins = [];
+      state.highlights = [];
+      if (state.popover.open) {
+        state.popover.existingHighlightId = null;
+        updatePopoverHighlightUi();
+      }
+      renderAllStrokes();
+      renderAllPins();
+      updateUndoRedoButtons();
+      syncPageToSidePanel();
     }
   });
 

@@ -519,13 +519,15 @@ def double (n : Nat) : Nat :=
   }
 
   async function replaceSandboxTabContent(tab, nextCode) {
-    const res = await sendSandboxBridgeCommand(tab, { action: 'replace', code: nextCode });
-    if (res?.ok) {
-      tab.code = res.code;
-      tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
-      updateSandboxBarMeta(tab);
-      scheduleSandboxPersist();
-      return true;
+    if (tab.loaded) {
+      const res = await sendSandboxBridgeCommand(tab, { action: 'replace', code: nextCode });
+      if (res?.ok) {
+        tab.code = res.code;
+        tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
+        updateSandboxBarMeta(tab);
+        scheduleSandboxPersist();
+        return true;
+      }
     }
     loadTabIframe(tab, nextCode, { allowEmpty: true });
     updateSandboxBarMeta(tab);
@@ -805,25 +807,27 @@ def double (n : Nat) : Nat :=
       return;
     }
 
-    const res = await sendSandboxBridgeCommand(tab, {
-      action: 'append',
-      code: snippet,
-      divider: '---',
-      maxLines: 150
-    });
+    if (tab.loaded) {
+      const res = await sendSandboxBridgeCommand(tab, {
+        action: 'append',
+        code: snippet,
+        divider: '---',
+        maxLines: 150
+      });
 
-    if (res?.ok) {
-      tab.code = res.code;
-      tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
-      updateSandboxBarMeta(tab);
-      scheduleSandboxPersist();
-      if (res.skipped) {
-        showToast(`Already at end of ${tab.name}`);
-      } else {
-        const lines = res.lineCount || (res.code.trim() ? res.code.trim().split('\n').length : 0);
-        showToast(`Appended to ${tab.name} (${lines} lines)`);
+      if (res?.ok) {
+        tab.code = res.code;
+        tab.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
+        updateSandboxBarMeta(tab);
+        scheduleSandboxPersist();
+        if (res.skipped) {
+          showToast(`Already at end of ${tab.name}`);
+        } else {
+          const lines = res.lineCount || (res.code.trim() ? res.code.trim().split('\n').length : 0);
+          showToast(`Appended to ${tab.name} (${lines} lines)`);
+        }
+        return;
       }
-      return;
     }
 
     let base = (tab.code || '').trim();
@@ -2735,6 +2739,68 @@ def double (n : Nat) : Nat :=
       }
     });
   });
+
+  const deleteAllBtn = document.querySelector('.lsb-delete-all-data');
+  if (deleteAllBtn) {
+    deleteAllBtn.addEventListener('click', async () => {
+      const ok = window.confirm('Delete all Lean Lens data (settings, chats, vocab, notes, highlights, sandbox state)? This cannot be undone.');
+      if (!ok) return;
+      try {
+        clearTimeout(sandboxPersistTimer);
+        sandboxPersistTimer = null;
+        clearTimeout(persistChatTimer);
+        persistChatTimer = null;
+        abortChatStream();
+        abortCoachStream();
+        closeCoachSheet();
+
+        let keys = [];
+        if (chrome?.storage?.local?.getKeys) {
+          keys = (await chrome.storage.local.getKeys()).filter((k) => k.startsWith('lsb_'));
+        } else {
+          const all = await chrome.storage.local.get(null);
+          keys = Object.keys(all || {}).filter((k) => k.startsWith('lsb_'));
+        }
+        if (keys.length) await chrome.storage.local.remove(keys);
+
+        for (const tab of state.sandbox.tabs) {
+          if (tab.iframeEl) {
+            try { tab.iframeEl.src = 'about:blank'; } catch (_) {}
+            try { tab.iframeEl.remove(); } catch (_) {}
+          }
+        }
+        state.settings = { ...DEFAULT_SETTINGS };
+        lastSavedSettingsJson = JSON.stringify(state.settings);
+        state.vocab = [];
+        state.completed = {};
+        state.chatHistory = [];
+        state.chat.id = null;
+        state.chat.messages = [];
+        if (state.chat.historyOpen) toggleChatHistoryPanel(false);
+        state.activePage.pins = [];
+        state.activePage.highlights = [];
+        state.activePage.strokesCount = 0;
+        state.sandbox = { theme: 'dark', tabs: [], activeTabId: null, nextCustomNum: 2 };
+
+        ui.drawerChat.textContent = '';
+        updateTutorEmptyState();
+        updateSandboxThemeBtn();
+        populateSettingsForm();
+        renderChatHistoryList();
+        renderVocabTab();
+        renderNotesTab();
+        if (state.notesView === 'mastery') renderMasteryMap();
+        renderSandboxTabsBar();
+        updateSandboxStartOverlay();
+        ui.connStatus.textContent = 'All Lean Lens data deleted from this browser.';
+        ui.connStatus.className = 'lsb-conn-status ok';
+        showToast('All local data deleted');
+      } catch (e) {
+        ui.connStatus.textContent = `Delete failed: ${e?.message || e}`;
+        ui.connStatus.className = 'lsb-conn-status err';
+      }
+    });
+  }
 
   // ---------------- Live Storage Sync (e.g. "+ Deck" in Highlight Popover) ----------------
   chrome.storage.onChanged.addListener((changes, area) => {

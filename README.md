@@ -27,7 +27,7 @@ Built for software engineers learning Lean 4 (with built-in **Rust**, **Go**, an
     - `diagram` — visual slot & currying flow cards
 - **Native Chrome Side Panel (`Alt + S`)** — Runs your **Tutor**, **Live Lean 4 Sandbox**, **Vocab Deck**, **Page Notes & Chapter Progress**, and **Setup** in Chrome's built-in Side Panel. Chrome pushes the docs page cleanly to the left with zero text overlap, and your chat + live Lean 4 Monaco session stay open without reloading when you navigate across chapters.
 - **Live Lean 4 Sandbox (`Alt + R`)** — Click **▶ Run** on any Lean 4 code block on `lean-lang.org` or inside any AI tutor / glossary / compare / stepper card to append it directly into `Preview.lean` inside the Side Panel with zero iframe reload, VS Code Dark Modern syntax colors, a separate protected `Scratch.lean` tab (up to 3 live tabs), and a 1-click **Clear** button.
-- **Works on Any Docs Site** — Auto-enabled on `lean-lang.org`, `leanprover.github.io`, and `leanprover-community.github.io`. Click the Lean Lens toolbar icon to enable on Go, Solidity, Rust, Cairo, or any other docs page.
+- **Works on Lean docs out of the box** — Auto-enabled on `lean-lang.org`, `leanprover.github.io`, and `leanprover-community.github.io`. You can also enable it manually from the toolbar popup on other http/https docs pages (best-effort).
 
 ---
 
@@ -52,8 +52,8 @@ No build step required!
 2. **SERV Reasoning (`openserv.ai`)** is pre-selected by default:
    - Base URL: `https://inference-api.openserv.ai/v1`
    - Quick-pick models: `gpt-5.4-mini`, `claude-fable-5`, `gemini-3.1-pro-preview`, `gpt-5.6-sol`
-3. Create an API key in `console.openserv.ai` → **API Keys** and paste it into the **API Key** field *(stored locally in Chrome's `chrome.storage.local` only — never sent anywhere except your selected provider)*.
-4. Click **Save Settings** → **Test Connection**.
+3. Create an API key in `console.openserv.ai` → **API Keys** and paste it into the **API Key** field *(stored locally in Chrome's `chrome.storage.local` only — sent only to the provider endpoint you configure when you use AI features)*.
+4. Click **Save Settings** → **Test Connection**. Use **Delete All Local Data** in Setup to remove local settings, chats, vocab, notes, and sandbox state.
 
 Also works out of the box with **Claude (Anthropic)** (`sk-ant-...`), **OpenAI (ChatGPT)**, **Google Gemini (free tier)**, **Groq (free tier)**, **OpenRouter**, **LM Studio** (`http://localhost:1234/v1`), **Ollama** (`http://localhost:11434/v1`), or any OpenAI-compatible endpoint.
 
@@ -73,6 +73,10 @@ Also works out of the box with **Claude (Anthropic)** (`sk-ant-...`), **OpenAI (
 | `Esc` | Close popup / exit Draw or Pin Mode / close drawer |
 
 ---
+
+## Privacy & Data
+
+See [PRIVACY.md](./PRIVACY.md). Lean Lens stores study data locally in Chrome storage and only sends page context to your configured AI provider when you use AI features (or when auto-explain is enabled).
 
 ## Project Structure & Testing
 
