@@ -1812,6 +1812,12 @@ def double (n : Nat) : Nat :=
 
     function autoResizePopInput() {
       if (!ui.popInput) return;
+      if (!ui.popInput.value) {
+        ui.popInput.style.height = '';
+        ui.popInput.style.overflowY = 'hidden';
+        return;
+      }
+      if (ui.popInput.clientWidth < 40) return;
       ui.popInput.style.height = 'auto';
       const maxH = 128;
       const nextH = Math.min(ui.popInput.scrollHeight || 0, maxH);
@@ -3299,9 +3305,12 @@ def double (n : Nat) : Nat :=
         flex: 1; background: transparent; color: var(--text-1);
         border: none; padding: 6px 2px; margin: 0;
         font-size: calc(13.5px * var(--lsb-scale, 1)); line-height: 1.48;
-        min-height: 32px; outline: none; min-width: 0;
+        height: calc(1.48em + 12px); min-height: 32px; outline: none; min-width: 0;
         resize: none; overflow-y: hidden; max-height: 128px;
         white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
+      }
+      .lsb-pop-input::placeholder, .lsb-drawer-input::placeholder {
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .lsb-composer-actions {
         display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;

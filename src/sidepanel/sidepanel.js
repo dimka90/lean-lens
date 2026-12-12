@@ -2346,6 +2346,12 @@ def double (n : Nat) : Nat :=
 
   function autoResizeComposer(el) {
     if (!el) return;
+    if (!el.value) {
+      el.style.height = '';
+      el.style.overflowY = 'hidden';
+      return;
+    }
+    if (el.clientWidth < 40) return;
     el.style.height = 'auto';
     const maxH = 168;
     const nextH = Math.min(el.scrollHeight || 0, maxH);
