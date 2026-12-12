@@ -219,6 +219,7 @@ def double (n : Nat) : Nat :=
     coachToggleBtn: document.querySelector('.lsb-coach-toggle'),
     coachCloseBtn: document.querySelector('.lsb-coach-close'),
     coachExplainBtn: document.querySelector('.lsb-coach-explain'),
+    coachFixBtn: document.querySelector('.lsb-coach-fix'),
     coachTacticsBtn: document.querySelector('.lsb-coach-tactics'),
     coachHintsBtn: document.querySelector('.lsb-coach-hints'),
     coachTranslateBtn: document.querySelector('.lsb-coach-translate'),
@@ -371,7 +372,9 @@ def double (n : Nat) : Nat :=
         }
       }
       if (msg.page) applyActivePageSync(msg.page);
-      if (msg.action === 'run' && msg.code) {
+      if (msg.action === 'solve' && msg.code) {
+        solveExerciseInSandbox(msg.code);
+      } else if (msg.action === 'run' && msg.code) {
         runInSandbox(msg.code);
       } else {
         switchTab(msg.tab || 'ai');
@@ -456,6 +459,18 @@ def double (n : Nat) : Nat :=
       const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === ev.source);
       if (tab && clampFontScale(state.settings.fontScale) !== 100) {
         pushFontSizeToSandboxTab(tab);
+      }
+      if (tab?.pendingFocusSorry) {
+        tab.pendingFocusSorry = false;
+        setTimeout(() => {
+          sendSandboxBridgeCommand(tab, { action: 'focusSorry' }, 700).catch?.(() => {});
+        }, 180);
+      }
+      if (tab?.pendingVerifyAfterTranslate) {
+        tab.pendingVerifyAfterTranslate = false;
+        setTimeout(() => {
+          verifyAfterTranslate(tab).catch?.(() => {});
+        }, 750);
       }
       return;
     }
@@ -883,6 +898,26 @@ def double (n : Nat) : Nat :=
     showToast(`Appended to ${tab.name} (${combined.split('\n').length} lines)`);
   }
 
+  async function solveExerciseInSandbox(rawCode) {
+    const exercise = String(rawCode || '').replace(/\r\n/g, '\n').trim() || DEFAULT_SANDBOX_CODE;
+    updateSandboxThemeBtn();
+    const { tab, created } = getOrCreatePreviewTab(exercise);
+    activateSandboxTab(tab.id, { autoLoad: false });
+    switchTab('sandbox', { autoLoadSandbox: false });
+
+    if (created || !tab.loaded) {
+      tab.pendingFocusSorry = true;
+      if (!created) loadTabIframe(tab, exercise);
+      updateSandboxBarMeta(tab);
+    } else {
+      await replaceSandboxTabContent(tab, exercise);
+      setTimeout(() => {
+        sendSandboxBridgeCommand(tab, { action: 'focusSorry' }, 700).catch?.(() => {});
+      }, 150);
+    }
+    showToast(`Exercise ready in ${tab.name} — tap Tactics or Hints below anytime`);
+  }
+
   ui.sandboxAddTabBtn.addEventListener('click', () => {
     if (state.sandbox.tabs.length >= MAX_SANDBOX_TABS) {
       showToast(`Max ${MAX_SANDBOX_TABS} live tabs open — close one (×) to free RAM`);
@@ -996,6 +1031,7 @@ def double (n : Nat) : Nat :=
   }
 
   function abortCoachStream() {
+    coachState.fixRunId = (coachState.fixRunId || 0) + 1;
     if (coachState.scheduler) {
       coachState.scheduler.cancel();
       coachState.scheduler = null;
@@ -1073,6 +1109,323 @@ def double (n : Nat) : Nat :=
     });
   }
 
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function waitForLeanDiagnostics(tab, opts = {}) {
+    const initialDelayMs = opts.initialDelayMs ?? 520;
+    const stepMs = opts.stepMs ?? 450;
+    const maxWaitMs = opts.maxWaitMs ?? 2400;
+    const runId = opts.runId;
+    const deadline = Date.now() + maxWaitMs;
+    await sleep(initialDelayMs);
+
+    let lastInspected = null;
+    let lastAnalysis = { hasErrors: false, isBusy: false, errors: [], errorSummary: '', goal: '' };
+    let prevSig = '';
+    let stableHits = 0;
+
+    while (Date.now() <= deadline) {
+      if (runId !== undefined && runId !== coachState.fixRunId) break;
+      const inspected = await sendSandboxBridgeCommand(tab, { action: 'inspect' }, 800);
+      if (inspected?.ok) {
+        lastInspected = inspected;
+        lastAnalysis = window.LSB_GENUI.analyzeLeanInspection(inspected);
+        const sig = `${lastAnalysis.errorSummary}::${lastAnalysis.goal}`;
+        if (!lastAnalysis.isBusy) {
+          if (lastAnalysis.hasErrors || (sig === prevSig && stableHits >= 1)) {
+            break;
+          }
+          stableHits++;
+        }
+        prevSig = sig;
+      }
+      if (Date.now() + stepMs > deadline) break;
+      await sleep(stepMs);
+    }
+
+    return { inspected: lastInspected, analysis: lastAnalysis };
+  }
+
+  async function undoSandboxEdit() {
+    const active = getActiveSandboxTab();
+    if (!active?.loaded) return false;
+    const res = await sendSandboxBridgeCommand(active, { action: 'undo' }, 700);
+    if (res?.ok) {
+      active.code = res.code;
+      active.url = window.LSB_GENUI.buildPlaygroundUrl(res.code, state.sandbox.theme || 'dark');
+      updateSandboxBarMeta(active);
+      scheduleSandboxPersist();
+      showToast(`Undid last change in ${active.name}`);
+      return true;
+    }
+    return false;
+  }
+
+  async function insertTacticIntoSandbox(tactic) {
+    const active = getActiveSandboxTab();
+    if (!active?.loaded) {
+      return { ok: false, message: 'Open a live Lean 4 tab first.' };
+    }
+    const beforeInspect = await sendSandboxBridgeCommand(active, { action: 'inspect' }, 700);
+    const beforeGoal = window.LSB_GENUI.extractGoalState(beforeInspect?.infoview || '');
+
+    const inserted = await sendSandboxBridgeCommand(active, { action: 'insertTactic', tactic }, 800);
+    if (!inserted?.ok) {
+      return { ok: false, message: 'Could not insert tactic into editor.' };
+    }
+    active.code = inserted.code;
+    active.url = window.LSB_GENUI.buildPlaygroundUrl(inserted.code, state.sandbox.theme || 'dark');
+    updateSandboxBarMeta(active);
+    scheduleSandboxPersist();
+
+    const { inspected: afterInspect, analysis: afterAnalysis } = await waitForLeanDiagnostics(active, {
+      initialDelayMs: 420,
+      stepMs: 400,
+      maxWaitMs: 1800
+    });
+    const diff = window.LSB_GENUI.buildGoalDiff(beforeGoal, afterAnalysis.goal, afterInspect);
+    if (diff.status === 'solved') {
+      showToast('✓ Goals accomplished!');
+    } else if (diff.status === 'changed') {
+      showToast(`Applied tactic on line ${inserted.insertedLine}`);
+    } else if (diff.status === 'error') {
+      showToast('Tactic hit a Lean error — click Undo to revert');
+    } else {
+      showToast(`Inserted tactic on line ${inserted.insertedLine}`);
+    }
+    return { ok: true, insertedLine: inserted.insertedLine, diff };
+  }
+
+  function requestCoachOneShot(promptText, runId) {
+    return new Promise((resolve) => {
+      let port;
+      try {
+        port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
+      } catch (_) {
+        resolve({ ok: false, message: 'Could not reach the Lean Lens service worker.' });
+        return;
+      }
+      coachState.port = port;
+      let reply = '';
+      let settled = false;
+
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        if (coachState.port === port) coachState.port = null;
+        try { port.disconnect(); } catch (_) {}
+        resolve(result);
+      };
+
+      port.onDisconnect.addListener(() => {
+        finish(reply.trim() ? { ok: true, text: reply } : { ok: false, message: 'Connection closed before a reply arrived.' });
+      });
+
+      port.onMessage.addListener((ev) => {
+        if (runId !== coachState.fixRunId) {
+          finish({ ok: false, aborted: true });
+          return;
+        }
+        if (ev.type === 'delta') {
+          reply += ev.text;
+        } else if (ev.type === 'done') {
+          finish(reply.trim() ? { ok: true, text: reply } : { ok: false, message: 'The model returned an empty response.' });
+        } else if (ev.type === 'aborted') {
+          finish({ ok: false, aborted: true });
+        } else if (ev.type === 'error') {
+          finish({ ok: false, code: ev.code, message: ev.message || 'AI request failed.' });
+        }
+      });
+
+      port.postMessage({
+        type: 'chat',
+        messages: [{ role: 'user', content: promptText }],
+        pageContext: {
+          surface: 'popover',
+          depth: 'simple',
+          title: state.activePage.title,
+          url: state.activePage.url
+        }
+      });
+    });
+  }
+
+  function renderVerifyStatusCard({ ok, badge, note, errorDetail, showExplainBtn, showUndoBtn }) {
+    if (!ui.coachSheetBody) return;
+    ui.coachSheetBody.textContent = '';
+    const card = document.createElement('div');
+    card.className = `lsb-verify-card ${ok ? 'is-ok' : 'is-err'}`;
+
+    const head = document.createElement('div');
+    head.className = 'lsb-verify-head';
+    const b = document.createElement('span');
+    b.className = 'lsb-verify-badge';
+    b.textContent = badge;
+    head.appendChild(b);
+    card.appendChild(head);
+
+    if (note) {
+      const n = document.createElement('div');
+      n.className = 'lsb-verify-note';
+      n.innerHTML = window.LSB_GENUI.renderMarkdownHtml(note);
+      card.appendChild(n);
+    }
+
+    if (errorDetail) {
+      const pre = document.createElement('pre');
+      pre.className = 'lsb-goal-diff-err';
+      pre.textContent = errorDetail.slice(0, 420);
+      card.appendChild(pre);
+    }
+
+    if (showUndoBtn || showExplainBtn) {
+      const acts = document.createElement('div');
+      acts.className = 'lsb-verify-acts';
+      if (showUndoBtn) {
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'lsb-genui-mini-btn';
+        undoBtn.textContent = 'Undo Patch';
+        undoBtn.addEventListener('click', () => undoSandboxEdit());
+        acts.appendChild(undoBtn);
+      }
+      if (showExplainBtn) {
+        const expBtn = document.createElement('button');
+        expBtn.type = 'button';
+        expBtn.className = 'lsb-genui-primary-btn';
+        expBtn.textContent = 'Explain Remaining Error';
+        expBtn.addEventListener('click', () => runSandboxCoach('explain'));
+        acts.appendChild(expBtn);
+      }
+      card.appendChild(acts);
+    }
+
+    ui.coachSheetBody.appendChild(card);
+  }
+
+  async function autoFixSandboxCode(active, opts = {}) {
+    const maxAttempts = opts.maxAttempts ?? 2;
+    const sourceLabel = opts.sourceLabel || 'Fix';
+    abortCoachStream();
+    const runId = ++coachState.fixRunId;
+
+    let inspected = opts.initialInspection || await sendSandboxBridgeCommand(active, { action: 'inspect' }, 900);
+    let analysis = window.LSB_GENUI.analyzeLeanInspection(inspected);
+
+    if (!analysis.hasErrors) {
+      if (!opts.quietIfClean) {
+        showToast(`✓ No compiler errors in ${active.name} — Lean 4 checks out!`);
+      }
+      return { ok: true, verified: true, attempts: 0 };
+    }
+
+    setCoachCollapsed(false);
+    ui.coachSheet.style.display = 'flex';
+    ui.coachSheet.style.height = `${Math.min(coachState.heightPct, 38)}%`;
+    if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'inline-flex';
+    if (ui.coachOpenTutorBtn) ui.coachOpenTutorBtn.style.display = 'none';
+
+    let lastFixNote = '';
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (runId !== coachState.fixRunId) return { ok: false, aborted: true };
+
+      const currentCode = (inspected?.ok && typeof inspected.code === 'string' ? inspected.code : active.code || '').trim();
+      if (!currentCode) break;
+
+      if (ui.coachSheetTitle) {
+        ui.coachSheetTitle.textContent = `${sourceLabel} · ${active.name} (attempt ${attempt}/${maxAttempts})`;
+      }
+      ui.coachSheetBody.innerHTML = `<div class="lsb-thinking"><span class="lsb-spinner"></span><span>Fixing Lean 4 compiler error (attempt ${attempt}/${maxAttempts})...</span></div>`;
+
+      const fixPrompt = [
+        `Fix the Lean 4 compiler error in the file below using the smallest clean change while preserving the user's intent.`,
+        `Reply with a single complete runnable \`\`\`lean code block followed by ONE short sentence explaining what you fixed.`,
+        '',
+        '```lean',
+        currentCode.slice(0, 3200),
+        '```',
+        '',
+        `Exact Lean 4 compiler error(s):\n${analysis.errorSummary}`,
+        inspected?.infoview ? `\nInfoview output:\n${inspected.infoview.slice(0, 1200)}` : ''
+      ].filter(Boolean).join('\n');
+
+      const aiRes = await requestCoachOneShot(fixPrompt, runId);
+      if (runId !== coachState.fixRunId || aiRes.aborted) {
+        if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+        ui.coachSheetBody.innerHTML = '<div class="lsb-thinking">Stopped.</div>';
+        return { ok: false, aborted: true };
+      }
+      if (!aiRes.ok) {
+        if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+        renderChatError(ui.coachSheetBody, aiRes.message, { showSettingsBtn: aiRes.code === 'NO_API_KEY' });
+        return { ok: false };
+      }
+
+      const fixedCode = extractFirstLeanSnippet(aiRes.text);
+      lastFixNote = aiRes.text.replace(/```[\s\S]*?```/g, '').trim().split('\n').filter(Boolean)[0] || '';
+      if (!fixedCode) {
+        if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+        renderChatError(ui.coachSheetBody, 'Model did not return a Lean 4 code block.');
+        return { ok: false };
+      }
+
+      ui.coachSheetBody.innerHTML = '<div class="lsb-thinking"><span class="lsb-spinner"></span><span>Patching editor &amp; verifying with Lean 4 compiler...</span></div>';
+      await replaceSandboxTabContent(active, fixedCode);
+
+      const check = await waitForLeanDiagnostics(active, { runId, initialDelayMs: 650, stepMs: 480, maxWaitMs: 2600 });
+      if (runId !== coachState.fixRunId) return { ok: false, aborted: true };
+      inspected = check.inspected || inspected;
+      analysis = check.analysis;
+
+      if (!analysis.hasErrors) {
+        if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+        if (ui.coachSheetTitle) ui.coachSheetTitle.textContent = `Verified · ${active.name}`;
+        renderVerifyStatusCard({
+          ok: true,
+          badge: `✓ Verified by Lean 4 (0 errors${attempt > 1 ? ` · ${attempt} passes` : ''})`,
+          note: lastFixNote || 'Patched the compiler error and confirmed clean elaboration with the live Lean 4 server.',
+          showUndoBtn: true
+        });
+        showToast(`✓ Fixed & verified by Lean 4 in ${active.name}`);
+        return { ok: true, verified: true, attempts: attempt };
+      }
+    }
+
+    if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+    if (ui.coachSheetTitle) ui.coachSheetTitle.textContent = `Needs Attention · ${active.name}`;
+    renderVerifyStatusCard({
+      ok: false,
+      badge: `Lean 4 still reports an error after ${maxAttempts} ${maxAttempts === 1 ? 'pass' : 'passes'}`,
+      note: lastFixNote || 'Lean 4 returned a remaining error below.',
+      errorDetail: analysis.errorSummary,
+      showUndoBtn: true,
+      showExplainBtn: true
+    });
+    return { ok: false, verified: false };
+  }
+
+  async function verifyAfterTranslate(active) {
+    if (!active?.loaded) return;
+    const { inspected, analysis } = await waitForLeanDiagnostics(active, {
+      initialDelayMs: 900,
+      stepMs: 500,
+      maxWaitMs: 2600
+    });
+    if (!inspected) return;
+    if (!analysis.hasErrors) {
+      showToast(`✓ Verified by Lean 4 in ${active.name}`);
+      return;
+    }
+    showToast('Compiler error detected — auto-fixing...');
+    await autoFixSandboxCode(active, {
+      maxAttempts: 1,
+      sourceLabel: 'Auto-Verify',
+      initialInspection: inspected
+    });
+  }
+
   function streamInlineCoach(promptText, titleText, opts = {}) {
     abortCoachStream();
     if (!ui.coachSheet || !ui.coachSheetBody) return;
@@ -1104,6 +1457,8 @@ def double (n : Nat) : Nat :=
           runInSandbox(leanCode);
         }
       },
+      onInsertTactic: (tactic) => insertTacticIntoSandbox(tactic),
+      onUndoSandbox: () => undoSandboxEdit(),
       onUserSubmit: (val) => {
         switchTab('ai');
         sendAiMessage(val, val);
@@ -1272,7 +1627,8 @@ def double (n : Nat) : Nat :=
         const leanCode = extractFirstLeanSnippet(reply) || reply.replace(/^```[a-z0-9]*\n?|```$/gi, '').trim();
         if (leanCode) {
           await replaceSandboxTabContent(active, leanCode);
-          showToast(`Translated ${active.name} to Lean 4`);
+          showToast(`Translated ${active.name} — verifying with Lean 4...`);
+          verifyAfterTranslate(active).catch?.(() => {});
         } else {
           showToast('Model returned no Lean 4 code');
         }
@@ -1319,6 +1675,11 @@ def double (n : Nat) : Nat :=
       return;
     }
 
+    if (mode === 'fix') {
+      autoFixSandboxCode(active, { maxAttempts: 2, sourceLabel: 'Fix', initialInspection: inspected });
+      return;
+    }
+
     if (mode === 'translate') {
       const stripped = code
         .split('\n')
@@ -1358,7 +1719,8 @@ def double (n : Nat) : Nat :=
       prompt = `Look at my live Lean 4 sandbox code and Infoview output below. Explain clearly and concisely why Lean produced this error, output, or goal state, and show the smallest clean fix in a runnable Lean 4 block.\n\n${contextBlock}`;
     } else if (mode === 'tactics') {
       label = `Tactic Coach · ${active.name} L${cursorLine}`;
-      prompt = `Act as my Lean 4 Tactic Coach. Look at my code and current \`⊢\` goal state / local hypotheses below. Do NOT spoil the entire proof. Instead:\n1. Briefly state what the current \`⊢\` goal is asking us to prove.\n2. Recommend the 2–3 best next tactics to try right now, explaining in 1 short line what each tactic will transform the goal into.\n3. Optionally show just the single next tactic line I should try first.\n\n${contextBlock}`;
+      const liveGoal = window.LSB_GENUI.extractGoalState(infoview);
+      prompt = `Act as my Lean 4 Tactic Coach. Look at my code and current \`⊢\` goal state below. Do NOT spoil the full proof in prose. Instead:\n1. In 1 short sentence, say what the current \`⊢\` goal is asking us to prove.\n2. Emit a fenced \`\`\`genui JSON \`tactics\` widget with 2–3 concrete next tactics I can insert at my cursor:\n\`\`\`genui\n{\n  "type": "tactics",\n  "title": "Next tactics",\n  "goal": "${(liveGoal || '⊢ ...').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').slice(0, 240)}",\n  "suggestions": [\n    { "tactic": "rfl", "why": "1-line explanation of how this transforms the goal" }\n  ]\n}\n\`\`\`\n\n${contextBlock}`;
     } else {
       label = `3-Step Hints · ${active.name}`;
       prompt = `Give me a Socratic 3-step \`hint_ladder\` GenUI card for my current Lean 4 code / \`sorry\` below so I can solve it step by step without spoiling the answer up front (Hint 1: direction only, Hint 2: key pattern or tactic skeleton, Hint 3: complete runnable solution).\n\n${contextBlock}`;
@@ -1368,6 +1730,7 @@ def double (n : Nat) : Nat :=
   }
 
   if (ui.coachExplainBtn) ui.coachExplainBtn.addEventListener('click', () => runSandboxCoach('explain'));
+  if (ui.coachFixBtn) ui.coachFixBtn.addEventListener('click', () => runSandboxCoach('fix'));
   if (ui.coachTacticsBtn) ui.coachTacticsBtn.addEventListener('click', () => runSandboxCoach('tactics'));
   if (ui.coachHintsBtn) ui.coachHintsBtn.addEventListener('click', () => runSandboxCoach('hints'));
   if (ui.coachTranslateBtn) ui.coachTranslateBtn.addEventListener('click', () => runSandboxCoach('translate'));
@@ -1601,7 +1964,12 @@ def double (n : Nat) : Nat :=
             copyToClipboard(txt);
             showToast('Code copied');
           },
-          onRunLean: (code) => runInSandbox(code)
+          onRunLean: (code) => runInSandbox(code),
+          onInsertTactic: async (tactic) => {
+            switchTab('sandbox');
+            return insertTacticIntoSandbox(tactic);
+          },
+          onUndoSandbox: () => undoSandboxEdit()
         };
 
         if (m.content) {
@@ -1847,12 +2215,20 @@ def double (n : Nat) : Nat :=
       const label = `Translate ${lang === 'Auto' ? 'Code' : lang} → Lean 4`;
       ui.rosettaInput.value = '';
       sendAiMessage(prompt, label, {
-        onDone: (reply) => {
+        onDone: async (reply) => {
           if (!autoRun) return;
           const leanCode = extractFirstLeanSnippet(reply);
           if (leanCode) {
-            runInSandbox(leanCode);
-            showToast('Loaded translated Lean 4 into Sandbox to verify');
+            await runInSandbox(leanCode);
+            const active = getActiveSandboxTab();
+            if (active) {
+              if (active.loaded) {
+                verifyAfterTranslate(active).catch?.(() => {});
+              } else {
+                active.pendingVerifyAfterTranslate = true;
+              }
+            }
+            showToast('Loaded translated Lean 4 — verifying with Lean 4...');
           }
         }
       });

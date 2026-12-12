@@ -2615,6 +2615,16 @@ def double (n : Nat) : Nat :=
     showToast("Sent to Lean 4 Side Panel");
   }
 
+  function solveInSandbox(rawCode) {
+    const snippet = String(rawCode || "").replace(/\r\n/g, "\n").trim();
+    if (!snippet) {
+      openSidePanel("sandbox", "focus");
+      return;
+    }
+    openSidePanel("sandbox", "solve", snippet);
+    showToast("Exercise sent to Lean 4 Sandbox");
+  }
+
   function extractCleanLeanBlockText(el) {
     const clone = el.cloneNode(true);
     clone.querySelectorAll(".lsb-page-code-actions, .lsb-page-run-btn, .tactic-state, .hover-info, .tippy-box").forEach((n) => n.remove());
@@ -2631,6 +2641,8 @@ def double (n : Nat) : Nat :=
       const sample = extractCleanLeanBlockText(el);
       if (!sample || sample.length < 3) return;
 
+      const isSorryExercise = Boolean(window.LSB_GENUI?.hasLeanSorry?.(sample));
+
       el.dataset.lsbRunWired = "1";
       if (getComputedStyle(el).position === "static") {
         el.style.position = "relative";
@@ -2638,9 +2650,11 @@ def double (n : Nat) : Nat :=
 
       const runBtn = document.createElement("button");
       runBtn.type = "button";
-      runBtn.className = "lsb-page-run-btn";
-      runBtn.title = "Run in Lean Lens Side Panel (appends cleanly without reloading)";
-      runBtn.innerHTML = `${ICONS.play}<span>Run</span>`;
+      runBtn.className = isSorryExercise ? "lsb-page-run-btn is-solve" : "lsb-page-run-btn";
+      runBtn.title = isSorryExercise
+        ? "Practice this sorry exercise in Sandbox (jumps cursor to sorry for live ⊢ goal & Tactics/Hints)"
+        : "Run in Lean Lens Side Panel (appends cleanly without reloading)";
+      runBtn.innerHTML = isSorryExercise ? `${ICONS.sparkles}<span>Solve</span>` : `${ICONS.play}<span>Run</span>`;
 
       runBtn.addEventListener("mousedown", (e) => e.stopPropagation());
       runBtn.addEventListener("mouseup", (e) => e.stopPropagation());
@@ -2648,7 +2662,9 @@ def double (n : Nat) : Nat :=
         e.preventDefault();
         e.stopPropagation();
         const code = extractCleanLeanBlockText(el);
-        if (code) runInSandbox(code);
+        if (!code) return;
+        if (isSorryExercise) solveInSandbox(code);
+        else runInSandbox(code);
       });
 
       el.appendChild(runBtn);
@@ -3665,6 +3681,28 @@ def double (n : Nat) : Nat :=
       .lsb-hint-body .lsb-md-p { margin: 0 0 6px 0; }
       .lsb-hint-body .lsb-md-p:last-child { margin-bottom: 0; }
       .lsb-hint-controls { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+
+      /* Tactic Coach Widget */
+      .lsb-tactic-goal {
+        margin: 0 0 9px 0; padding: 7px 10px; border-radius: 8px;
+        background: #0b0b10; border: 1px solid rgba(255, 255, 255, 0.08);
+        font-family: var(--mono); font-size: calc(11.8px * var(--lsb-scale, 1)); line-height: 1.48;
+        color: #93c5fd; white-space: pre-wrap; overflow-x: auto;
+      }
+      .lsb-tactic-list { display: flex; flex-direction: column; gap: 7px; }
+      .lsb-tactic-row {
+        background: #101016; border: 1px solid rgba(255, 255, 255, 0.085);
+        border-radius: 9px; padding: 8px 10px;
+        display: flex; flex-direction: column; gap: 5px;
+      }
+      .lsb-tactic-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+      .lsb-tactic-code {
+        font-family: var(--mono); font-size: calc(12.2px * var(--lsb-scale, 1)); line-height: 1.45;
+        color: #e4e4e7; background: #181820; border: 1px solid rgba(255, 255, 255, 0.07);
+        border-radius: 6px; padding: 3px 7px; min-width: 0; overflow-wrap: anywhere;
+      }
+      .lsb-tactic-code.is-multiline { white-space: pre-wrap; display: block; flex: 1; }
+      .lsb-tactic-why { font-size: calc(12px * var(--lsb-scale, 1)); color: var(--text-2); line-height: 1.5; }
 
       .lsb-thinking { display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12.5px; }
       .lsb-spinner {

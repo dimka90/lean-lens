@@ -340,7 +340,12 @@
     hints: 'hint_ladder',
     hint: 'hint_ladder',
     ladder: 'hint_ladder',
-    socratic: 'hint_ladder'
+    socratic: 'hint_ladder',
+    tactics: 'tactics',
+    tactic: 'tactics',
+    tactic_coach: 'tactics',
+    'tactic-coach': 'tactics',
+    proof_tactics: 'tactics'
   };
 
   function canonicalWidgetType(rawType) {
@@ -477,8 +482,8 @@
   function parseSegments(rawText) {
     const text = normalizeXmlWidgets(repairCorruptedGreekTokens(rawText)).replace(/\r\n/g, '\n');
     const segments = [];
-    // Matches ```genui, ```genui:comparison, ```json, or bare widget fences like ```quiz, ```diagram, ```compare, ```stepper, ```hint_ladder
-    const openRegex = /(?:^|\n)[ \t]*```(genui(?:[ \t]*[:_-][ \t]*[a-zA-Z0-9_:-]+|[ \t]+[a-zA-Z0-9_:-]+)?|json|quiz|check|diagram|compare|comparison|stepper|trace|prompt_input|hint_ladder|hints|ladder)[ \t]*(?:\n|$)/gi;
+    // Matches ```genui, ```genui:comparison, ```json, or bare widget fences like ```quiz, ```diagram, ```compare, ```stepper, ```hint_ladder, ```tactics
+    const openRegex = /(?:^|\n)[ \t]*```(genui(?:[ \t]*[:_-][ \t]*[a-zA-Z0-9_:-]+|[ \t]+[a-zA-Z0-9_:-]+)?|json|quiz|check|diagram|compare|comparison|stepper|trace|prompt_input|hint_ladder|hints|ladder|tactics|tactic_coach)[ \t]*(?:\n|$)/gi;
     let lastIndex = 0;
     let match;
 
@@ -500,8 +505,8 @@
         const looksGenui =
           isGenuiFence ||
           /"type"\s*:\s*"[a-z_-]+"/i.test(partialBody) ||
-          /^\s*\{\s*"(prompt_input|compare|comparison|stepper|trace|quiz|check|diagram|slots|hint_ladder|hints)"\s*:\s*\{/i.test(partialBody) ||
-          /"(languages|tabs|answerIndex|correctIndex|nodes|steps|hints)"\s*:/i.test(partialBody);
+          /^\s*\{\s*"(prompt_input|compare|comparison|stepper|trace|quiz|check|diagram|slots|hint_ladder|hints|tactics)"\s*:\s*\{/i.test(partialBody) ||
+          /"(languages|tabs|answerIndex|correctIndex|nodes|steps|hints|suggestions|tactics)"\s*:/i.test(partialBody);
         if (looksGenui) {
           const before = text.slice(lastIndex, fullStart).trim();
           if (before) segments.push({ type: 'markdown', content: before });
@@ -596,6 +601,12 @@
     }
     if (Array.isArray(spec.hints) && spec.hints.length > 0) {
       return 'hint_ladder';
+    }
+    if (
+      (Array.isArray(spec.suggestions) && spec.suggestions.length > 0) ||
+      (Array.isArray(spec.tactics) && spec.tactics.length > 0)
+    ) {
+      return 'tactics';
     }
     if (Array.isArray(spec.steps) && spec.steps.length > 0) {
       return 'stepper';
@@ -1137,6 +1148,8 @@
         return buildDiagramWidget(spec, callbacks);
       case 'hint_ladder':
         return buildHintLadderWidget(spec, callbacks);
+      case 'tactics':
+        return buildTacticsWidget(spec, callbacks);
       default:
         return buildFallbackWidget(spec, callbacks);
     }
@@ -1774,6 +1787,271 @@
     return card;
   }
 
+  // ---- Pure Lean 4 Compiler, Sorry & Goal-State Helpers ----
+  function stripLeanComments(code) {
+    let s = String(code || '');
+    // Strip non-nested block comments /- ... -/ and line comments -- ...
+    s = s.replace(/\/-[\s\S]*?-\//g, ' ');
+    s = s.replace(/--[^\n]*/g, ' ');
+    return s;
+  }
+
+  function hasLeanSorry(code) {
+    const cleaned = stripLeanComments(code);
+    return /\bsorry\b/.test(cleaned);
+  }
+
+  function extractGoalState(infoviewText) {
+    const raw = String(infoviewText || '').replace(/\r\n/g, '\n').trim();
+    if (!raw) return '';
+
+    const lines = raw.split('\n').map((l) => l.trimEnd());
+    const turnstileIdx = lines.findIndex((l) => /^\s*⊢/.test(l));
+    if (turnstileIdx !== -1) {
+      // Walk backward to include hypotheses right above ⊢, stopping at Infoview section headers
+      let start = turnstileIdx;
+      while (start > 0) {
+        const prev = lines[start - 1].trim();
+        if (!prev || /^(?:Tactic state|All messages|Messages|Expected type|No info found|\d+\s+goals?)$/i.test(prev)) {
+          break;
+        }
+        if (/^(?:error|warning|info):/i.test(prev)) break;
+        start--;
+      }
+      // Walk forward to capture multi-line goal conclusions or second goal if short
+      let end = turnstileIdx + 1;
+      while (end < lines.length && end - start < 10) {
+        const cur = lines[end].trim();
+        if (!cur || /^(?:All messages|Messages|Expected type|error:|warning:|info:)/i.test(cur)) break;
+        end++;
+      }
+      return lines.slice(start, end).join('\n').trim();
+    }
+
+    if (/\b(?:No goals|Goals accomplished)\b/i.test(raw)) {
+      return 'Goals accomplished';
+    }
+    return '';
+  }
+
+  function analyzeLeanInspection(inspected) {
+    const diags = Array.isArray(inspected?.diagnostics) ? inspected.diagnostics : [];
+    const infoview = String(inspected?.infoview || '').replace(/\r\n/g, '\n').trim();
+    const goal = extractGoalState(infoview);
+    const isBusy = /\b(?:checking|processing|elaborating|waiting for lean|starting lean server)\b/i.test(infoview) && !diags.length;
+
+    const errors = [];
+    for (const d of diags) {
+      if (d && d.severity === 'error' && d.message) {
+        errors.push(`Line ${d.line || 1}: ${String(d.message).trim()}`);
+      }
+    }
+
+    if (!errors.length && infoview) {
+      const errMatch = infoview.match(
+        /(?:^|\n)([^\n]*\b(?:error:|type mismatch|application type mismatch|unknown identifier|unknown constant|failed to synthesize|unsolved goals|expected token|tactic '[^']+' failed|invalid field|function expected)[^\n]*(?:\n[^\n]{1,140})?)/i
+      );
+      if (errMatch) {
+        errors.push(errMatch[1].trim());
+      }
+    }
+
+    return {
+      hasErrors: errors.length > 0,
+      isBusy,
+      errors,
+      errorSummary: errors.join('\n').slice(0, 1200),
+      goal
+    };
+  }
+
+  function buildGoalDiff(beforeGoal, afterGoal, afterInspection) {
+    const before = String(beforeGoal || '').trim();
+    const after = String(afterGoal || '').trim();
+    const analysis = afterInspection ? analyzeLeanInspection(afterInspection) : { hasErrors: false, errorSummary: '' };
+
+    if (analysis.hasErrors) {
+      return {
+        status: 'error',
+        before,
+        after,
+        error: analysis.errorSummary
+      };
+    }
+    if (after === 'Goals accomplished' && before !== 'Goals accomplished') {
+      return { status: 'solved', before, after, error: '' };
+    }
+    if (after && after !== before) {
+      return { status: 'changed', before, after, error: '' };
+    }
+    return { status: 'unchanged', before, after, error: '' };
+  }
+
+  // ---- Widget 7: Interactive Tactic Coach (`tactics`) ----
+  function buildTacticsWidget(spec, callbacks = {}) {
+    const rawList = Array.isArray(spec.suggestions)
+      ? spec.suggestions
+      : Array.isArray(spec.tactics)
+        ? spec.tactics
+        : Array.isArray(spec.items)
+          ? spec.items
+          : [];
+    const suggestions = rawList
+      .map((item) => {
+        if (typeof item === 'string') {
+          return { tactic: item.trim(), why: '' };
+        }
+        if (!item || typeof item !== 'object') return null;
+        const tactic = String(item.tactic ?? item.code ?? item.command ?? item.name ?? '').trim();
+        const why = String(item.why ?? item.explain ?? item.explanation ?? item.effect ?? item.description ?? item.note ?? '').trim();
+        return tactic ? { tactic, why } : null;
+      })
+      .filter(Boolean);
+
+    if (!suggestions.length) return buildFallbackWidget(spec, callbacks);
+
+    const card = document.createElement('div');
+    card.className = 'lsb-genui-card lsb-genui-tactics';
+
+    const header = document.createElement('div');
+    header.className = 'lsb-genui-head';
+    header.innerHTML = `<span class="lsb-genui-tag">Tactic Coach</span><span class="lsb-genui-title">${formatInlineCode(spec.title || 'Suggested Next Tactics')}</span>`;
+    card.appendChild(header);
+
+    if (spec.goal && String(spec.goal).trim()) {
+      const goalBox = document.createElement('pre');
+      goalBox.className = 'lsb-tactic-goal';
+      goalBox.textContent = String(spec.goal).trim();
+      card.appendChild(goalBox);
+    }
+
+    const listEl = document.createElement('div');
+    listEl.className = 'lsb-tactic-list';
+
+    const diffSlot = document.createElement('div');
+    diffSlot.className = 'lsb-goal-diff-slot';
+    diffSlot.style.display = 'none';
+
+    function renderDiffResult(tactic, res) {
+      diffSlot.style.display = 'block';
+      diffSlot.textContent = '';
+
+      const box = document.createElement('div');
+      const status = res?.diff?.status || (res?.ok ? 'unchanged' : 'error');
+      box.className = `lsb-goal-diff is-${status}`;
+
+      const top = document.createElement('div');
+      top.className = 'lsb-goal-diff-head';
+      const titleSpan = document.createElement('span');
+      titleSpan.className = 'lsb-goal-diff-title';
+      if (status === 'solved') {
+        titleSpan.innerHTML = `✓ Goals accomplished with <code class="lsb-inline-code">${escapeHtml(tactic.split('\n')[0].slice(0, 32))}</code>`;
+      } else if (status === 'changed') {
+        titleSpan.textContent = `Goal updated · inserted on line ${res.insertedLine || ''}`.trim();
+      } else if (status === 'error') {
+        titleSpan.textContent = 'Tactic reported a Lean error';
+      } else {
+        titleSpan.textContent = `Inserted on line ${res.insertedLine || ''} — check Infoview`.trim();
+      }
+      top.appendChild(titleSpan);
+
+      if (res?.ok && typeof callbacks.onUndoSandbox === 'function') {
+        const undoBtn = document.createElement('button');
+        undoBtn.type = 'button';
+        undoBtn.className = 'lsb-tactic-undo-btn';
+        undoBtn.textContent = 'Undo';
+        undoBtn.addEventListener('click', async () => {
+          undoBtn.disabled = true;
+          await callbacks.onUndoSandbox();
+          diffSlot.style.display = 'none';
+        });
+        top.appendChild(undoBtn);
+      }
+      box.appendChild(top);
+
+      if (status === 'changed' || status === 'solved') {
+        if (res.diff.before) {
+          const bRow = document.createElement('div');
+          bRow.className = 'lsb-goal-diff-row is-before';
+          bRow.innerHTML = `<span class="lsb-goal-diff-lbl">Before</span><pre class="lsb-goal-diff-pre">${escapeHtml(res.diff.before)}</pre>`;
+          box.appendChild(bRow);
+        }
+        if (res.diff.after) {
+          const aRow = document.createElement('div');
+          aRow.className = 'lsb-goal-diff-row is-after';
+          aRow.innerHTML = `<span class="lsb-goal-diff-lbl">After</span><pre class="lsb-goal-diff-pre">${escapeHtml(res.diff.after)}</pre>`;
+          box.appendChild(aRow);
+        }
+      } else if (status === 'error' && (res?.diff?.error || res?.message)) {
+        const errPre = document.createElement('pre');
+        errPre.className = 'lsb-goal-diff-err';
+        errPre.textContent = String(res.diff?.error || res.message).slice(0, 320);
+        box.appendChild(errPre);
+      }
+
+      diffSlot.appendChild(box);
+    }
+
+    for (const item of suggestions) {
+      const row = document.createElement('div');
+      row.className = 'lsb-tactic-row';
+
+      const top = document.createElement('div');
+      top.className = 'lsb-tactic-top';
+
+      const codeEl = document.createElement('code');
+      codeEl.className = 'lsb-tactic-code';
+      codeEl.innerHTML = highlightLineHtml(item.tactic.replace(/\n/g, ' ; '), 'lean');
+      if (item.tactic.includes('\n')) {
+        codeEl.textContent = item.tactic;
+        codeEl.classList.add('is-multiline');
+      }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      if (typeof callbacks.onInsertTactic === 'function') {
+        btn.className = 'lsb-tactic-insert-btn';
+        btn.textContent = '+ Insert';
+        btn.title = 'Insert tactic at cursor in live Sandbox and compare ⊢ goal';
+        btn.addEventListener('click', async () => {
+          btn.disabled = true;
+          const prevText = btn.textContent;
+          btn.textContent = 'Applying...';
+          try {
+            const res = await callbacks.onInsertTactic(item.tactic);
+            renderDiffResult(item.tactic, res);
+          } finally {
+            btn.disabled = false;
+            btn.textContent = prevText;
+          }
+        });
+      } else {
+        btn.className = 'lsb-genui-mini-btn';
+        btn.textContent = 'Copy';
+        btn.addEventListener('click', () => {
+          if (typeof callbacks.onCopy === 'function') callbacks.onCopy(item.tactic);
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+        });
+      }
+
+      top.append(codeEl, btn);
+      row.appendChild(top);
+
+      if (item.why) {
+        const whyEl = document.createElement('div');
+        whyEl.className = 'lsb-tactic-why';
+        whyEl.innerHTML = formatInlineCode(item.why);
+        row.appendChild(whyEl);
+      }
+
+      listEl.appendChild(row);
+    }
+
+    card.append(diffSlot, listEl);
+    return card;
+  }
+
   // ---- VS Code-Style Lean 4 Unicode Input Engine (`\to` -> `→`, `\alpha` -> `α`) ----
   const LEAN_SYMBOL_MAP = {
     // Arrows
@@ -2274,7 +2552,11 @@
     expandLeanAbbrevAtCursor,
     attachLeanSymbolInput,
     mergeVoiceTranscript,
-    attachVoiceInput
+    attachVoiceInput,
+    hasLeanSorry,
+    extractGoalState,
+    analyzeLeanInspection,
+    buildGoalDiff
   };
 
   if (typeof module !== 'undefined' && module.exports) {

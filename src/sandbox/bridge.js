@@ -764,6 +764,150 @@
       } else {
         reply({ ok: false, reason: 'apply_failed' });
       }
+      return;
+    }
+
+    if (msg.action === 'undo') {
+      try {
+        if (typeof editor.trigger === 'function') {
+          editor.trigger('lean-lens', 'undo', null);
+        }
+        const model = editor.getModel();
+        reply({
+          ok: true,
+          code: model ? model.getValue() : '',
+          lineCount: model ? model.getLineCount() : 0
+        });
+      } catch (_) {
+        reply({ ok: false, reason: 'undo_failed' });
+      }
+      return;
+    }
+
+    if (msg.action === 'focusSorry') {
+      const model = editor.getModel();
+      const total = model.getLineCount();
+      let foundLine = -1;
+      let foundCol = 1;
+      for (let ln = 1; ln <= total; ln++) {
+        const text = model.getLineContent(ln);
+        const codePart = text.replace(/--.*$/, '');
+        const m = /\bsorry\b/.exec(codePart);
+        if (m) {
+          foundLine = ln;
+          foundCol = m.index + 1;
+          break;
+        }
+      }
+      if (foundLine > 0) {
+        editor.setPosition({ lineNumber: foundLine, column: foundCol });
+        if (typeof editor.revealLineInCenter === 'function') {
+          editor.revealLineInCenter(foundLine);
+        }
+        reply({ ok: true, line: foundLine, column: foundCol });
+      } else {
+        reply({ ok: false, reason: 'no_sorry' });
+      }
+      return;
+    }
+
+    if (msg.action === 'insertTactic') {
+      const tactic = String(msg.tactic || '').replace(/\r\n/g, '\n').trim();
+      if (!tactic) {
+        reply({ ok: false, reason: 'empty_tactic' });
+        return;
+      }
+      const model = editor.getModel();
+      const pos = typeof editor.getPosition === 'function' ? editor.getPosition() : { lineNumber: model.getLineCount(), column: 1 };
+      const lineNum = Math.max(1, Math.min(model.getLineCount(), pos?.lineNumber || 1));
+      const lineText = model.getLineContent(lineNum);
+      const codePart = lineText.replace(/--.*$/, '');
+      const sorryMatch = /\bsorry\b/.exec(codePart);
+
+      let editRange;
+      let insertText;
+      let targetLine = lineNum;
+
+      if (sorryMatch) {
+        const leading = (lineText.match(/^[ \t]*/) || [''])[0];
+        const formatted = tactic
+          .split('\n')
+          .map((l, idx) => (idx === 0 ? l : leading + l))
+          .join('\n');
+        editRange = {
+          startLineNumber: lineNum,
+          startColumn: sorryMatch.index + 1,
+          endLineNumber: lineNum,
+          endColumn: sorryMatch.index + 1 + sorryMatch[0].length
+        };
+        insertText = formatted;
+        targetLine = lineNum + tactic.split('\n').length - 1;
+      } else if (!lineText.trim()) {
+        // Empty line: inherit indentation from nearest non-empty line above
+        let indent = '  ';
+        for (let ln = lineNum - 1; ln >= 1; ln--) {
+          const prev = model.getLineContent(ln);
+          if (prev.trim()) {
+            const baseIndent = (prev.match(/^[ \t]*/) || [''])[0];
+            indent = /(?:\bby|=>)\s*$/.test(prev.replace(/--.*$/, '').trimEnd())
+              ? `${baseIndent}  `
+              : baseIndent;
+            break;
+          }
+        }
+        insertText = tactic
+          .split('\n')
+          .map((l) => indent + l)
+          .join('\n');
+        editRange = {
+          startLineNumber: lineNum,
+          startColumn: 1,
+          endLineNumber: lineNum,
+          endColumn: model.getLineMaxColumn(lineNum)
+        };
+        targetLine = lineNum + tactic.split('\n').length - 1;
+      } else {
+        const baseIndent = (lineText.match(/^[ \t]*/) || [''])[0];
+        const trimmedCode = codePart.trimEnd();
+        const indent = /(?:\bby|=>)\s*$/.test(trimmedCode) ? `${baseIndent}  ` : baseIndent;
+        const formatted = tactic
+          .split('\n')
+          .map((l) => indent + l)
+          .join('\n');
+        const endCol = model.getLineMaxColumn(lineNum);
+        editRange = {
+          startLineNumber: lineNum,
+          startColumn: endCol,
+          endLineNumber: lineNum,
+          endColumn: endCol
+        };
+        insertText = `\n${formatted}`;
+        targetLine = lineNum + tactic.split('\n').length;
+      }
+
+      editor.pushUndoStop();
+      const ok = editor.executeEdits('lean-lens-tactic', [
+        { range: editRange, text: insertText, forceMoveMarkers: true }
+      ]);
+      editor.pushUndoStop();
+
+      if (!ok) {
+        reply({ ok: false, reason: 'insert_failed' });
+        return;
+      }
+
+      const finalLine = Math.max(1, Math.min(model.getLineCount(), targetLine));
+      const finalCol = model.getLineMaxColumn(finalLine);
+      editor.setPosition({ lineNumber: finalLine, column: finalCol });
+      if (typeof editor.revealLineInCenter === 'function') {
+        editor.revealLineInCenter(finalLine);
+      }
+      reply({
+        ok: true,
+        code: model.getValue(),
+        lineCount: model.getLineCount(),
+        insertedLine: finalLine
+      });
     }
   });
 })();

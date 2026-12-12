@@ -142,6 +142,19 @@ In this highlight popover, keep explanations clean and airy. Emit a fenced \`\`\
   ]
 }
 \`\`\`
+
+5. **Interactive Tactic Coach (\`tactics\`)** (when asked for next proof tactics for a \`⊢\` goal):
+\`\`\`genui
+{
+  "type": "tactics",
+  "title": "Next tactics",
+  "goal": "n : Nat\\n⊢ n + 0 = n",
+  "suggestions": [
+    { "tactic": "rfl", "why": "Closes definitional equalities directly." },
+    { "tactic": "simp", "why": "Simplifies with standard Nat lemmas." }
+  ]
+}
+\`\`\`
 `
       : `
 ### Generative UI (GenUI) Interactive Widgets

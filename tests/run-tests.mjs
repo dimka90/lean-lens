@@ -763,4 +763,67 @@ test('Speech-to-text merges transcripts cleanly and wires Tutor, Popover, and Si
   assert.ok(fs.existsSync(path.join(ROOT, 'src/permissions/mic.js')), 'Expected src/permissions/mic.js');
 });
 
+test('genui detects sorry exercises accurately and ignores comments', () => {
+  assert.equal(genui.hasLeanSorry('theorem t : 1 = 1 := by\n  sorry'), true);
+  assert.equal(genui.hasLeanSorry('def f (n : Nat) : Nat := sorry'), true);
+  assert.equal(genui.hasLeanSorry('-- sorry, this is just a comment\ndef f := 1'), false);
+  assert.equal(genui.hasLeanSorry('/- sorry inside block comment -/\n#eval 1 + 1'), false);
+  assert.equal(genui.hasLeanSorry('def sorryName := 42'), false);
+});
+
+test('genui extracts Lean 4 goal states, compiler diagnostics, and Before/After goal diffs', () => {
+  const iv = 'Tactic state\n1 goal\nn : Nat\n⊢ n + 0 = n\nAll messages\n';
+  assert.equal(genui.extractGoalState(iv), 'n : Nat\n⊢ n + 0 = n');
+  assert.equal(genui.extractGoalState('No goals\n'), 'Goals accomplished');
+
+  const okCheck = genui.analyzeLeanInspection({ diagnostics: [], infoview: 'No goals' });
+  assert.equal(okCheck.hasErrors, false);
+  assert.equal(okCheck.goal, 'Goals accomplished');
+
+  const errCheck = genui.analyzeLeanInspection({
+    diagnostics: [{ line: 3, severity: 'error', message: 'type mismatch' }],
+    infoview: ''
+  });
+  assert.equal(errCheck.hasErrors, true);
+  assert.ok(errCheck.errorSummary.includes('Line 3: type mismatch'));
+
+  const solvedDiff = genui.buildGoalDiff('n : Nat\n⊢ n + 0 = n', 'Goals accomplished', { diagnostics: [], infoview: 'No goals' });
+  assert.equal(solvedDiff.status, 'solved');
+
+  const changedDiff = genui.buildGoalDiff('n : Nat\n⊢ n + 0 = n', '⊢ 0 + 0 = 0', { diagnostics: [], infoview: '⊢ 0 + 0 = 0' });
+  assert.equal(changedDiff.status, 'changed');
+
+  const errDiff = genui.buildGoalDiff('⊢ P', '', { diagnostics: [{ line: 2, severity: 'error', message: "tactic 'rfl' failed" }], infoview: '' });
+  assert.equal(errDiff.status, 'error');
+});
+
+test('genui parses tactics widgets and wires Auto-Verify/Fix, Tactic Insert, and Solve across modules', () => {
+  const sample = '```tactics\n{"title":"Next","goal":"⊢ n + 0 = n","suggestions":[{"tactic":"rfl","why":"Closes definitional equality"}]}\n```';
+  const segs = genui.parseSegments(sample);
+  assert.equal(segs.length, 1);
+  assert.equal(segs[0].type, 'genui');
+  assert.equal(segs[0].spec.type, 'tactics');
+  assert.equal(segs[0].spec.suggestions.length, 1);
+
+  const bridge = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
+  assert.ok(bridge.includes("msg.action === 'insertTactic'"), 'Expected insertTactic bridge command');
+  assert.ok(bridge.includes("msg.action === 'undo'"), 'Expected undo bridge command');
+  assert.ok(bridge.includes("msg.action === 'focusSorry'"), 'Expected focusSorry bridge command');
+
+  const spHtml = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
+  assert.ok(spHtml.includes('lsb-coach-fix'), 'Expected Fix button in Coach bar');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('autoFixSandboxCode'), 'Expected Compiler-in-the-Loop autoFixSandboxCode');
+  assert.ok(spJs.includes('verifyAfterTranslate'), 'Expected automatic verification after Lean 4 translation');
+  assert.ok(spJs.includes('insertTacticIntoSandbox'), 'Expected one-click tactic insert + goal diff');
+  assert.ok(spJs.includes('solveExerciseInSandbox'), 'Expected sorry exercise loader');
+
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
+  assert.ok(contentJs.includes('hasLeanSorry') && contentJs.includes('solveInSandbox'), 'Expected sorry detector and Solve button in content-script.js');
+
+  const darkCss = fs.readFileSync(path.join(ROOT, 'src/content/dark-theme.css'), 'utf8');
+  assert.ok(darkCss.includes('.lsb-page-run-btn.is-solve'), 'Expected Solve pill styles in dark-theme.css');
+});
+
 console.log(`\nAll ${passed} tests passed!`);
