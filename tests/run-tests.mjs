@@ -701,4 +701,43 @@ test('Chrome Web Store compliance, Delete All Data integrity, and sender hardeni
   assert.ok(bgJs.includes('tab?.pendingUrl || tab?.url'), 'Expected pendingUrl fallback in INJECT_TAB');
 });
 
+test('UX upgrades: auto-growing multiline composer, adjustable font size, draggable dock, and frictionless Run boot', () => {
+  const spHtml = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
+  assert.ok(spHtml.includes('<textarea rows="1" class="lsb-drawer-input"'), 'Expected multiline textarea composer in Tutor');
+  assert.ok(spHtml.includes('lsb-composer-bar'), 'Expected ChatGPT-style composer bottom action bar');
+  assert.ok(spHtml.includes('lsb-font-dec') && spHtml.includes('lsb-font-inc') && spHtml.includes('lsb-font-reset'), 'Expected Text size stepper in Setup');
+
+  const spCss = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.css'), 'utf8');
+  assert.ok(spCss.includes('--lsb-scale: 1'), 'Expected --lsb-scale CSS custom property in sidepanel.css');
+  assert.ok(spCss.includes('calc(13.5px * var(--lsb-scale, 1))'), 'Expected scalable reading font sizes');
+  assert.ok(spCss.includes('.lsb-font-control'), 'Expected font size stepper styles');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('autoResizeComposer'), 'Expected auto-resizing Tutor textarea handler');
+  assert.ok(spJs.includes('ensureSandboxTabLoaded'), 'Expected active sandbox tab auto-load on switching to Run');
+  assert.ok(spJs.includes('fontScale: 100'), 'Expected fontScale default in sidepanel.js');
+  assert.ok(spJs.includes('applyFontScale'), 'Expected live font scale handler in sidepanel.js');
+  assert.ok(spJs.includes("data.type === 'bridgeReady'"), 'Expected bridgeReady font-size sync');
+
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'src/popup/popup.html'), 'utf8');
+  assert.ok(popupHtml.includes('id="fontDecBtn"') && popupHtml.includes('id="fontIncBtn"'), 'Expected quick Text Size stepper in toolbar popup');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'src/popup/popup.js'), 'utf8');
+  assert.ok(popupJs.includes('updateFontScale'), 'Expected font scale persistence in popup.js');
+
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
+  assert.ok(contentJs.includes('<textarea rows="1" class="lsb-pop-input"'), 'Expected multiline textarea composer in Highlight Popover');
+  assert.ok(contentJs.includes('autoResizePopInput'), 'Expected auto-resizing popover textarea handler');
+  assert.ok(contentJs.includes('lsb-dock-drag'), 'Expected draggable grip handle on floating dock');
+  assert.ok(contentJs.includes('applyDockPosition') && contentJs.includes('lsb_dock_pos'), 'Expected persisted draggable dock positioning');
+  assert.ok(contentJs.includes('subbar-below') && contentJs.includes('align-left'), 'Expected smart subbar flip/alignment for moved dock');
+  assert.ok(contentJs.includes('applyFontScale') && contentJs.includes('fontScale: 100'), 'Expected live font scaling in content-script Shadow DOM');
+
+  const bridgeJs = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
+  assert.ok(bridgeJs.includes("msg.action === 'setFontSize'"), 'Expected live Monaco editor fontSize bridge command');
+  assert.ok(bridgeJs.includes("type: 'bridgeReady'"), 'Expected bridgeReady handshake from sandbox iframe');
+
+  const bgJs = fs.readFileSync(path.join(ROOT, 'src/background/service-worker.js'), 'utf8');
+  assert.ok(bgJs.includes('fontScale: 100'), 'Expected fontScale default in service-worker.js');
+});
+
 console.log(`\nAll ${passed} tests passed!`);

@@ -49,9 +49,18 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flushIfPending();
     });
+    try {
+      window.parent.postMessage({ channel: CHANNEL, type: 'bridgeReady' }, '*');
+    } catch (_) {}
   }
   let cachedHandles = { editor: null, leanMonaco: null };
   let desiredMode = new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark';
+  let desiredFontSize = 14;
+
+  function clampEditorFontSize(sz) {
+    const n = Math.round(Number(sz));
+    return Number.isFinite(n) ? Math.max(10, Math.min(24, n)) : 14;
+  }
 
   function isMonacoEditor(obj) {
     return Boolean(
@@ -216,8 +225,11 @@
           st.id = 'lsb-infoview-polish';
           (doc.head || doc.documentElement).appendChild(st);
         }
+        const fontPct = Math.round((desiredFontSize / 14) * 100);
+        const fontRule = desiredFontSize !== 14 ? `body { font-size: ${fontPct}% !important; }` : '';
         const css = `
           html, body { overscroll-behavior: contain !important; }
+          ${fontRule}
           ${isDark ? INFOVIEW_SCROLLBAR_CSS + INFOVIEW_DARK_CSS : ''}
         `;
         if (st.textContent !== css) st.textContent = css;
@@ -373,6 +385,7 @@
     tunedEditors.add(editor);
     try {
       editor.updateOptions({
+        fontSize: desiredFontSize,
         minimap: { enabled: false },
         folding: false,
         smoothScrolling: false,
@@ -407,6 +420,7 @@
       leanMonaco.updateVSCodeOptions({
         'workbench.colorTheme': isLight ? 'Default Light Modern' : 'Default Dark Modern',
         'editor.fontFamily': "'DejaVu Sans Mono', 'JuliaMono', 'Noto Color Emoji', monospace",
+        'editor.fontSize': desiredFontSize,
         'editor.fontLigatures': false,
         'editor.semanticHighlighting.enabled': true,
         // Trim heavy Monaco visual features that cause typing/scroll lag inside a narrow Side Panel
@@ -601,6 +615,21 @@
       } else {
         reply({ ok: false, reason: 'leanmonaco_not_ready' });
       }
+      return;
+    }
+
+    if (msg.action === 'setFontSize') {
+      desiredFontSize = clampEditorFontSize(msg.fontSize);
+      try {
+        if (leanMonaco && typeof leanMonaco.updateVSCodeOptions === 'function') {
+          leanMonaco.updateVSCodeOptions({ 'editor.fontSize': desiredFontSize });
+        }
+        if (editor && typeof editor.updateOptions === 'function') {
+          editor.updateOptions({ fontSize: desiredFontSize });
+        }
+      } catch (_) {}
+      polishInfoviewIframe(desiredMode);
+      reply({ ok: true, fontSize: desiredFontSize });
       return;
     }
 

@@ -13,6 +13,7 @@ const DEFAULT_SETTINGS = {
   enableGenUI: true,
   autoExplainOnSelect: false,
   explainDepth: 'simple',
+  fontScale: 100,
   customInstructions: ''
 };
 

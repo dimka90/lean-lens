@@ -21,11 +21,36 @@
   const statChapters = document.getElementById('statChapters');
   const statVocab = document.getElementById('statVocab');
   const statPage = document.getElementById('statPage');
+  const fontDecBtn = document.getElementById('fontDecBtn');
+  const fontResetBtn = document.getElementById('fontResetBtn');
+  const fontIncBtn = document.getElementById('fontIncBtn');
 
   let activeTab = null;
   let isPaused = false;
   let globalChapters = 0;
   let globalVocab = 0;
+  let currentFontScale = 100;
+
+  function clampFontScale(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return 100;
+    return Math.max(80, Math.min(150, Math.round(n / 10) * 10));
+  }
+
+  function renderFontScaleUi(scale) {
+    currentFontScale = clampFontScale(scale);
+    if (fontResetBtn) fontResetBtn.textContent = `${currentFontScale}%`;
+    if (fontDecBtn) fontDecBtn.disabled = currentFontScale <= 80;
+    if (fontIncBtn) fontIncBtn.disabled = currentFontScale >= 150;
+  }
+
+  async function updateFontScale(nextScale) {
+    const next = clampFontScale(nextScale);
+    renderFontScaleUi(next);
+    const data = await chrome.storage.local.get(['lsb_settings']);
+    const merged = { ...(data.lsb_settings || {}), fontScale: next };
+    await chrome.storage.local.set({ lsb_settings: merged });
+  }
 
   async function getCurrentTab() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -55,7 +80,7 @@
   }
 
   async function loadGlobalStats() {
-    const data = await chrome.storage.local.get(['lsb_completed', 'lsb_vocab', 'lsb_theme', 'lsb_paused']);
+    const data = await chrome.storage.local.get(['lsb_completed', 'lsb_vocab', 'lsb_theme', 'lsb_paused', 'lsb_settings']);
     isPaused = Boolean(data.lsb_paused);
     globalChapters = Object.keys(data.lsb_completed || {}).length;
     globalVocab = (data.lsb_vocab || []).length;
@@ -63,6 +88,7 @@
     statChapters.textContent = String(globalChapters);
     statVocab.textContent = String(globalVocab);
     setThemeButtons(data.lsb_theme || 'dark');
+    renderFontScaleUi(data.lsb_settings?.fontScale);
   }
 
   function pingTab(tabId) {
@@ -197,6 +223,10 @@
       window.close();
     });
   });
+
+  if (fontDecBtn) fontDecBtn.addEventListener('click', () => updateFontScale(currentFontScale - 10));
+  if (fontResetBtn) fontResetBtn.addEventListener('click', () => updateFontScale(100));
+  if (fontIncBtn) fontIncBtn.addEventListener('click', () => updateFontScale(currentFontScale + 10));
 
   await refresh();
 })();

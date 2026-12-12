@@ -1909,13 +1909,14 @@
       inputEl.value = res.text;
       inputEl.setSelectionRange(res.cursor, res.cursor);
       updateHint();
+      try { inputEl.dispatchEvent(new Event('input', { bubbles: true })); } catch (_) {}
       return true;
     }
 
     inputEl.addEventListener('input', updateHint);
     inputEl.addEventListener('click', updateHint);
     inputEl.addEventListener('keyup', (e) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') updateHint();
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') updateHint();
     });
     inputEl.addEventListener('blur', () => {
       setTimeout(() => {

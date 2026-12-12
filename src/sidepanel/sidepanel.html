@@ -99,11 +99,13 @@
               <div class="lsb-sym-hint lsb-drawer-sym-hint" style="display:none"></div>
               <div class="lsb-sym-palette lsb-drawer-sym-palette" style="display:none"></div>
               <div class="lsb-composer-pill">
-                <input type="text" class="lsb-drawer-input" placeholder="Ask Lean Lens... (try \to, \a, \forall)" />
-                <button type="button" class="lsb-sym-toggle lsb-drawer-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
-                <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
-                </button>
+                <textarea rows="1" class="lsb-drawer-input" placeholder="Ask Lean Lens... (try \to, \a, \forall)"></textarea>
+                <div class="lsb-composer-bar">
+                  <button type="button" class="lsb-sym-toggle lsb-drawer-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
+                  <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send (Enter · Shift+Enter for new line)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                  </button>
+                </div>
               </div>
             </div>
           </form>
@@ -346,6 +348,18 @@
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
                       <span>Deep</span>
                     </button>
+                  </div>
+                </div>
+
+                <div class="lsb-switch-row lsb-seg-row">
+                  <div class="lsb-switch-copy">
+                    <span class="lsb-switch-title">Text size</span>
+                    <span class="lsb-switch-sub">Scale Tutor, Popover, Notes &amp; Sandbox (Ctrl + / −)</span>
+                  </div>
+                  <div class="lsb-font-control" role="group" aria-label="Text size">
+                    <button type="button" class="lsb-font-btn lsb-font-dec" title="Decrease text size (Ctrl + −)">A−</button>
+                    <button type="button" class="lsb-font-val lsb-font-reset" title="Click to reset text size to 100%">100%</button>
+                    <button type="button" class="lsb-font-btn lsb-font-inc" title="Increase text size (Ctrl + +)">A+</button>
                   </div>
                 </div>
               </div>

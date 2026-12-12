@@ -125,8 +125,13 @@ def double (n : Nat) : Nat :=
     enableGenUI: true,
     autoExplainOnSelect: false,
     explainDepth: 'simple',
+    fontScale: 100,
     customInstructions: ''
   };
+
+  const FONT_SCALE_MIN = 80;
+  const FONT_SCALE_MAX = 150;
+  const FONT_SCALE_STEP = 10;
 
   const MAX_SANDBOX_TABS = 3;
   const SANDBOX_BRIDGE_CHANNEL = 'lean-lens-sandbox';
@@ -240,6 +245,9 @@ def double (n : Nat) : Nat :=
     setGenui: document.querySelector('.lsb-set-genui'),
     setAuto: document.querySelector('.lsb-set-auto'),
     depthBtns: Array.from(document.querySelectorAll('.lsb-seg-btn')),
+    fontDecBtn: document.querySelector('.lsb-font-dec'),
+    fontResetBtn: document.querySelector('.lsb-font-reset'),
+    fontIncBtn: document.querySelector('.lsb-font-inc'),
     setCustom: document.querySelector('.lsb-set-custom'),
     connStatus: document.querySelector('.lsb-conn-status')
   };
@@ -390,20 +398,23 @@ def double (n : Nat) : Nat :=
   // ---------------- Tabs Navigation ----------------
   const KNOWN_PANELS = new Set(['ai', 'vocab', 'notes', 'settings', 'sandbox']);
 
-  function switchTab(tab) {
+  function switchTab(tab, opts = {}) {
     state.activeTab = tab;
     saveGlobal('lsb_active_tab', tab);
     document.querySelectorAll('.lsb-dtab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     document.querySelectorAll('.lsb-pane').forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
     if (tab === 'sandbox') {
+      const autoLoad = opts.autoLoadSandbox !== false;
       if (!state.sandbox.tabs.length) {
         const scratch = createSandboxTab({
           kind: 'scratch',
           name: 'Scratch.lean',
           code: DEFAULT_SANDBOX_CODE,
-          deferLoad: true
+          deferLoad: !autoLoad
         });
-        activateSandboxTab(scratch.id);
+        activateSandboxTab(scratch.id, { autoLoad });
+      } else if (autoLoad) {
+        ensureSandboxTabLoaded(getActiveSandboxTab());
       }
     } else if (tab === 'vocab') {
       renderVocabTab();
@@ -433,6 +444,13 @@ def double (n : Nat) : Nat :=
     if (!data || data.channel !== SANDBOX_BRIDGE_CHANNEL) return;
     if (data.type === 'contentChanged') {
       handleSandboxContentChanged(ev.source, data);
+      return;
+    }
+    if (data.type === 'bridgeReady') {
+      const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === ev.source);
+      if (tab && clampFontScale(state.settings.fontScale) !== 100) {
+        pushFontSizeToSandboxTab(tab);
+      }
       return;
     }
     if (!data.reqId) return;
@@ -660,7 +678,7 @@ def double (n : Nat) : Nat :=
       const wantedId = saved && typeof saved.activeTabId === 'string' ? saved.activeTabId : null;
       const activeTab = state.sandbox.tabs.find((t) => t.id === wantedId)
         || state.sandbox.tabs[state.sandbox.tabs.length - 1];
-      if (activeTab) activateSandboxTab(activeTab.id);
+      if (activeTab) activateSandboxTab(activeTab.id, { autoLoad: false });
 
       const maxNum = state.sandbox.tabs.reduce((max, tab) => {
         const match = /^File(\d+)\.lean$/.exec(tab.name);
@@ -702,6 +720,11 @@ def double (n : Nat) : Nat :=
     getSandboxStartEl().classList.toggle('is-hidden', !show);
   }
 
+  function ensureSandboxTabLoaded(tab) {
+    if (!tab || tab.loaded) return;
+    loadTabIframe(tab, tab.code || '', { allowEmpty: true });
+  }
+
   function createSandboxTab({ kind, name, code, deferLoad = false, id }) {
     const iframe = document.createElement('iframe');
     iframe.className = 'lsb-sandbox-iframe';
@@ -731,7 +754,7 @@ def double (n : Nat) : Nat :=
     return tab;
   }
 
-  function activateSandboxTab(tabId) {
+  function activateSandboxTab(tabId, opts = {}) {
     state.sandbox.activeTabId = tabId;
     let activeTab = null;
     for (const tab of state.sandbox.tabs) {
@@ -740,7 +763,12 @@ def double (n : Nat) : Nat :=
       if (isActive) activeTab = tab;
     }
     renderSandboxTabsBar();
-    if (activeTab) updateSandboxBarMeta(activeTab);
+    if (activeTab) {
+      updateSandboxBarMeta(activeTab);
+      if (state.activeTab === 'sandbox' && !sandboxRestoring && opts.autoLoad !== false) {
+        ensureSandboxTabLoaded(activeTab);
+      }
+    }
     updateSandboxStartOverlay();
     scheduleSandboxPersist();
   }
@@ -759,7 +787,7 @@ def double (n : Nat) : Nat :=
         kind: 'scratch',
         name: 'Scratch.lean',
         code: DEFAULT_SANDBOX_CODE,
-        deferLoad: true
+        deferLoad: state.activeTab !== 'sandbox'
       });
       activateSandboxTab(fresh.id);
     } else if (state.sandbox.activeTabId === tabId) {
@@ -799,8 +827,8 @@ def double (n : Nat) : Nat :=
     updateSandboxThemeBtn();
 
     const { tab, created } = getOrCreatePreviewTab(snippet);
-    activateSandboxTab(tab.id);
-    switchTab('sandbox');
+    activateSandboxTab(tab.id, { autoLoad: false });
+    switchTab('sandbox', { autoLoadSandbox: false });
 
     if (created) {
       showToast(`Running in ${tab.name}`);
@@ -1845,6 +1873,7 @@ def double (n : Nat) : Nat :=
         const pos = start + item.sym.length;
         input.focus();
         input.setSelectionRange(pos, pos);
+        autoResizeComposer(input);
       });
       ui.drawerSymPalette.appendChild(b);
     }
@@ -1892,6 +1921,27 @@ def double (n : Nat) : Nat :=
     });
   });
 
+  function autoResizeComposer(el) {
+    if (!el) return;
+    el.style.height = 'auto';
+    const maxH = 168;
+    const nextH = Math.min(el.scrollHeight || 0, maxH);
+    if (nextH > 0) el.style.height = `${nextH}px`;
+    el.style.overflowY = (el.scrollHeight || 0) > maxH ? 'auto' : 'hidden';
+  }
+
+  ui.drawerInput.addEventListener('input', () => autoResizeComposer(ui.drawerInput));
+  ui.drawerInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      if (typeof ui.drawerForm.requestSubmit === 'function') {
+        ui.drawerForm.requestSubmit();
+      } else {
+        ui.drawerForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      }
+    }
+  });
+
   ui.drawerForm.addEventListener('submit', (e) => {
     e.preventDefault();
     if (state.chat.streaming) {
@@ -1901,6 +1951,7 @@ def double (n : Nat) : Nat :=
     const q = ui.drawerInput.value.trim();
     if (!q) return;
     ui.drawerInput.value = '';
+    autoResizeComposer(ui.drawerInput);
     sendAiMessage(q, q);
   });
 
@@ -2505,6 +2556,49 @@ def double (n : Nat) : Nat :=
   // ---------------- Settings Tab ----------------
   let lastSavedSettingsJson = '';
 
+  function clampFontScale(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return 100;
+    const snapped = Math.round(num / FONT_SCALE_STEP) * FONT_SCALE_STEP;
+    return Math.max(FONT_SCALE_MIN, Math.min(FONT_SCALE_MAX, snapped));
+  }
+
+  function editorFontSizeForScale(scale) {
+    return Math.max(10, Math.min(24, Math.round(14 * (clampFontScale(scale) / 100))));
+  }
+
+  function pushFontSizeToSandboxTab(tab) {
+    if (!tab?.loaded) return;
+    const fontSize = editorFontSizeForScale(state.settings.fontScale);
+    sendSandboxBridgeCommand(tab, { action: 'setFontSize', fontSize }, 450).catch?.(() => {});
+  }
+
+  function applyFontScale(scale, opts = {}) {
+    const s = clampFontScale(scale);
+    document.documentElement.style.setProperty('--lsb-scale', String(s / 100));
+    if (ui.fontResetBtn) ui.fontResetBtn.textContent = `${s}%`;
+    if (ui.fontDecBtn) ui.fontDecBtn.disabled = s <= FONT_SCALE_MIN;
+    if (ui.fontIncBtn) ui.fontIncBtn.disabled = s >= FONT_SCALE_MAX;
+    autoResizeComposer(ui.drawerInput);
+    if (!opts.skipSandbox) {
+      for (const tab of state.sandbox.tabs) {
+        pushFontSizeToSandboxTab(tab);
+      }
+    }
+    return s;
+  }
+
+  function setFontScalePreference(nextScale) {
+    const s = clampFontScale(nextScale);
+    if (s === clampFontScale(state.settings.fontScale)) {
+      applyFontScale(s);
+      return;
+    }
+    state.settings.fontScale = s;
+    applyFontScale(s);
+    savePreferencePatch({ fontScale: s }, `Text size: ${s}%`);
+  }
+
   function getDepthSelection() {
     const active = ui.depthBtns.find((btn) => btn.classList.contains('active'));
     return active?.dataset.depth === 'deep' ? 'deep' : 'simple';
@@ -2536,6 +2630,7 @@ def double (n : Nat) : Nat :=
       enableGenUI: ui.setGenui.checked,
       autoExplainOnSelect: ui.setAuto.checked,
       explainDepth: getDepthSelection(),
+      fontScale: clampFontScale(state.settings.fontScale),
       customInstructions: ui.setCustom.value
     };
   }
@@ -2649,6 +2744,7 @@ def double (n : Nat) : Nat :=
     ui.setGenui.checked = state.settings.enableGenUI !== false;
     ui.setAuto.checked = Boolean(state.settings.autoExplainOnSelect);
     setDepthSelection(state.settings.explainDepth);
+    applyFontScale(state.settings.fontScale, { skipSandbox: true });
     ui.setCustom.value = state.settings.customInstructions || '';
     renderQuickModelChips(ui.setProvider.value);
     renderAnalogyLangChips();
@@ -2700,6 +2796,36 @@ def double (n : Nat) : Nat :=
         depth === 'deep' ? 'Explanation mode: Deep' : 'Explanation mode: Simple'
       );
     });
+  });
+
+  if (ui.fontDecBtn) {
+    ui.fontDecBtn.addEventListener('click', () => {
+      setFontScalePreference(clampFontScale(state.settings.fontScale) - FONT_SCALE_STEP);
+    });
+  }
+  if (ui.fontIncBtn) {
+    ui.fontIncBtn.addEventListener('click', () => {
+      setFontScalePreference(clampFontScale(state.settings.fontScale) + FONT_SCALE_STEP);
+    });
+  }
+  if (ui.fontResetBtn) {
+    ui.fontResetBtn.addEventListener('click', () => {
+      setFontScalePreference(100);
+    });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (e.key === '+' || e.key === '=') {
+      e.preventDefault();
+      setFontScalePreference(clampFontScale(state.settings.fontScale) + FONT_SCALE_STEP);
+    } else if (e.key === '-' || e.key === '_') {
+      e.preventDefault();
+      setFontScalePreference(clampFontScale(state.settings.fontScale) - FONT_SCALE_STEP);
+    } else if (e.key === '0') {
+      e.preventDefault();
+      setFontScalePreference(100);
+    }
   });
 
   if (ui.toggleKeyBtn) {
@@ -2783,6 +2909,7 @@ def double (n : Nat) : Nat :=
         state.sandbox = { theme: 'dark', tabs: [], activeTabId: null, nextCustomNum: 2 };
 
         ui.drawerChat.textContent = '';
+        applyFontScale(100, { skipSandbox: true });
         updateTutorEmptyState();
         updateSandboxThemeBtn();
         populateSettingsForm();
@@ -2825,7 +2952,11 @@ def double (n : Nat) : Nat :=
     }
     if (changes.lsb_settings) {
       const next = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
+      const prevScale = clampFontScale(state.settings.fontScale);
       state.settings = next;
+      if (clampFontScale(next.fontScale) !== prevScale) {
+        applyFontScale(next.fontScale);
+      }
       if (JSON.stringify(next) !== lastSavedSettingsJson && state.activeTab === 'settings') {
         populateSettingsForm();
       }
@@ -2872,6 +3003,7 @@ def double (n : Nat) : Nat :=
     restoreSandboxState(data.lsb_sandbox_state);
 
     updateSandboxThemeBtn();
+    applyFontScale(state.settings.fontScale, { skipSandbox: true });
     updateTutorEmptyState();
     renderChatHistoryList();
     populateSettingsForm();

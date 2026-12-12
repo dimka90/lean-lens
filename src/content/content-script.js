@@ -52,7 +52,8 @@
     play: svgIcon('<rect x="3" y="4" width="18" height="16" rx="3.5" fill="currentColor" fill-opacity="0.12"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2z" fill="currentColor" stroke="none"/>', 15),
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
     layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13),
-    power: svgIcon('<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>', 15)
+    power: svgIcon('<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>', 15),
+    grip: '<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="7" cy="8" r="1.2"/><circle cx="3" cy="13" r="1.2"/><circle cx="7" cy="13" r="1.2"/></svg>'
   };
 
   const DEFAULT_SANDBOX_CODE = `-- Lean 4 Live Sandbox (powered by live.lean-lang.org)
@@ -121,6 +122,7 @@ def double (n : Nat) : Nat :=
     enableGenUI: true,
     autoExplainOnSelect: false,
     explainDepth: 'simple',
+    fontScale: 100,
     customInstructions: ''
   };
 
@@ -134,6 +136,7 @@ def double (n : Nat) : Nat :=
     strokeWidth: 3,
     annotationsHidden: false,
     popoverWidth: 480,
+    dockPos: null,
     settings: { ...DEFAULT_SETTINGS },
     strokes: [],
     undoStack: [],
@@ -243,6 +246,7 @@ def double (n : Nat) : Nat :=
       'lsb_vocab',
       'lsb_completed',
       'lsb_popover_width',
+      'lsb_dock_pos',
       PAGE_STORAGE_KEY
     ]);
     state.paused = Boolean(data.lsb_paused);
@@ -257,11 +261,26 @@ def double (n : Nat) : Nat :=
     if (typeof data.lsb_popover_width === 'number' && Number.isFinite(data.lsb_popover_width)) {
       state.popoverWidth = Math.max(360, Math.min(860, Math.round(data.lsb_popover_width)));
     }
+    if (data.lsb_dock_pos && typeof data.lsb_dock_pos === 'object') {
+      state.dockPos = data.lsb_dock_pos;
+    } else {
+      state.dockPos = null;
+    }
 
     const pageData = data[PAGE_STORAGE_KEY] || {};
     state.strokes = Array.isArray(pageData.strokes) ? pageData.strokes : [];
     state.pins = Array.isArray(pageData.pins) ? pageData.pins : [];
     state.highlights = Array.isArray(pageData.highlights) ? pageData.highlights : [];
+  }
+
+  function applyFontScale(scale) {
+    const num = Number(scale);
+    const clamped = Number.isFinite(num) && num > 0
+      ? Math.max(80, Math.min(150, Math.round(num / 10) * 10))
+      : 100;
+    const factor = String(clamped / 100);
+    if (uiHost) uiHost.style.setProperty('--lsb-scale', factor);
+    if (pinsHost) pinsHost.style.setProperty('--lsb-scale', factor);
   }
 
   function applyTheme(theme, opts = {}) {
@@ -390,7 +409,7 @@ def double (n : Nat) : Nat :=
     .pin-textarea {
       width: 100%; min-height: 96px; max-height: 260px; resize: vertical;
       background: transparent; color: #e4e4e7; border: none; outline: none;
-      padding: 9px 11px; font-size: 12.5px; line-height: 1.55;
+      padding: 9px 11px; font-size: calc(12.5px * var(--lsb-scale, 1)); line-height: 1.55;
     }
     .pin-textarea::placeholder { color: #52525b; }
   `;
@@ -1456,6 +1475,12 @@ def double (n : Nat) : Nat :=
     const dock = document.createElement('div');
     dock.className = 'lsb-dock';
 
+    const dragHandle = document.createElement('div');
+    dragHandle.className = 'lsb-dock-drag';
+    dragHandle.innerHTML = ICONS.grip;
+    dragHandle.title = 'Drag to move dock (double-click to reset)';
+    dragHandle.setAttribute('aria-label', 'Drag to move dock');
+
     ui.themeBtn = document.createElement('button');
     ui.themeBtn.type = 'button';
     ui.themeBtn.className = 'lsb-dock-btn';
@@ -1531,6 +1556,7 @@ def double (n : Nat) : Nat :=
     });
 
     dock.append(
+      dragHandle,
       ui.themeBtn,
       ui.drawBtn,
       ui.pinBtn,
@@ -1544,9 +1570,125 @@ def double (n : Nat) : Nat :=
     );
     ui.drawSubbar = subbar;
     ui.dockWrap = dockWrap;
+    ui.dock = dock;
+    ui.dockDrag = dragHandle;
     dockWrap.append(subbar, dock);
     shadow.appendChild(dockWrap);
+
+    function startDockDrag(e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const rect = dockWrap.getBoundingClientRect();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origLeft = rect.left;
+      const origTop = rect.top;
+      const w = rect.width || 340;
+      const h = rect.height || 46;
+      const margin = 10;
+      let moved = false;
+      let lastLeft = origLeft;
+      let lastTop = origTop;
+
+      dockWrap.classList.add('is-dragging');
+      try { dragHandle.setPointerCapture(e.pointerId); } catch (_) {}
+
+      function onMove(ev) {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) < 3) return;
+        moved = true;
+        const maxX = Math.max(margin, window.innerWidth - w - margin);
+        const maxY = Math.max(margin, window.innerHeight - h - margin);
+        lastLeft = Math.max(margin, Math.min(maxX, origLeft + dx));
+        lastTop = Math.max(margin, Math.min(maxY, origTop + dy));
+        dockWrap.style.left = `${Math.round(lastLeft)}px`;
+        dockWrap.style.top = `${Math.round(lastTop)}px`;
+        dockWrap.style.right = 'auto';
+        dockWrap.style.bottom = 'auto';
+        dockWrap.classList.toggle('subbar-below', lastTop < 96);
+        dockWrap.classList.toggle('align-left', lastLeft + w / 2 < window.innerWidth / 2);
+      }
+
+      function onUp() {
+        dockWrap.classList.remove('is-dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (!moved) return;
+        const maxX = Math.max(margin, window.innerWidth - w - margin);
+        const maxY = Math.max(margin, window.innerHeight - h - margin);
+        const rx = maxX > margin ? (lastLeft - margin) / (maxX - margin) : 1;
+        const ry = maxY > margin ? (lastTop - margin) / (maxY - margin) : 1;
+        state.dockPos = {
+          left: Math.round(lastLeft),
+          top: Math.round(lastTop),
+          rx: Math.max(0, Math.min(1, Number(rx.toFixed(4)))),
+          ry: Math.max(0, Math.min(1, Number(ry.toFixed(4))))
+        };
+        saveGlobal('lsb_dock_pos', state.dockPos);
+      }
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+
+    dragHandle.addEventListener('pointerdown', startDockDrag);
+    dock.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || e.target === dragHandle || dragHandle.contains(e.target)) return;
+      startDockDrag(e);
+    });
+    dragHandle.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      state.dockPos = null;
+      applyDockPosition(null);
+      try { chrome.storage.local.remove('lsb_dock_pos'); } catch (_) {}
+      showToast('Dock reset to bottom-right');
+    });
   }
+
+  function applyDockPosition(pos) {
+    if (!ui.dockWrap) return;
+    if (!pos || typeof pos !== 'object') {
+      ui.dockWrap.style.left = '';
+      ui.dockWrap.style.top = '';
+      ui.dockWrap.style.right = '';
+      ui.dockWrap.style.bottom = '';
+      ui.dockWrap.classList.remove('subbar-below', 'align-left');
+      return;
+    }
+    const margin = 10;
+    const rect = ui.dockWrap.getBoundingClientRect();
+    const w = rect.width || 340;
+    const h = rect.height || 46;
+    const maxX = Math.max(margin, window.innerWidth - w - margin);
+    const maxY = Math.max(margin, window.innerHeight - h - margin);
+
+    const rawLeft = typeof pos.rx === 'number' && Number.isFinite(pos.rx)
+      ? margin + Math.max(0, Math.min(1, pos.rx)) * (maxX - margin)
+      : Number(pos.left);
+    const rawTop = typeof pos.ry === 'number' && Number.isFinite(pos.ry)
+      ? margin + Math.max(0, Math.min(1, pos.ry)) * (maxY - margin)
+      : Number(pos.top);
+    if (!Number.isFinite(rawLeft) || !Number.isFinite(rawTop)) {
+      applyDockPosition(null);
+      return;
+    }
+
+    const left = Math.max(margin, Math.min(maxX, rawLeft));
+    const top = Math.max(margin, Math.min(maxY, rawTop));
+    ui.dockWrap.style.left = `${Math.round(left)}px`;
+    ui.dockWrap.style.top = `${Math.round(top)}px`;
+    ui.dockWrap.style.right = 'auto';
+    ui.dockWrap.style.bottom = 'auto';
+    ui.dockWrap.classList.toggle('subbar-below', top < 96);
+    ui.dockWrap.classList.toggle('align-left', left + w / 2 < window.innerWidth / 2);
+  }
+
+  window.addEventListener('resize', () => {
+    if (state.dockPos) applyDockPosition(state.dockPos);
+  }, { passive: true });
 
   // ---------------- Shared Highlight Prompt Builders ----------------
   function buildExplainPrompt(term) {
@@ -1605,9 +1747,11 @@ def double (n : Nat) : Nat :=
           <div class="lsb-sym-hint lsb-pop-sym-hint" style="display:none"></div>
           <div class="lsb-sym-palette lsb-pop-sym-palette" style="display:none"></div>
           <div class="lsb-composer-pill">
-            <input type="text" class="lsb-pop-input" placeholder="Ask a follow-up... (try \to, \a, \forall)" />
-            <button type="button" class="lsb-sym-toggle lsb-pop-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
-            <button type="submit" class="lsb-send-btn" title="Send">${ICONS.send}</button>
+            <textarea rows="1" class="lsb-pop-input" placeholder="Ask a follow-up... (try \to, \a, \forall)"></textarea>
+            <div class="lsb-composer-bar">
+              <button type="button" class="lsb-sym-toggle lsb-pop-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
+              <button type="submit" class="lsb-send-btn" title="Send (Enter · Shift+Enter for new line)">${ICONS.send}</button>
+            </div>
           </div>
         </div>
       </form>
@@ -1641,10 +1785,23 @@ def double (n : Nat) : Nat :=
     ui.popLinkLean = pop.querySelector('.lsb-link-lean');
     ui.popLinkGoogle = pop.querySelector('.lsb-link-google');
 
+    function autoResizePopInput() {
+      if (!ui.popInput) return;
+      ui.popInput.style.height = 'auto';
+      const maxH = 128;
+      const nextH = Math.min(ui.popInput.scrollHeight || 0, maxH);
+      if (nextH > 0) ui.popInput.style.height = `${nextH}px`;
+      ui.popInput.style.overflowY = (ui.popInput.scrollHeight || 0) > maxH ? 'auto' : 'hidden';
+    }
+    ui.autoResizePopInput = autoResizePopInput;
+
     // Once the user touches, scrolls, or types inside the popover, keep it open until × or Esc
     pop.addEventListener('pointerdown', () => { state.popover.interacted = true; });
     pop.addEventListener('wheel', () => { state.popover.interacted = true; }, { passive: true });
-    ui.popInput.addEventListener('input', () => { state.popover.interacted = true; });
+    ui.popInput.addEventListener('input', () => {
+      state.popover.interacted = true;
+      autoResizePopInput();
+    });
 
     // Drag popover by header
     const head = pop.querySelector('.lsb-pop-head');
@@ -1818,10 +1975,21 @@ def double (n : Nat) : Nat :=
       const q = ui.popInput.value.trim();
       if (!q) return;
       ui.popInput.value = '';
+      autoResizePopInput();
       sendPopoverAiMessage(q, q);
     });
 
-    ui.popInput.addEventListener('keydown', (e) => e.stopPropagation());
+    ui.popInput.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (typeof ui.popForm.requestSubmit === 'function') {
+          ui.popForm.requestSubmit();
+        } else {
+          ui.popForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        }
+      }
+    });
 
     if (window.LSB_GENUI?.attachLeanSymbolInput) {
       window.LSB_GENUI.attachLeanSymbolInput(ui.popInput, ui.popSymHint);
@@ -1841,6 +2009,7 @@ def double (n : Nat) : Nat :=
             const pos = start + item.sym.length;
             ui.popInput.focus();
             ui.popInput.setSelectionRange(pos, pos);
+            autoResizePopInput();
           });
           ui.popSymPalette.appendChild(b);
         }
@@ -1891,6 +2060,7 @@ def double (n : Nat) : Nat :=
     updatePopoverHighlightUi();
     ui.popChat.textContent = '';
     ui.popInput.value = '';
+    ui.autoResizePopInput?.();
     ui.popSendBtn.innerHTML = ICONS.send;
     ui.popSendBtn.title = 'Send';
 
@@ -2575,6 +2745,13 @@ def double (n : Nat) : Nat :=
     }
     if (changes.lsb_settings) {
       state.settings = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
+      applyFontScale(state.settings.fontScale);
+    }
+    if (changes.lsb_dock_pos) {
+      state.dockPos = changes.lsb_dock_pos.newValue && typeof changes.lsb_dock_pos.newValue === "object"
+        ? changes.lsb_dock_pos.newValue
+        : null;
+      applyDockPosition(state.dockPos);
     }
     if (changes.lsb_vocab) {
       state.vocab = Array.isArray(changes.lsb_vocab.newValue) ? changes.lsb_vocab.newValue : [];
@@ -2689,6 +2866,7 @@ def double (n : Nat) : Nat :=
   // ---------------- Boot ----------------
   (async function init() {
     await loadAllState();
+    applyFontScale(state.settings.fontScale);
     renderAllStrokes();
     renderAllPins();
     restoreAllHighlights();
@@ -2696,6 +2874,7 @@ def double (n : Nat) : Nat :=
       applyPausedState(true);
     } else {
       applyTheme(state.theme, { skipSave: true });
+      if (state.dockPos) applyDockPosition(state.dockPos);
       enhancePageLeanBlocks();
       updateReadingProgress();
       syncPageToSidePanel();
@@ -2721,6 +2900,7 @@ def double (n : Nat) : Nat :=
         --accent-soft: rgba(59, 130, 246, 0.16);
         --mono: "DejaVu Sans Mono", "Droid Sans Mono", "Cascadia Code", Consolas, monospace;
         --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        --lsb-scale: 1;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
       }
@@ -2748,10 +2928,10 @@ def double (n : Nat) : Nat :=
       .lsb-capture.pin-cursor { cursor: cell; }
       .lsb-capture.eraser-cursor { cursor: not-allowed; }
 
-      /* Floating Study Dock */
+      /* Floating Study Dock (Draggable anywhere on screen) */
       .lsb-dock-wrap {
         position: fixed; right: 18px; bottom: 18px;
-        display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+        display: flex; align-items: center;
         pointer-events: none; z-index: 20;
       }
       .lsb-dock, .lsb-draw-subbar {
@@ -2764,13 +2944,29 @@ def double (n : Nat) : Nat :=
         padding: 5px 6px;
         display: flex; align-items: center; gap: 3px;
       }
+      .lsb-dock-wrap.is-dragging .lsb-dock {
+        border-color: rgba(96, 165, 250, 0.42);
+        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78), 0 0 0 2px rgba(59, 130, 246, 0.18);
+      }
+      .lsb-dock-drag {
+        width: 18px; height: 32px; border-radius: 7px;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: #52525b; cursor: grab; touch-action: none; user-select: none;
+        flex-shrink: 0; margin-right: 1px;
+        transition: color 0.14s ease, background 0.14s ease;
+      }
+      .lsb-dock-drag:hover { color: #a1a1aa; background: rgba(255, 255, 255, 0.05); }
+      .lsb-dock-wrap.is-dragging .lsb-dock-drag { cursor: grabbing; color: #93c5fd; }
       .lsb-dock-sep {
         width: 1px; height: 18px; background: rgba(255, 255, 255, 0.09); margin: 0 3px;
       }
       .lsb-draw-subbar {
+        position: absolute; bottom: calc(100% + 8px); right: 0;
         padding: 5px 8px; gap: 8px;
-        display: none; flex-wrap: wrap; max-width: 92vw;
+        display: none; flex-wrap: nowrap; width: max-content; max-width: 92vw;
       }
+      .lsb-dock-wrap.align-left .lsb-draw-subbar { right: auto; left: 0; }
+      .lsb-dock-wrap.subbar-below .lsb-draw-subbar { bottom: auto; top: calc(100% + 8px); }
       .lsb-draw-subbar.open { display: flex; }
       .lsb-sub-group {
         display: flex; align-items: center; gap: 3px;
@@ -2857,7 +3053,7 @@ def double (n : Nat) : Nat :=
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
       }
       .lsb-pop-term {
-        font-size: 12.5px; font-weight: 600; color: var(--text-1);
+        font-size: calc(12.5px * var(--lsb-scale, 1)); font-weight: 600; color: var(--text-1);
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
       .lsb-pop-head-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
@@ -2921,10 +3117,10 @@ def double (n : Nat) : Nat :=
 
       .lsb-gloss-card {
         background: var(--bg-surface); border: 1px solid var(--border);
-        border-radius: 9px; padding: 10px 12px; font-size: 12.8px; line-height: 1.58;
+        border-radius: 9px; padding: 10px 12px; font-size: calc(12.8px * var(--lsb-scale, 1)); line-height: 1.58;
       }
       .lsb-gloss-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 6px; }
-      .lsb-gloss-top strong { color: var(--text-1); font-size: 13.5px; }
+      .lsb-gloss-top strong { color: var(--text-1); font-size: calc(13.5px * var(--lsb-scale, 1)); }
       .lsb-gloss-cat {
         font-size: 10.5px; font-weight: 500; color: var(--text-2);
         background: rgba(255,255,255,0.06); border: 1px solid var(--border);
@@ -2933,14 +3129,14 @@ def double (n : Nat) : Nat :=
       .lsb-gloss-analogy {
         margin-top: 8px; padding: 7px 9px; border-radius: 7px;
         background: rgba(255,255,255,0.03); border-left: 2px solid var(--accent);
-        font-size: 12.3px; color: var(--text-2);
+        font-size: calc(12.3px * var(--lsb-scale, 1)); color: var(--text-2);
       }
       .lsb-analogy-lbl {
         display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase;
         letter-spacing: 0.04em; color: var(--accent); margin-right: 6px;
       }
       .lsb-instant-loading, .lsb-instant-hint, .lsb-instant-quote {
-        font-size: 12.2px; color: var(--text-2);
+        font-size: calc(12.2px * var(--lsb-scale, 1)); color: var(--text-2);
         background: var(--bg-surface); border: 1px solid var(--border);
         border-radius: 8px; padding: 8px 10px; line-height: 1.5;
       }
@@ -2952,7 +3148,7 @@ def double (n : Nat) : Nat :=
         color: #e4e4e7;
         border: 1px solid rgba(255, 255, 255, 0.095);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
-        border-radius: 8px; padding: 5.5px 11px; font-size: 12px; font-weight: 500; cursor: pointer;
+        border-radius: 8px; padding: 5.5px 11px; font-size: calc(12px * var(--lsb-scale, 1)); font-weight: 500; cursor: pointer;
         transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
       }
       .lsb-chip:hover {
@@ -2970,13 +3166,14 @@ def double (n : Nat) : Nat :=
         background: #212121; color: var(--text-1);
         border: 1px solid rgba(255, 255, 255, 0.08);
         border-radius: 18px 18px 4px 18px; padding: 9px 14px;
-        font-size: 13.3px; max-width: 84%; line-height: 1.5;
+        font-size: calc(13.3px * var(--lsb-scale, 1)); max-width: 84%; line-height: 1.5;
+        white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
       }
       .lsb-ai-bubble {
         background: transparent;
         border-bottom: 1px solid var(--border);
         padding: 2px 2px 14px 2px;
-        font-size: 13.5px; line-height: 1.66; color: #ededed;
+        font-size: calc(13.5px * var(--lsb-scale, 1)); line-height: 1.66; color: #ededed;
       }
       .lsb-ai-actions {
         display: flex; gap: 6px; margin-top: 10px;
@@ -3042,11 +3239,11 @@ def double (n : Nat) : Nat :=
       .lsb-sym-toggle:hover { background: rgba(255,255,255,0.07); color: #e4e4e7; }
       .lsb-sym-toggle.active { background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.42); color: #93c5fd; }
       .lsb-composer-pill {
-        display: flex; align-items: center; gap: 8px; width: 100%;
+        display: flex; flex-direction: column; gap: 6px; width: 100%;
         background: #14141a;
         border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 999px;
-        padding: 5px 6px 5px 16px;
+        border-radius: 18px;
+        padding: 10px 9px 7px 13px;
         box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 18px rgba(0, 0, 0, 0.35);
         transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
       }
@@ -3056,8 +3253,15 @@ def double (n : Nat) : Nat :=
         box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
       }
       .lsb-pop-input, .lsb-drawer-input {
-        flex: 1; background: transparent; color: var(--text-1);
-        border: none; padding: 6px 0; font-size: 13.5px; outline: none; min-width: 0;
+        width: 100%; background: transparent; color: var(--text-1);
+        border: none; padding: 1px 4px 0 0; margin: 0;
+        font-size: calc(13.5px * var(--lsb-scale, 1)); line-height: 1.5;
+        outline: none; min-width: 0;
+        resize: none; overflow-y: hidden; max-height: 128px;
+        white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
+      }
+      .lsb-composer-bar {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
       }
       .lsb-search-input {
         flex: 1; background: var(--bg-surface); color: var(--text-1);
@@ -3097,7 +3301,7 @@ def double (n : Nat) : Nat :=
       .lsb-md-p { margin: 0 0 13px 0; line-height: 1.68; }
       .lsb-md-p:last-child { margin-bottom: 0; }
       .lsb-md.lsb-stream-chunk + .lsb-md.lsb-stream-chunk { margin-top: 13px; }
-      .lsb-md-h { margin: 20px 0 9px 0; color: var(--text-1); font-size: 14.8px; font-weight: 600; letter-spacing: -0.01em; }
+      .lsb-md-h { margin: 20px 0 9px 0; color: var(--text-1); font-size: calc(14.8px * var(--lsb-scale, 1)); font-weight: 600; letter-spacing: -0.01em; }
       .lsb-md-h:first-child { margin-top: 0; }
       .lsb-md-hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
       .lsb-md-list { margin: 4px 0 13px 0; padding-left: 18px; }
@@ -3111,7 +3315,7 @@ def double (n : Nat) : Nat :=
         border: 1px solid var(--border-hover); border-radius: 9px; background: #0d0d0f;
       }
       .lsb-md-table {
-        width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left;
+        width: 100%; border-collapse: collapse; font-size: calc(12.5px * var(--lsb-scale, 1)); text-align: left;
       }
       .lsb-md-table th {
         padding: 8px 11px; font-weight: 600; color: var(--text-1);
@@ -3168,7 +3372,7 @@ def double (n : Nat) : Nat :=
       .lsb-code-block {
         margin: 0; padding: 11px 14px 11px 10px; overflow: hidden;
         white-space: normal;
-        font-family: var(--mono); font-size: 13.5px; line-height: 1.58;
+        font-family: var(--mono); font-size: calc(13.5px * var(--lsb-scale, 1)); line-height: 1.58;
         font-variant-ligatures: none;
         -webkit-font-smoothing: antialiased;
         color: #d4d4d4; background: #1e1e1e;
@@ -3181,7 +3385,7 @@ def double (n : Nat) : Nat :=
       .lsb-code-line.single { gap: 0; }
       .lsb-ln {
         min-width: 28px; padding-right: 10px; text-align: right; color: #858585;
-        user-select: none; flex-shrink: 0; font-size: 12.5px; line-height: 1.58;
+        user-select: none; flex-shrink: 0; font-size: calc(12.5px * var(--lsb-scale, 1)); line-height: 1.58;
       }
       .lsb-lc {
         white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
@@ -3221,13 +3425,13 @@ def double (n : Nat) : Nat :=
         border: 1px solid var(--border);
         padding: 1px 6px; border-radius: 4px;
       }
-      .lsb-genui-title { font-weight: 600; font-size: 13px; color: var(--text-1); }
-      .lsb-genui-sub { font-size: 12.2px; color: var(--text-2); margin-bottom: 9px; line-height: 1.5; }
+      .lsb-genui-title { font-weight: 600; font-size: calc(13px * var(--lsb-scale, 1)); color: var(--text-1); }
+      .lsb-genui-sub { font-size: calc(12.2px * var(--lsb-scale, 1)); color: var(--text-2); margin-bottom: 9px; line-height: 1.5; }
 
       .lsb-genui-options { display: flex; flex-wrap: wrap; gap: 6px; }
       .lsb-genui-opt-btn {
         background: var(--bg-panel); color: var(--text-1); border: 1px solid var(--border-hover);
-        border-radius: 7px; padding: 6px 11px; font-size: 12.2px; font-weight: 500; cursor: pointer;
+        border-radius: 7px; padding: 6px 11px; font-size: calc(12.2px * var(--lsb-scale, 1)); font-weight: 500; cursor: pointer;
         transition: all 0.12s ease; text-align: left;
       }
       .lsb-genui-opt-btn:hover { border-color: var(--accent); background: var(--bg-hover); }
@@ -3275,7 +3479,7 @@ def double (n : Nat) : Nat :=
       }
       .lsb-genui-tab:hover { color: var(--text-1); }
       .lsb-genui-tab.active { background: var(--bg-hover); color: var(--text-1); font-weight: 600; }
-      .lsb-genui-note { font-size: 12px; color: var(--text-2); margin-top: 6px; line-height: 1.5; }
+      .lsb-genui-note { font-size: calc(12px * var(--lsb-scale, 1)); color: var(--text-2); margin-top: 6px; line-height: 1.5; }
 
       /* Stepper */
       .lsb-stepper-head { justify-content: space-between; gap: 8px; }
@@ -3307,7 +3511,7 @@ def double (n : Nat) : Nat :=
 
       .lsb-genui-step-label {
         display: flex; align-items: center; gap: 8px;
-        font-weight: 600; color: var(--text-1); font-size: 13.8px; margin-bottom: 8px;
+        font-weight: 600; color: var(--text-1); font-size: calc(13.8px * var(--lsb-scale, 1)); margin-bottom: 8px;
       }
       .lsb-step-num {
         width: 20px; height: 20px; border-radius: 5px;
@@ -3316,7 +3520,7 @@ def double (n : Nat) : Nat :=
         display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
       }
       .lsb-genui-step-explain {
-        font-size: 13.5px; color: #e4e4e7; margin-top: 8px; line-height: 1.68;
+        font-size: calc(13.5px * var(--lsb-scale, 1)); color: #e4e4e7; margin-top: 8px; line-height: 1.68;
       }
       .lsb-step-all-item {
         padding: 12px 0; border-bottom: 1px solid var(--border);
@@ -3332,7 +3536,7 @@ def double (n : Nat) : Nat :=
       .lsb-math-line {
         margin: 8px 0; padding: 9px 12px; text-align: center;
         background: #141414; border: 1px solid var(--border); border-radius: 8px;
-        font-family: var(--mono); font-size: 13.5px; color: var(--text-1); letter-spacing: 0.01em;
+        font-family: var(--mono); font-size: calc(13.5px * var(--lsb-scale, 1)); color: var(--text-1); letter-spacing: 0.01em;
       }
 
       /* Quiz */
@@ -3342,7 +3546,7 @@ def double (n : Nat) : Nat :=
       .lsb-genui-quiz-opt {
         text-align: left; background: var(--bg-panel); color: var(--text-1);
         border: 1px solid var(--border-hover); border-radius: 7px; padding: 8px 11px;
-        font-size: 12.8px; cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease;
+        font-size: calc(12.8px * var(--lsb-scale, 1)); cursor: pointer; transition: border-color 0.12s ease, background 0.12s ease;
       }
       .lsb-genui-quiz-opt:hover { border-color: rgba(255,255,255,0.34); background: var(--bg-hover); }
       .lsb-genui-quiz-opt.selected {
@@ -3353,7 +3557,7 @@ def double (n : Nat) : Nat :=
       .lsb-genui-quiz-opt.correct { background: rgba(34,197,94,0.14); border-color: #22c55e; color: #dcfce7; }
       .lsb-genui-quiz-opt.wrong { background: rgba(244,63,94,0.14); border-color: #f43f5e; color: #ffe4e6; }
       .lsb-genui-quiz-actions { margin-top: 9px; display: flex; align-items: center; gap: 8px; }
-      .lsb-genui-quiz-feedback { margin-top: 9px; font-size: 12.5px; line-height: 1.55; }
+      .lsb-genui-quiz-feedback { margin-top: 9px; font-size: calc(12.5px * var(--lsb-scale, 1)); line-height: 1.55; }
       .lsb-genui-quiz-follow { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
       .lsb-quiz-ok { color: #86efac; }
       .lsb-quiz-no { color: #fda4af; }
@@ -3366,16 +3570,16 @@ def double (n : Nat) : Nat :=
         background: var(--bg-panel); border: 1px solid var(--border-hover); border-radius: 8px;
         padding: 9px 11px; flex: 1; min-width: 110px;
       }
-      .lsb-genui-node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12.5px; font-family: var(--mono); }
+      .lsb-genui-node-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: calc(12.5px * var(--lsb-scale, 1)); font-family: var(--mono); }
       .lsb-genui-node-badge {
         font-size: 10.5px; font-family: var(--mono); background: rgba(255,255,255,0.08); color: var(--text-2);
         padding: 1px 6px; border-radius: 4px; flex-shrink: 0;
       }
-      .lsb-genui-node-body { margin-top: 5px; font-size: 12.3px; color: #d4d4d8; line-height: 1.45; }
+      .lsb-genui-node-body { margin-top: 5px; font-size: calc(12.3px * var(--lsb-scale, 1)); color: #d4d4d8; line-height: 1.45; }
       .lsb-genui-arrow { text-align: center; color: var(--text-3); font-weight: 700; font-size: 13px; }
       .lsb-genui-diagram-caption {
         margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border);
-        text-align: center; font-family: var(--mono); font-size: 12px; color: var(--text-2);
+        text-align: center; font-family: var(--mono); font-size: calc(12px * var(--lsb-scale, 1)); color: var(--text-2);
       }
 
       /* Hint Ladder Widget */
@@ -3388,12 +3592,12 @@ def double (n : Nat) : Nat :=
       .lsb-hint-item.locked { cursor: pointer; opacity: 0.72; }
       .lsb-hint-item.locked:hover { opacity: 1; border-color: rgba(96, 165, 250, 0.36); background: #14141b; }
       .lsb-hint-item-head { display: flex; align-items: center; gap: 8px; }
-      .lsb-hint-label { font-size: 12.6px; font-weight: 600; color: var(--text-1); flex: 1; }
+      .lsb-hint-label { font-size: calc(12.6px * var(--lsb-scale, 1)); font-weight: 600; color: var(--text-1); flex: 1; }
       .lsb-hint-lock-tag {
         font-size: 10.5px; color: #71717a; background: rgba(255,255,255,0.05);
         border: 1px solid rgba(255,255,255,0.08); border-radius: 999px; padding: 1.5px 7px;
       }
-      .lsb-hint-body { margin-top: 7px; font-size: 12.8px; color: #d4d4d8; line-height: 1.6; }
+      .lsb-hint-body { margin-top: 7px; font-size: calc(12.8px * var(--lsb-scale, 1)); color: #d4d4d8; line-height: 1.6; }
       .lsb-hint-body .lsb-md-p { margin: 0 0 6px 0; }
       .lsb-hint-body .lsb-md-p:last-child { margin-bottom: 0; }
       .lsb-hint-controls { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
@@ -3407,7 +3611,7 @@ def double (n : Nat) : Nat :=
       @keyframes lsb-spin { to { transform: rotate(360deg); } }
       .lsb-err-box {
         background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.35);
-        color: #fecdd3; border-radius: 8px; padding: 9px 11px; font-size: 12.2px; line-height: 1.5;
+        color: #fecdd3; border-radius: 8px; padding: 9px 11px; font-size: calc(12.2px * var(--lsb-scale, 1)); line-height: 1.5;
       }
       .lsb-toast {
         position: fixed; left: 50%; bottom: 68px; transform: translateX(-50%) translateY(10px);
