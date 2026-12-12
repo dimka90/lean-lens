@@ -194,6 +194,8 @@ def double (n : Nat) : Nat :=
     drawerChat: document.querySelector('.lsb-drawer-chat'),
     drawerForm: document.querySelector('.lsb-drawer-form'),
     drawerInput: document.querySelector('.lsb-drawer-input'),
+    drawerMicBtn: document.querySelector('.lsb-drawer-mic'),
+    drawerVoiceStatus: document.querySelector('.lsb-drawer-voice-status'),
     drawerSendBtn: document.querySelector('.lsb-drawer-send'),
     drawerSymHint: document.querySelector('.lsb-drawer-sym-hint'),
     drawerSymPalette: document.querySelector('.lsb-drawer-sym-palette'),
@@ -346,6 +348,7 @@ def double (n : Nat) : Nat :=
   const seenCmdIds = new Set();
   let bgPort = null;
   let initDone = false;
+  let drawerVoice = null;
   const earlyCommands = [];
 
   function handleIncomingCommand(msg) {
@@ -399,6 +402,9 @@ def double (n : Nat) : Nat :=
   const KNOWN_PANELS = new Set(['ai', 'vocab', 'notes', 'settings', 'sandbox']);
 
   function switchTab(tab, opts = {}) {
+    if (tab !== 'ai' && drawerVoice?.isListening?.()) {
+      drawerVoice.stop();
+    }
     state.activeTab = tab;
     saveGlobal('lsb_active_tab', tab);
     document.querySelectorAll('.lsb-dtab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
@@ -1387,6 +1393,7 @@ def double (n : Nat) : Nat :=
   }
 
   function startNewChat(notify = false) {
+    drawerVoice?.cancel?.();
     abortChatStream();
     state.chat.id = null;
     state.chat.messages = [];
@@ -1930,6 +1937,43 @@ def double (n : Nat) : Nat :=
     el.style.overflowY = (el.scrollHeight || 0) > maxH ? 'auto' : 'hidden';
   }
 
+  async function handleSidePanelMicPermission() {
+    let permState = 'prompt';
+    try {
+      if (navigator.permissions?.query) {
+        const res = await navigator.permissions.query({ name: 'microphone' });
+        permState = res?.state || 'prompt';
+      }
+    } catch (_) {}
+
+    if (permState === 'denied') {
+      showToast('Microphone blocked — allow it in Chrome site settings for Lean Lens');
+      return;
+    }
+
+    try {
+      if (chrome?.tabs?.create && chrome?.runtime?.getURL) {
+        await chrome.tabs.create({ url: chrome.runtime.getURL('src/permissions/mic.html') });
+        showToast('Allow microphone once in the new tab, then tap the mic again');
+        return;
+      }
+    } catch (_) {}
+    showToast('Allow microphone permission for Lean Lens to use voice dictation');
+  }
+
+  if (window.LSB_GENUI?.attachVoiceInput && ui.drawerInput && ui.drawerMicBtn) {
+    drawerVoice = window.LSB_GENUI.attachVoiceInput({
+      inputEl: ui.drawerInput,
+      buttonEl: ui.drawerMicBtn,
+      statusEl: ui.drawerVoiceStatus,
+      onUpdate: () => autoResizeComposer(ui.drawerInput),
+      onError: (msg) => showToast(msg),
+      onPermissionNeeded: () => {
+        handleSidePanelMicPermission();
+      }
+    });
+  }
+
   ui.drawerInput.addEventListener('input', () => autoResizeComposer(ui.drawerInput));
   ui.drawerInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -1944,6 +1988,7 @@ def double (n : Nat) : Nat :=
 
   ui.drawerForm.addEventListener('submit', (e) => {
     e.preventDefault();
+    drawerVoice?.cancel?.();
     if (state.chat.streaming) {
       abortChatStream();
       return;

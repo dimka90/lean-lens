@@ -101,10 +101,18 @@
               <div class="lsb-composer-pill">
                 <textarea rows="1" class="lsb-drawer-input" placeholder="Ask Lean Lens... (try \to, \a, \forall)"></textarea>
                 <div class="lsb-composer-bar">
-                  <button type="button" class="lsb-sym-toggle lsb-drawer-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
-                  <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send (Enter · Shift+Enter for new line)">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
-                  </button>
+                  <div class="lsb-composer-left">
+                    <button type="button" class="lsb-sym-toggle lsb-drawer-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
+                    <span class="lsb-voice-status lsb-drawer-voice-status" style="display:none"><span class="lsb-voice-dot" aria-hidden="true"></span><span>Listening...</span></span>
+                  </div>
+                  <div class="lsb-composer-right">
+                    <button type="button" class="lsb-mic-btn lsb-drawer-mic" title="Dictate with voice (Speech-to-Text)" aria-label="Voice dictation" aria-pressed="false">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                    </button>
+                    <button type="submit" class="lsb-send-btn lsb-drawer-send" title="Send (Enter · Shift+Enter for new line)">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

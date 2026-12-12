@@ -24,6 +24,7 @@ Lean Lens only sends data to third-party services when you use features that req
 - **Dictionary lookup:** When web lookup is used, the selected term is sent to `https://api.dictionaryapi.dev/`.
 - **Wikipedia lookup:** When web lookup is used, the selected term is sent to `https://en.wikipedia.org/`.
 - **Lean sandbox:** The sandbox loads `https://live.lean-lang.org/` in an iframe when you open/use it. Code you run in the sandbox is handled by that site.
+- **Voice dictation (optional):** Only when you click the microphone button, Lean Lens uses Chrome's built-in Web Speech API to transcribe your speech into the input box. Lean Lens does not record, store, or upload audio files.
 
 Lean Lens does not include built-in analytics, ads, or tracking.
 

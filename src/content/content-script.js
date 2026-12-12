@@ -53,6 +53,7 @@
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
     layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13),
     power: svgIcon('<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>', 15),
+    mic: svgIcon('<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>', 15),
     grip: '<svg width="10" height="16" viewBox="0 0 10 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="3" r="1.2"/><circle cx="7" cy="3" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="7" cy="8" r="1.2"/><circle cx="3" cy="13" r="1.2"/><circle cx="7" cy="13" r="1.2"/></svg>'
   };
 
@@ -1749,8 +1750,14 @@ def double (n : Nat) : Nat :=
           <div class="lsb-composer-pill">
             <textarea rows="1" class="lsb-pop-input" placeholder="Ask a follow-up... (try \to, \a, \forall)"></textarea>
             <div class="lsb-composer-bar">
-              <button type="button" class="lsb-sym-toggle lsb-pop-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
-              <button type="submit" class="lsb-send-btn" title="Send (Enter · Shift+Enter for new line)">${ICONS.send}</button>
+              <div class="lsb-composer-left">
+                <button type="button" class="lsb-sym-toggle lsb-pop-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
+                <span class="lsb-voice-status lsb-pop-voice-status" style="display:none"><span class="lsb-voice-dot" aria-hidden="true"></span><span>Listening...</span></span>
+              </div>
+              <div class="lsb-composer-right">
+                <button type="button" class="lsb-mic-btn lsb-pop-mic" title="Dictate with voice (Speech-to-Text)" aria-label="Voice dictation" aria-pressed="false">${ICONS.mic}</button>
+                <button type="submit" class="lsb-send-btn" title="Send (Enter · Shift+Enter for new line)">${ICONS.send}</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1778,6 +1785,8 @@ def double (n : Nat) : Nat :=
     ui.popSymHint = pop.querySelector('.lsb-pop-sym-hint');
     ui.popSymPalette = pop.querySelector('.lsb-pop-sym-palette');
     ui.popSymToggle = pop.querySelector('.lsb-pop-sym-toggle');
+    ui.popMicBtn = pop.querySelector('.lsb-pop-mic');
+    ui.popVoiceStatus = pop.querySelector('.lsb-pop-voice-status');
     ui.popSendBtn = pop.querySelector('.lsb-send-btn');
     ui.popDelHl = pop.querySelector('.lsb-pop-del-hl');
     ui.popSaveBtn = pop.querySelector('.lsb-pop-save');
@@ -1968,6 +1977,7 @@ def double (n : Nat) : Nat :=
 
     ui.popForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      ui.popVoice?.cancel?.();
       if (state.popover.streaming) {
         abortPopoverStream();
         return;
@@ -1978,6 +1988,22 @@ def double (n : Nat) : Nat :=
       autoResizePopInput();
       sendPopoverAiMessage(q, q);
     });
+
+    if (window.LSB_GENUI?.attachVoiceInput && ui.popInput && ui.popMicBtn) {
+      ui.popVoice = window.LSB_GENUI.attachVoiceInput({
+        inputEl: ui.popInput,
+        buttonEl: ui.popMicBtn,
+        statusEl: ui.popVoiceStatus,
+        onUpdate: () => {
+          state.popover.interacted = true;
+          autoResizePopInput();
+        },
+        onError: (msg) => showToast(msg),
+        onPermissionNeeded: () => {
+          showToast('Allow microphone access for this site (or use voice in the Side Panel)');
+        }
+      });
+    }
 
     ui.popInput.addEventListener('keydown', (e) => {
       e.stopPropagation();
@@ -2131,6 +2157,7 @@ def double (n : Nat) : Nat :=
   }
 
   function closeHighlightPopover() {
+    ui.popVoice?.cancel?.();
     abortPopoverStream();
     state.popover.open = false;
     if (ui.popover) ui.popover.style.display = 'none';
@@ -3262,6 +3289,43 @@ def double (n : Nat) : Nat :=
       }
       .lsb-composer-bar {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      }
+      .lsb-composer-left, .lsb-composer-right {
+        display: inline-flex; align-items: center; gap: 6px;
+      }
+      .lsb-mic-btn {
+        width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+        background: transparent; border: 1px solid transparent; color: #a1a1aa;
+        display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, transform 0.1s ease;
+      }
+      .lsb-mic-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+      .lsb-mic-btn:active { transform: scale(0.95); }
+      .lsb-mic-btn.is-listening {
+        background: rgba(244, 63, 94, 0.22);
+        border-color: rgba(251, 113, 133, 0.65);
+        color: #fda4af;
+        box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.18);
+      }
+      .lsb-mic-btn.is-listening:hover {
+        background: rgba(244, 63, 94, 0.28);
+        color: #ffe4e6;
+      }
+      .lsb-voice-status {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 11.4px; font-weight: 500; color: #fda4af;
+        padding: 2px 8px; border-radius: 999px;
+        background: rgba(244, 63, 94, 0.1);
+        border: 1px solid rgba(251, 113, 133, 0.24);
+      }
+      .lsb-voice-dot {
+        width: 6.5px; height: 6.5px; border-radius: 50%; background: #fb7185; flex-shrink: 0;
+        animation: lsb-voice-pulse 1.2s ease-in-out infinite;
+      }
+      @keyframes lsb-voice-pulse {
+        0%, 100% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 0 rgba(251, 113, 133, 0.55); }
+        50% { opacity: 0.7; transform: scale(0.92); box-shadow: 0 0 0 4px rgba(251, 113, 133, 0); }
       }
       .lsb-search-input {
         flex: 1; background: var(--bg-surface); color: var(--text-1);

@@ -1942,6 +1942,184 @@
     }
   }
 
+  const VOICE_MIC_SVG =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
+  const VOICE_STOP_SVG =
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>';
+
+  function mergeVoiceTranscript(baseText, finalText, interimText) {
+    const base = String(baseText || '');
+    const spoken = `${String(finalText || '')}${String(interimText || '')}`
+      .replace(/\s+/g, ' ')
+      .trimStart();
+    if (!spoken) return base;
+    if (!base) return spoken;
+    const sep = /\s$/.test(base) ? '' : ' ';
+    return `${base}${sep}${spoken}`;
+  }
+
+  function attachVoiceInput({
+    inputEl,
+    buttonEl,
+    statusEl,
+    onUpdate,
+    onError,
+    onPermissionNeeded,
+    onListeningChange
+  } = {}) {
+    const SpeechRec = typeof window !== 'undefined'
+      ? (window.SpeechRecognition || window.webkitSpeechRecognition)
+      : null;
+
+    if (!SpeechRec || !inputEl || !buttonEl) {
+      if (buttonEl) buttonEl.style.display = 'none';
+      return {
+        supported: false,
+        isListening: () => false,
+        stop: () => {},
+        cancel: () => {}
+      };
+    }
+
+    let recognition = null;
+    let listening = false;
+    let sessionId = 0;
+    let basePrefix = '';
+
+    function setListeningUi(active) {
+      listening = Boolean(active);
+      buttonEl.classList.toggle('is-listening', listening);
+      buttonEl.setAttribute('aria-pressed', listening ? 'true' : 'false');
+      buttonEl.innerHTML = listening ? VOICE_STOP_SVG : VOICE_MIC_SVG;
+      buttonEl.title = listening ? 'Stop voice dictation' : 'Dictate with voice (Speech-to-Text)';
+      if (statusEl) {
+        statusEl.style.display = listening ? 'inline-flex' : 'none';
+      }
+      if (typeof onListeningChange === 'function') {
+        try { onListeningChange(listening); } catch (_) {}
+      }
+    }
+
+    setListeningUi(false);
+
+    function finishRecognition(mode) {
+      sessionId++;
+      const rec = recognition;
+      recognition = null;
+      setListeningUi(false);
+      if (rec) {
+        try {
+          if (mode === 'abort') rec.abort();
+          else rec.stop();
+        } catch (_) {}
+      }
+    }
+
+    function startListening() {
+      const mySession = ++sessionId;
+      basePrefix = String(inputEl.value || '');
+
+      let rec;
+      try {
+        rec = new SpeechRec();
+      } catch (_) {
+        if (typeof onError === 'function') onError('Speech recognition is unavailable in this browser.');
+        return;
+      }
+
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = (typeof navigator !== 'undefined' && navigator.language) ? navigator.language : 'en-US';
+      recognition = rec;
+
+      rec.onstart = () => {
+        if (mySession !== sessionId) return;
+        setListeningUi(true);
+        try { inputEl.focus(); } catch (_) {}
+      };
+
+      rec.onresult = (event) => {
+        if (mySession !== sessionId) return;
+        let finals = '';
+        let interims = '';
+        for (let i = 0; i < event.results.length; i++) {
+          const res = event.results[i];
+          const text = res?.[0]?.transcript || '';
+          if (res?.isFinal) finals += text;
+          else interims += text;
+        }
+        const merged = mergeVoiceTranscript(basePrefix, finals, interims);
+        inputEl.value = merged;
+        try {
+          inputEl.setSelectionRange(merged.length, merged.length);
+          inputEl.scrollTop = inputEl.scrollHeight;
+        } catch (_) {}
+        if (typeof onUpdate === 'function') onUpdate(merged);
+      };
+
+      rec.onerror = (event) => {
+        if (mySession !== sessionId) return;
+        const code = event?.error || 'unknown';
+        finishRecognition('abort');
+        if (code === 'aborted') return;
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          if (typeof onPermissionNeeded === 'function') {
+            onPermissionNeeded(code);
+          } else if (typeof onError === 'function') {
+            onError('Microphone permission is required for voice dictation.');
+          }
+          return;
+        }
+        const messages = {
+          'no-speech': 'No speech detected — try speaking closer to your mic.',
+          'audio-capture': 'No microphone found on this device.',
+          network: 'Speech recognition requires an internet connection.'
+        };
+        if (typeof onError === 'function') {
+          onError(messages[code] || `Voice dictation error (${code}).`);
+        }
+      };
+
+      rec.onend = () => {
+        if (mySession !== sessionId) return;
+        recognition = null;
+        setListeningUi(false);
+      };
+
+      try {
+        setListeningUi(true);
+        rec.start();
+      } catch (err) {
+        finishRecognition('abort');
+        if (typeof onError === 'function') {
+          onError(err?.message || 'Could not start voice dictation.');
+        }
+      }
+    }
+
+    buttonEl.addEventListener('click', () => {
+      if (listening) {
+        finishRecognition('stop');
+        try { inputEl.focus(); } catch (_) {}
+      } else {
+        startListening();
+      }
+    });
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => {
+        if (listening) finishRecognition('abort');
+      });
+    }
+
+    return {
+      supported: true,
+      isListening: () => listening,
+      stop: () => finishRecognition('stop'),
+      cancel: () => finishRecognition('abort')
+    };
+  }
+
   function buildFallbackWidget(spec, callbacks = {}) {
     // Presentation-safe fallback: NEVER dump raw JSON syntax onto the screen.
     if (!spec || typeof spec !== 'object') return null;
@@ -2094,7 +2272,9 @@
     LEAN_QUICK_SYMBOLS,
     findPendingLeanAbbrev,
     expandLeanAbbrevAtCursor,
-    attachLeanSymbolInput
+    attachLeanSymbolInput,
+    mergeVoiceTranscript,
+    attachVoiceInput
   };
 
   if (typeof module !== 'undefined' && module.exports) {

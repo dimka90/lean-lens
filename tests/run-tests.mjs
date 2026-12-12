@@ -740,4 +740,27 @@ test('UX upgrades: auto-growing multiline composer, adjustable font size, dragga
   assert.ok(bgJs.includes('fontScale: 100'), 'Expected fontScale default in service-worker.js');
 });
 
+test('Speech-to-text merges transcripts cleanly and wires Tutor, Popover, and Side Panel mic permission helper', () => {
+  assert.equal(genui.mergeVoiceTranscript('', 'explain Nat', ''), 'explain Nat');
+  assert.equal(genui.mergeVoiceTranscript('Question:', 'how does', ' currying work'), 'Question: how does currying work');
+  assert.equal(genui.mergeVoiceTranscript('Line 1\n', '  Line 2', ''), 'Line 1\nLine 2');
+  assert.equal(genui.mergeVoiceTranscript('Keep me', '', ''), 'Keep me');
+
+  const spHtml = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
+  assert.ok(spHtml.includes('lsb-drawer-mic') && spHtml.includes('lsb-drawer-voice-status'), 'Expected mic button and listening indicator in Tutor');
+
+  const spCss = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.css'), 'utf8');
+  assert.ok(spCss.includes('.lsb-mic-btn.is-listening') && spCss.includes('lsb-voice-pulse'), 'Expected listening animation styles in sidepanel.css');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('attachVoiceInput') && spJs.includes('handleSidePanelMicPermission'), 'Expected voice input and Side Panel permission flow in sidepanel.js');
+  assert.ok(spJs.includes('src/permissions/mic.html'), 'Expected Side Panel to open mic permission tab on first not-allowed');
+
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
+  assert.ok(contentJs.includes('lsb-pop-mic') && contentJs.includes('attachVoiceInput'), 'Expected voice dictation in Highlight Popover');
+
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/permissions/mic.html')), 'Expected src/permissions/mic.html');
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/permissions/mic.js')), 'Expected src/permissions/mic.js');
+});
+
 console.log(`\nAll ${passed} tests passed!`);
