@@ -2964,48 +2964,50 @@
         background: rgba(18, 18, 21, 0.96);
         backdrop-filter: blur(10px);
         border: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-        border-radius: 14px;
-        padding: 5px 6px;
-        display: flex; align-items: center; gap: 3px;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+        border-radius: 11px;
+        padding: 3px 4px;
+        display: flex; align-items: center; gap: 2px;
       }
       .lsb-dock-wrap.is-dragging .lsb-dock {
         border-color: rgba(255, 255, 255, 0.32);
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
+        box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
       }
       .lsb-dock-drag {
-        width: 18px; height: 32px; border-radius: 7px;
+        width: 14px; height: 24px; border-radius: 6px;
         display: inline-flex; align-items: center; justify-content: center;
         color: #52525b; cursor: grab; touch-action: none; user-select: none;
         flex-shrink: 0; margin-right: 1px;
         transition: color 0.14s ease, background 0.14s ease;
       }
+      .lsb-dock-drag svg { width: 8px; height: 12px; }
       .lsb-dock-drag:hover { color: #a1a1aa; background: rgba(255, 255, 255, 0.05); }
       .lsb-dock-wrap.is-dragging .lsb-dock-drag { cursor: grabbing; color: #ffffff; }
       .lsb-dock-sep {
-        width: 1px; height: 18px; background: rgba(255, 255, 255, 0.09); margin: 0 3px;
+        width: 1px; height: 14px; background: rgba(255, 255, 255, 0.09); margin: 0 2px;
       }
       .lsb-draw-subbar {
-        position: absolute; bottom: calc(100% + 8px); right: 0;
-        padding: 5px 8px; gap: 8px;
+        position: absolute; bottom: calc(100% + 6px); right: 0;
+        padding: 3px 6px; gap: 6px;
         display: none; flex-wrap: nowrap; width: max-content; max-width: 92vw;
       }
       .lsb-dock-wrap.align-left .lsb-draw-subbar { right: auto; left: 0; }
-      .lsb-dock-wrap.subbar-below .lsb-draw-subbar { bottom: auto; top: calc(100% + 8px); }
+      .lsb-dock-wrap.subbar-below .lsb-draw-subbar { bottom: auto; top: calc(100% + 6px); }
       .lsb-draw-subbar.open { display: flex; }
       .lsb-sub-group {
-        display: flex; align-items: center; gap: 3px;
-        padding-right: 8px; border-right: 1px solid var(--border);
+        display: flex; align-items: center; gap: 2px;
+        padding-right: 6px; border-right: 1px solid var(--border);
       }
       .lsb-sub-group:last-child { padding-right: 0; border-right: none; }
 
       .lsb-dock-btn, .lsb-sub-btn {
-        width: 34px; height: 34px; border-radius: 9px; border: 1px solid transparent;
+        width: 26px; height: 26px; border-radius: 7px; border: 1px solid transparent;
         background: transparent; color: var(--text-2);
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
         transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
       }
-      .lsb-sub-btn { width: 28px; height: 28px; border-radius: 7px; }
+      .lsb-dock-btn svg, .lsb-sub-btn svg { width: 13.5px; height: 13.5px; }
+      .lsb-sub-btn { width: 24px; height: 24px; border-radius: 6px; }
       .lsb-dock-btn:hover, .lsb-sub-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
       .lsb-dock-btn:active, .lsb-sub-btn:active { transform: scale(0.95); }
       .lsb-dock-btn.active, .lsb-sub-btn.active {
@@ -3025,7 +3027,7 @@
       .lsb-sub-btn:disabled { opacity: 0.3; cursor: not-allowed; }
 
       .lsb-color-dot {
-        width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.55);
+        width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.55);
         cursor: pointer; padding: 0; transition: transform 0.12s ease; margin: 0 2px;
       }
       .lsb-color-dot:hover { transform: scale(1.16); }
