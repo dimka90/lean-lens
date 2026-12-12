@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/dist"
-NAME="lean-lens-v$(node -p "require('$ROOT/manifest.json').version")"
+NAME="lean4-lens-v$(node -p "require('$ROOT/manifest.json').version")"
 mkdir -p "$OUT"
 rm -f "$OUT/$NAME.zip"
 cd "$ROOT"

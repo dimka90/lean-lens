@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Professional Study Board, Vector Annotations, Sticky Notes,
+   Lean 4 Lens — Professional Study Board, Vector Annotations, Sticky Notes,
    Persistent Highlights, Resizable Drawer & Inline Multi-Turn GenUI Tutor.
    ========================================================================== */
 (function () {
@@ -259,7 +259,7 @@
       document.documentElement.removeAttribute('data-lsb-theme');
       if (ui.dockWrap) ui.dockWrap.style.display = 'none';
       if (opts.notify) {
-        showToast('Lean Lens turned off — click toolbar icon to turn back on');
+        showToast('Lean 4 Lens turned off — click toolbar icon to turn back on');
       }
     } else {
       document.documentElement.removeAttribute('data-lsb-paused');
@@ -269,7 +269,7 @@
       updateReadingProgress();
       syncPageToSidePanel();
       if (opts.notify) {
-        showToast('Lean Lens resumed');
+        showToast('Lean 4 Lens resumed');
       }
     }
   }
@@ -1513,7 +1513,7 @@
     drawerBtn.type = 'button';
     drawerBtn.className = 'lsb-dock-btn';
     drawerBtn.innerHTML = ICONS.panel;
-    drawerBtn.title = 'Open Lean Lens Side Panel (Alt+S)';
+    drawerBtn.title = 'Open Lean 4 Lens Side Panel (Alt+S)';
     drawerBtn.addEventListener('click', () => openSidePanel('sandbox'));
 
     const powerDivider = document.createElement('span');
@@ -1523,7 +1523,7 @@
     powerBtn.type = 'button';
     powerBtn.className = 'lsb-dock-btn lsb-dock-power';
     powerBtn.innerHTML = ICONS.power;
-    powerBtn.title = 'Turn off Lean Lens (re-enable anytime from toolbar icon)';
+    powerBtn.title = 'Turn off Lean 4 Lens (re-enable anytime from toolbar icon)';
     powerBtn.addEventListener('click', () => {
       applyPausedState(true, { notify: true });
       saveGlobal('lsb_paused', true);
@@ -2275,7 +2275,7 @@
       resetSendBtn();
       renderChatError(
         activeBubble.contentEl,
-        'Lean Lens was reloaded in Chrome. Refresh this page once to reconnect.',
+        'Lean 4 Lens was reloaded in Chrome. Refresh this page once to reconnect.',
         { showReloadBtn: true }
       );
       return;
@@ -2307,7 +2307,7 @@
         renderChatError(
           activeBubble.contentEl,
           isInvalidated
-            ? 'Lean Lens was updated or reloaded. Refresh this tab to reconnect.'
+            ? 'Lean 4 Lens was updated or reloaded. Refresh this tab to reconnect.'
             : `Connection closed before a reply arrived${lastErr ? `: ${lastErr}` : ''}.`,
           isInvalidated ? { showReloadBtn: true } : { onRetry: retryFn }
         );
@@ -2387,7 +2387,7 @@
       resetSendBtn();
       renderChatError(
         activeBubble.contentEl,
-        'Lean Lens was reloaded in Chrome. Refresh this page once to reconnect.',
+        'Lean 4 Lens was reloaded in Chrome. Refresh this page once to reconnect.',
         { showReloadBtn: true }
       );
     }
@@ -2573,7 +2573,7 @@
         page: buildPageSnapshot()
       }).catch?.(() => {});
     } catch (_) {
-      showToast("Refresh this page once to reconnect Lean Lens");
+      showToast("Refresh this page once to reconnect Lean 4 Lens");
     }
   }
 
@@ -2633,7 +2633,7 @@
       runBtn.className = isSorryExercise ? "lsb-page-run-btn is-solve" : "lsb-page-run-btn";
       runBtn.title = isSorryExercise
         ? "Practice this sorry exercise in Sandbox (jumps cursor to sorry for live ⊢ goal & Tactics/Hints)"
-        : "Run in Lean Lens Side Panel (appends cleanly without reloading)";
+        : "Run in Lean 4 Lens Side Panel (appends cleanly without reloading)";
       runBtn.innerHTML = isSorryExercise ? `${ICONS.sparkles}<span>Solve</span>` : `${ICONS.play}<span>Run</span>`;
 
       runBtn.addEventListener("mousedown", (e) => e.stopPropagation());

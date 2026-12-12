@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Live Sandbox Bridge (injected into live.lean-lang.org iframes)
+   Lean 4 Lens — Live Sandbox Bridge (injected into live.lean-lang.org iframes)
    1. Upgrades Monaco from stripped-down "Visual Studio Dark" to full VS Code
       "Default Dark Modern" / "Default Light Modern" (warm yellow declarations,
       sky-blue variables/fields, sharp DejaVu Sans Mono + JuliaMono Unicode).

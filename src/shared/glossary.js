@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Offline Lean 4 & Functional Programming Glossary
+   Lean 4 Lens — Offline Lean 4 & Functional Programming Glossary
    Tailored with Rust, Go, and TypeScript analogies for instant 0ms lookup.
    ========================================================================== */
 (function (root) {

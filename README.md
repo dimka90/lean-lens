@@ -1,12 +1,12 @@
-# ∀ Lean Lens
+# ∀ Lean 4 Lens
 
 **Read Lean 4 docs, run the code right next to the page, and actually understand what you're looking at — without juggling five tabs.**
 
-Lean Lens is a Chrome extension built for software engineers (especially those coming from **Rust, Go, or TypeScript**) who are learning Lean 4. Open any chapter on [`lean-lang.org`](https://lean-lang.org/functional_programming_in_lean/), and Lean Lens turns it into a calm, interactive study workspace with a live Lean 4 editor, an AI tutor, and persistent study notes right alongside the text.
+Lean 4 Lens is a Chrome extension built for software engineers (especially those coming from **Rust, Go, or TypeScript**) who are learning Lean 4. Open any chapter on [`lean-lang.org`](https://lean-lang.org/functional_programming_in_lean/), and Lean 4 Lens turns it into a calm, interactive study workspace with a live Lean 4 editor, an AI tutor, and persistent study notes right alongside the text.
 
 ---
 
-## What Lean Lens does
+## What Lean 4 Lens does
 
 ### 1. Highlight anything you don't recognize
 Select a symbol (`:=`, `→`, `∀`, `⊢`, `×`), a term, or a whole function on the page:
@@ -24,7 +24,7 @@ Every Lean 4 code block on `lean-lang.org` — and inside every AI reply — get
 ### 3. Read comfortably and mark up the page
 - **Clean Dark & Warm Sepia themes:** Styled natively for `lean-lang.org` with crisp Lean syntax colors and a subtle reading progress bar.
 - **Highlights, sticky notes, and freehand ink:** Mark text as **Key Idea** (Yellow), **Revisit** (Blue), or **Mastered** (Green), pin draggable sticky notes beside any paragraph (`Alt + N`), or sketch arrows, boxes, and pen notes right on the page (`Alt + D`). Everything stays anchored to the page and saves automatically.
-- **One-click off switch:** Toggle Lean Lens off anytime from the floating dock or toolbar popup to restore the page completely.
+- **One-click off switch:** Toggle Lean 4 Lens off anytime from the floating dock or toolbar popup to restore the page completely.
 
 ### 4. Track what's sticking across chapters
 - **Vocab Deck:** Save useful explanations and runnable examples into a searchable personal deck and export to Markdown whenever you want.
@@ -34,7 +34,7 @@ Every Lean 4 code block on `lean-lang.org` — and inside every AI reply — get
 
 ## Where it works
 
-Lean Lens activates automatically on `lean-lang.org`, `leanprover.github.io`, and `leanprover-community.github.io`. On any other documentation site, click the Lean Lens toolbar icon and hit **Enable on This Page**.
+Lean 4 Lens activates automatically on `lean-lang.org`, `leanprover.github.io`, and `leanprover-community.github.io`. On any other documentation site, click the Lean 4 Lens toolbar icon and hit **Enable on This Page**.
 
 ---
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Native Dark & Warm Sepia Themes for lean-lang.org (Verso)
+   Lean 4 Lens — Native Dark & Warm Sepia Themes for lean-lang.org (Verso)
    plus graceful fallback for arbitrary technical documentation sites.
    ========================================================================== */
 
@@ -57,7 +57,7 @@ html[data-lsb-theme="dark"] {
   --verso-code-const-color: #7dcfff;
   --verso-code-var-color: #ffc777;
 
-  /* Lean Lens internal theme tokens */
+  /* Lean 4 Lens internal theme tokens */
   --lsb-bg: #0f141e;
   --lsb-surface: #151c2b;
   --lsb-surface-2: #1c2538;

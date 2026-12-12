@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Chrome Toolbar Popup Controller
+   Lean 4 Lens — Chrome Toolbar Popup Controller
    ========================================================================== */
 (async function () {
   'use strict';
@@ -181,7 +181,7 @@
     if (!activeTab?.id) return;
     enableBtn.disabled = true;
     enableMsg.className = 'msg';
-    enableMsg.textContent = 'Activating Lean Lens...';
+    enableMsg.textContent = 'Activating Lean 4 Lens...';
     chrome.runtime.sendMessage({ type: 'INJECT_TAB', tabId: activeTab.id }, async (res) => {
       if (res?.ok) {
         enableMsg.textContent = '';

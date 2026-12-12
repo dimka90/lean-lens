@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Native Chrome Side Panel Styles (Matte Studio Monochrome)
+   Lean 4 Lens — Native Chrome Side Panel Styles (Matte Studio Monochrome)
    ========================================================================== */
 @font-face {
   font-family: 'Inter';
@@ -1084,7 +1084,7 @@ html, body {
 .lsb-set-test-btn:hover { background: #25252b; color: #ffffff; border-color: rgba(255, 255, 255, 0.18); }
 
 /* ==========================================================================
-   Lean Lens v2 — Rosetta Stone, Symbol Input, Sandbox Coach, Hint Ladder, Mastery Map
+   Lean 4 Lens v2 — Rosetta Stone, Symbol Input, Sandbox Coach, Hint Ladder, Mastery Map
    ========================================================================== */
 
 /* Rosetta Stone Translator Drawer */

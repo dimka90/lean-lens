@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — One-Time Microphone Permission Helper for Side Panel Dictation
+   Lean 4 Lens — One-Time Microphone Permission Helper for Side Panel Dictation
    Chrome suppresses initial mic prompts inside Side Panels; granting once in
    this extension tab unlocks instant 1-click speech-to-text in the Side Panel.
    ========================================================================== */
@@ -35,11 +35,11 @@
       orb.className = 'orb ok';
       orb.innerHTML = CHECK_SVG;
       title.textContent = 'Microphone enabled';
-      status.textContent = 'Voice dictation is ready in the Lean Lens Side Panel. Returning you to your page...';
+      status.textContent = 'Voice dictation is ready in the Lean 4 Lens Side Panel. Returning you to your page...';
       allowBtn.textContent = 'Close Tab';
       allowBtn.disabled = false;
       allowBtn.onclick = () => window.close();
-      hint.textContent = 'Click the microphone button in Lean Lens Tutor anytime to dictate.';
+      hint.textContent = 'Click the microphone button in Lean 4 Lens Tutor anytime to dictate.';
       setTimeout(() => {
         try { window.close(); } catch (_) {}
       }, 950);

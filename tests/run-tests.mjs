@@ -16,13 +16,13 @@ function test(name, fn) {
   console.log(`  ✓ ${name}`);
 }
 
-console.log('Running Lean Lens test suite...\n');
+console.log('Running Lean 4 Lens test suite...\n');
 
 // 1. Manifest & file integrity
 test('manifest.json is valid MV3 and all referenced assets exist', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   assert.equal(manifest.manifest_version, 3);
-  assert.equal(manifest.name, 'Lean Lens');
+  assert.equal(manifest.name, 'Lean 4 Lens');
   assert.ok(fs.existsSync(path.join(ROOT, manifest.background.service_worker)));
   assert.ok(fs.existsSync(path.join(ROOT, manifest.action.default_popup)));
   for (const p of Object.values(manifest.icons)) {

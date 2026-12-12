@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Native Chrome Side Panel Controller
+   Lean 4 Lens — Native Chrome Side Panel Controller
    Persists seamlessly across chapters and tabs with zero overlap and zero
    reloads of your Tutor chat or live Lean 4 Monaco sandbox.
    ========================================================================== */
@@ -1253,7 +1253,7 @@ def double (n : Nat) : Nat :=
       port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
     } catch (_) {
       if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
-      renderChatError(ui.coachSheetBody, 'Could not reach the Lean Lens service worker. Try again.');
+      renderChatError(ui.coachSheetBody, 'Could not reach the Lean 4 Lens service worker. Try again.');
       return;
     }
 
@@ -1379,7 +1379,7 @@ def double (n : Nat) : Nat :=
         ui.coachTranslateBtn.textContent = '→ Lean 4';
         ui.coachTranslateBtn.classList.remove('is-busy');
       }
-      showToast('Could not reach Lean Lens AI service');
+      showToast('Could not reach Lean 4 Lens AI service');
       return;
     }
 
@@ -1597,7 +1597,7 @@ def double (n : Nat) : Nat :=
     const entry = {
       id: state.chat.id,
       title,
-      pageTitle: (state.activePage.title || 'Lean Lens').slice(0, 48),
+      pageTitle: (state.activePage.title || 'Lean 4 Lens').slice(0, 48),
       pageUrl: state.activePage.url || '',
       updatedAt: Date.now(),
       messages: cleanMsgs
@@ -1655,7 +1655,7 @@ def double (n : Nat) : Nat :=
       const meta = document.createElement('div');
       meta.className = 'lsb-history-meta';
       const turns = Math.ceil((chat.messages?.length || 0) / 2);
-      meta.textContent = `${chat.pageTitle || 'Lean Lens'} · ${turns} ${turns === 1 ? 'turn' : 'turns'} · ${formatRelativeTime(chat.updatedAt)}`;
+      meta.textContent = `${chat.pageTitle || 'Lean 4 Lens'} · ${turns} ${turns === 1 ? 'turn' : 'turns'} · ${formatRelativeTime(chat.updatedAt)}`;
 
       main.append(title, meta);
       main.addEventListener('click', () => openSavedChat(chat.id));
@@ -1856,7 +1856,7 @@ def double (n : Nat) : Nat :=
       port = chrome.runtime.connect({ name: 'lsb-ai-stream' });
     } catch (_) {
       resetSendBtn();
-      renderChatError(activeBubble.contentEl, 'Could not reach the Lean Lens service worker. Try again.', { onRetry: retryFn });
+      renderChatError(activeBubble.contentEl, 'Could not reach the Lean 4 Lens service worker. Try again.', { onRetry: retryFn });
       return;
     }
 
@@ -2097,7 +2097,7 @@ def double (n : Nat) : Nat :=
     } catch (_) {}
 
     if (permState === 'denied') {
-      showToast('Microphone blocked — allow it in Chrome site settings for Lean Lens');
+      showToast('Microphone blocked — allow it in Chrome site settings for Lean 4 Lens');
       return;
     }
 
@@ -2108,7 +2108,7 @@ def double (n : Nat) : Nat :=
         return;
       }
     } catch (_) {}
-    showToast('Allow microphone permission for Lean Lens to use voice dictation');
+    showToast('Allow microphone permission for Lean 4 Lens to use voice dictation');
   }
 
   if (window.LSB_GENUI?.attachVoiceInput && ui.drawerInput && ui.drawerMicBtn) {
@@ -2295,7 +2295,7 @@ def double (n : Nat) : Nat :=
   ui.vocabSearch.addEventListener('input', scheduleVocabRender);
   document.querySelector('.lsb-export-vocab').addEventListener('click', () => {
     if (!state.vocab.length) { showToast('Vocab Deck is empty'); return; }
-    const lines = ['# Lean Lens — Personal Vocab Deck', ''];
+    const lines = ['# Lean 4 Lens — Personal Vocab Deck', ''];
     for (const v of state.vocab) {
       lines.push(`## ${v.term}`);
       if (v.summary) lines.push(v.summary);
@@ -3073,7 +3073,7 @@ def double (n : Nat) : Nat :=
   const deleteAllBtn = document.querySelector('.lsb-delete-all-data');
   if (deleteAllBtn) {
     deleteAllBtn.addEventListener('click', async () => {
-      const ok = window.confirm('Delete all Lean Lens data (settings, chats, vocab, notes, highlights, sandbox state)? This cannot be undone.');
+      const ok = window.confirm('Delete all Lean 4 Lens data (settings, chats, vocab, notes, highlights, sandbox state)? This cannot be undone.');
       if (!ok) return;
       try {
         clearTimeout(sandboxPersistTimer);
@@ -3123,7 +3123,7 @@ def double (n : Nat) : Nat :=
         if (state.notesView === 'mastery') renderMasteryMap();
         renderSandboxTabsBar();
         updateSandboxStartOverlay();
-        ui.connStatus.textContent = 'All Lean Lens data deleted from this browser.';
+        ui.connStatus.textContent = 'All Lean 4 Lens data deleted from this browser.';
         ui.connStatus.className = 'lsb-conn-status ok';
         showToast('All local data deleted');
       } catch (e) {

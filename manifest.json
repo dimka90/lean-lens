@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Lean Lens",
+  "name": "Lean 4 Lens",
   "version": "1.0.0",
   "description": "Interactive Lean 4 study board, live sandbox & AI tutor with Rust/Go/TS analogies for lean-lang.org and technical docs.",
   "permissions": [
@@ -29,7 +29,7 @@
   },
   "action": {
     "default_popup": "src/popup/popup.html",
-    "default_title": "Lean Lens — Study Board & GenUI Tutor",
+    "default_title": "Lean 4 Lens — Study Board & GenUI Tutor",
     "default_icon": {
       "16": "assets/icons/icon16.png",
       "48": "assets/icons/icon48.png",

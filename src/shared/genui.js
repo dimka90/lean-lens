@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — Safe Generative UI (GenUI) Parser, Syntax Highlighter,
+   Lean 4 Lens — Safe Generative UI (GenUI) Parser, Syntax Highlighter,
    Markdown & Interactive Widget Renderer (MV3 CSP-safe, zero eval).
    ========================================================================== */
 (function (root) {

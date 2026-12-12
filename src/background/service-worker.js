@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Lean Lens — MV3 Background Service Worker
+   Lean 4 Lens — MV3 Background Service Worker
    Handles streaming AI chat (SERV Reasoning, OpenAI-compatible, LM Studio,
    Ollama), Dictionary/Wikipedia lookup, and opt-in injection on any docs tab.
    ========================================================================== */
@@ -349,7 +349,7 @@ def grid : List (List Nat) := [[1, 2], [3, 4]]
     ? `\n### Additional User Preferences\n${settings.customInstructions.trim()}\n`
     : '';
 
-  return `You are Lean Lens, a calm, clear 1-on-1 Lean 4 tutor embedded directly inside technical documentation.
+  return `You are Lean 4 Lens, a calm, clear 1-on-1 Lean 4 tutor embedded directly inside technical documentation.
 
 ${surfaceGuide}
 
@@ -877,7 +877,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return;
       }
       if (!isInjectableTabUrl(tab?.pendingUrl || tab?.url)) {
-        sendResponse({ ok: false, message: 'Lean Lens can only be enabled on http/https pages.' });
+        sendResponse({ ok: false, message: 'Lean 4 Lens can only be enabled on http/https pages.' });
         return;
       }
       chrome.storage.local.set({ lsb_paused: false }).catch(() => {});
