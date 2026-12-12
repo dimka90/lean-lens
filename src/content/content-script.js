@@ -2965,8 +2965,8 @@
         backdrop-filter: blur(10px);
         border: 1px solid rgba(255, 255, 255, 0.1);
         box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
-        border-radius: 11px;
-        padding: 3px 4px;
+        border-radius: 12px;
+        padding: 5px 6px;
         display: flex; align-items: center; gap: 2px;
       }
       .lsb-dock-wrap.is-dragging .lsb-dock {
@@ -2988,7 +2988,7 @@
       }
       .lsb-draw-subbar {
         position: absolute; bottom: calc(100% + 6px); right: 0;
-        padding: 3px 6px; gap: 6px;
+        padding: 5px 7px; gap: 6px;
         display: none; flex-wrap: nowrap; width: max-content; max-width: 92vw;
       }
       .lsb-dock-wrap.align-left .lsb-draw-subbar { right: auto; left: 0; }
