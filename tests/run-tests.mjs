@@ -704,7 +704,8 @@ test('Chrome Web Store compliance, Delete All Data integrity, and sender hardeni
 test('UX upgrades: auto-growing multiline composer, adjustable font size, draggable dock, and frictionless Run boot', () => {
   const spHtml = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.html'), 'utf8');
   assert.ok(spHtml.includes('<textarea rows="1" class="lsb-drawer-input"'), 'Expected multiline textarea composer in Tutor');
-  assert.ok(spHtml.includes('lsb-composer-bar'), 'Expected ChatGPT-style composer bottom action bar');
+  assert.ok(spHtml.includes('lsb-composer-actions'), 'Expected ChatGPT-style single-row capsule composer actions');
+  assert.ok(!spHtml.includes('Ready when you are.'), 'Expected no generic centered hero heading in Tutor empty state');
   assert.ok(spHtml.includes('lsb-font-dec') && spHtml.includes('lsb-font-inc') && spHtml.includes('lsb-font-reset'), 'Expected Text size stepper in Setup');
 
   const spCss = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.css'), 'utf8');
@@ -835,6 +836,42 @@ test('genui parses tactics widgets and wires Auto-Verify/Fix, Tactic Insert, and
 
   const darkCss = fs.readFileSync(path.join(ROOT, 'src/content/dark-theme.css'), 'utf8');
   assert.ok(darkCss.includes('.lsb-page-run-btn.is-solve'), 'Expected Solve pill styles in dark-theme.css');
+});
+
+test('bundled Inter & JetBrains Mono fonts and Matte Studio Monochrome surfaces are wired cleanly', () => {
+  const fontFiles = [
+    'assets/fonts/inter-latin.woff2',
+    'assets/fonts/inter-greek.woff2',
+    'assets/fonts/jetbrains-mono-latin.woff2'
+  ];
+  for (const rel of fontFiles) {
+    const full = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(full), `Missing bundled font: ${rel}`);
+    assert.ok(fs.statSync(full).size > 5000, `Font file looks empty or truncated: ${rel}`);
+  }
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
+  const war = manifest.web_accessible_resources || [];
+  assert.ok(
+    war.some((entry) => Array.isArray(entry.resources) && entry.resources.includes('assets/fonts/*.woff2')),
+    'Expected assets/fonts/*.woff2 in manifest web_accessible_resources'
+  );
+
+  const spCss = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.css'), 'utf8');
+  assert.ok(spCss.includes('../../assets/fonts/inter-latin.woff2'), 'Expected bundled Inter @font-face in sidepanel.css');
+  assert.ok(spCss.includes('../../assets/fonts/jetbrains-mono-latin.woff2'), 'Expected bundled JetBrains Mono @font-face in sidepanel.css');
+  assert.ok(!spCss.includes('linear-gradient(180deg, #3b82f6'), 'Expected no glossy blue gradient buttons in sidepanel.css');
+
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'src/popup/popup.html'), 'utf8');
+  assert.ok(popupHtml.includes('../../assets/fonts/inter-latin.woff2'), 'Expected bundled Inter @font-face in popup.html');
+
+  const micHtml = fs.readFileSync(path.join(ROOT, 'src/permissions/mic.html'), 'utf8');
+  assert.ok(micHtml.includes('../../assets/fonts/inter-latin.woff2'), 'Expected bundled Inter @font-face in mic.html');
+
+  const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
+  assert.ok(contentJs.includes('ensureBundledFonts'), 'Expected ensureBundledFonts() in content-script.js for Shadow DOM typography');
+  assert.ok(!contentJs.includes('linear-gradient(180deg, #3b82f6'), 'Expected no glossy blue gradient buttons in content-script.js');
+  assert.ok(!contentJs.includes('lsb-dock-run'), 'Expected redundant Run button removed from floating dock');
 });
 
 console.log(`\nAll ${passed} tests passed!`);

@@ -178,7 +178,6 @@ def double (n : Nat) : Nat :=
     toast: document.getElementById('toast'),
     aiPane: document.querySelector('.lsb-pane[data-pane="ai"]'),
     ctxTitle: document.querySelector('.lsb-ctx-title'),
-    heroCtx: document.querySelector('.lsb-hero-ctx'),
     historyBtn: document.querySelector('.lsb-drawer-history-btn'),
     historyBadge: document.querySelector('.lsb-hist-badge'),
     historyPanel: document.querySelector('.lsb-history-panel'),
@@ -332,9 +331,8 @@ def double (n : Nat) : Nat :=
     };
 
     const shortTitle = state.activePage.title.slice(0, 44);
-    ui.ctxTitle.textContent = shortTitle;
-    ui.heroCtx.textContent = shortTitle;
-    ui.notesPageTitle.textContent = shortTitle;
+    if (ui.ctxTitle) ui.ctxTitle.textContent = shortTitle;
+    if (ui.notesPageTitle) ui.notesPageTitle.textContent = shortTitle;
     if (ui.livePageBadge) {
       ui.livePageBadge.textContent = shortTitle;
       ui.livePageBadge.title = state.activePage.url || shortTitle;

@@ -5,62 +5,69 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lean Lens — Enable Microphone</title>
   <style>
+    @font-face {
+      font-family: 'Inter';
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+      src: url('../../assets/fonts/inter-latin.woff2') format('woff2');
+    }
     :root { color-scheme: dark; }
-    * { box-sizing: border-box; font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * {
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
     html, body {
       margin: 0; padding: 0; width: 100%; min-height: 100vh;
-      background: #09090b; color: #f4f4f5;
+      background: #0d0d0f; color: #f5f5f7;
       display: flex; align-items: center; justify-content: center;
       -webkit-font-smoothing: antialiased;
     }
     .card {
-      width: 100%; max-width: 400px; margin: 24px;
-      background: linear-gradient(180deg, #14141a 0%, #0f0f14 100%);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 18px; padding: 28px 24px 24px 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      width: 100%; max-width: 388px; margin: 24px;
+      background: #141416;
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      border-radius: 16px; padding: 30px 26px 26px 26px;
       display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px;
     }
     .orb {
-      width: 52px; height: 52px; border-radius: 15px;
-      background: linear-gradient(180deg, rgba(59, 130, 246, 0.22) 0%, rgba(37, 99, 235, 0.1) 100%);
-      border: 1px solid rgba(96, 165, 250, 0.38);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      color: #93c5fd;
+      width: 48px; height: 48px; border-radius: 50%;
+      background: #1f1f23;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f5f5f7;
       display: flex; align-items: center; justify-content: center;
       margin-bottom: 4px;
     }
     .orb.ok {
-      background: linear-gradient(180deg, rgba(34, 197, 94, 0.22) 0%, rgba(22, 163, 74, 0.1) 100%);
-      border-color: rgba(74, 222, 128, 0.42);
-      color: #86efac;
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(74, 222, 128, 0.36);
+      color: #4ade80;
     }
     .orb.err {
-      background: linear-gradient(180deg, rgba(244, 63, 94, 0.2) 0%, rgba(225, 29, 72, 0.1) 100%);
-      border-color: rgba(251, 113, 133, 0.42);
-      color: #fda4af;
+      background: rgba(244, 63, 94, 0.14);
+      border-color: rgba(251, 113, 133, 0.36);
+      color: #fb7185;
     }
-    h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
-    p { margin: 0; font-size: 13px; color: #a1a1aa; line-height: 1.58; max-width: 320px; }
+    h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.025em; color: #ffffff; }
+    p { margin: 0; font-size: 13.2px; color: #9a9aa2; line-height: 1.58; max-width: 316px; }
     .btn {
-      margin-top: 6px; width: 100%; height: 40px; border-radius: 11px;
-      background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-      color: #ffffff; border: 1px solid rgba(96, 165, 250, 0.45);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 10px rgba(37, 99, 235, 0.32);
-      font-size: 13.5px; font-weight: 600; cursor: pointer;
+      margin-top: 8px; width: 100%; height: 42px; border-radius: 999px;
+      background: #ffffff; color: #0b0b0c; border: none;
+      font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-      transition: filter 0.14s ease, transform 0.1s ease;
+      transition: background 0.14s ease, transform 0.1s ease;
     }
-    .btn:hover { filter: brightness(1.08); }
+    .btn:hover { background: #e4e4e7; }
     .btn:active { transform: scale(0.985); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .hint { font-size: 11.5px; color: #71717a; line-height: 1.5; }
+    .hint { font-size: 11.6px; color: #6e6e77; line-height: 1.5; margin-top: 2px; }
   </style>
 </head>
 <body>
   <main class="card">
     <div id="orb" class="orb" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
     </div>
     <h1 id="title">Enable voice dictation</h1>
     <p id="status">Chrome requires a one-time microphone permission in a regular tab before voice dictation can run inside the Lean Lens Side Panel.</p>

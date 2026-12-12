@@ -32,7 +32,7 @@
     pin: svgIcon('<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>', 15),
     eye: svgIcon('<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>', 16),
     eyeOff: svgIcon('<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>', 16),
-    sparkles: svgIcon('<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" fill="currentColor" fill-opacity="0.14"/>', 15),
+    sparkles: svgIcon('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', 15),
     panel: svgIcon('<rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity="0.1"/><path d="M15 4v16"/>', 15),
     vocab: svgIcon('<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" fill="currentColor" fill-opacity="0.12"/>', 14),
     notes: svgIcon('<path d="M16 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h10l5-5V6a3 3 0 0 0-3-3z" fill="currentColor" fill-opacity="0.12"/><path d="M15 21v-4a2 2 0 0 1 2-2h4"/><path d="M8 9h7"/><path d="M8 13h4"/>', 14),
@@ -49,7 +49,7 @@
     moonSm: svgIcon('<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>', 12),
     sunSm: svgIcon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>', 12),
     fileSm: svgIcon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>', 12),
-    play: svgIcon('<rect x="3" y="4" width="18" height="16" rx="3.5" fill="currentColor" fill-opacity="0.12"/><path d="m10 9.2 4.8 2.8-4.8 2.8V9.2z" fill="currentColor" stroke="none"/>', 15),
+    play: svgIcon('<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>', 15),
     extLink: svgIcon('<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', 12),
     layers: svgIcon('<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>', 13),
     power: svgIcon('<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>', 15),
@@ -423,6 +423,34 @@ def double (n : Nat) : Nat :=
   uiHost.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483645;';
   const shadow = uiHost.attachShadow({ mode: 'open' });
   document.documentElement.appendChild(uiHost);
+
+  (function ensureBundledFonts() {
+    try {
+      if (document.getElementById('lsb-bundled-fonts')) return;
+      if (!chrome?.runtime?.getURL) return;
+      const st = document.createElement('style');
+      st.id = 'lsb-bundled-fonts';
+      st.textContent = `
+        @font-face {
+          font-family: 'LeanLensInter';
+          font-style: normal; font-weight: 100 900; font-display: swap;
+          src: url('${chrome.runtime.getURL('assets/fonts/inter-latin.woff2')}') format('woff2');
+        }
+        @font-face {
+          font-family: 'LeanLensInter';
+          font-style: normal; font-weight: 100 900; font-display: swap;
+          unicode-range: U+0370-03FF, U+1F00-1FFF;
+          src: url('${chrome.runtime.getURL('assets/fonts/inter-greek.woff2')}') format('woff2');
+        }
+        @font-face {
+          font-family: 'LeanLensMono';
+          font-style: normal; font-weight: 100 800; font-display: swap;
+          src: url('${chrome.runtime.getURL('assets/fonts/jetbrains-mono-latin.woff2')}') format('woff2');
+        }
+      `;
+      (document.head || document.documentElement).appendChild(st);
+    } catch (_) {}
+  })();
 
   const uiStyle = document.createElement('style');
   uiStyle.textContent = getUiStyles();
@@ -1529,13 +1557,6 @@ def double (n : Nat) : Nat :=
     aiDockBtn.title = 'Open AI Tutor (Alt+A)';
     aiDockBtn.addEventListener('click', () => openDrawer('ai'));
 
-    const runDockBtn = document.createElement('button');
-    runDockBtn.type = 'button';
-    runDockBtn.className = 'lsb-dock-btn lsb-dock-run';
-    runDockBtn.innerHTML = ICONS.play;
-    runDockBtn.title = 'Open Live Lean 4 Sandbox (Alt+R)';
-    runDockBtn.addEventListener('click', () => openSandboxTab());
-
     const drawerBtn = document.createElement('button');
     drawerBtn.type = 'button';
     drawerBtn.className = 'lsb-dock-btn';
@@ -1564,7 +1585,6 @@ def double (n : Nat) : Nat :=
       ui.hideBtn,
       divider,
       aiDockBtn,
-      runDockBtn,
       drawerBtn,
       powerDivider,
       powerBtn
@@ -1746,18 +1766,14 @@ def double (n : Nat) : Nat :=
       <form class="lsb-pop-foot">
         <div class="lsb-composer-wrap">
           <div class="lsb-sym-hint lsb-pop-sym-hint" style="display:none"></div>
+          <span class="lsb-voice-status lsb-pop-voice-status" style="display:none"><span class="lsb-voice-dot" aria-hidden="true"></span><span>Listening...</span></span>
           <div class="lsb-sym-palette lsb-pop-sym-palette" style="display:none"></div>
           <div class="lsb-composer-pill">
-            <textarea rows="1" class="lsb-pop-input" placeholder="Ask a follow-up... (try \to, \a, \forall)"></textarea>
-            <div class="lsb-composer-bar">
-              <div class="lsb-composer-left">
-                <button type="button" class="lsb-sym-toggle lsb-pop-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
-                <span class="lsb-voice-status lsb-pop-voice-status" style="display:none"><span class="lsb-voice-dot" aria-hidden="true"></span><span>Listening...</span></span>
-              </div>
-              <div class="lsb-composer-right">
-                <button type="button" class="lsb-mic-btn lsb-pop-mic" title="Dictate with voice (Speech-to-Text)" aria-label="Voice dictation" aria-pressed="false">${ICONS.mic}</button>
-                <button type="submit" class="lsb-send-btn" title="Send (Enter · Shift+Enter for new line)">${ICONS.send}</button>
-              </div>
+            <button type="button" class="lsb-sym-toggle lsb-pop-sym-toggle" title="Insert Lean 4 Unicode symbols (or type \to, \a, \forall)">λ</button>
+            <textarea rows="1" class="lsb-pop-input" placeholder="Ask a follow-up..."></textarea>
+            <div class="lsb-composer-actions">
+              <button type="button" class="lsb-mic-btn lsb-pop-mic" title="Dictate with voice (Speech-to-Text)" aria-label="Voice dictation" aria-pressed="false">${ICONS.mic}</button>
+              <button type="submit" class="lsb-send-btn" title="Send (Enter · Shift+Enter for new line)">${ICONS.send}</button>
             </div>
           </div>
         </div>
@@ -2929,20 +2945,20 @@ def double (n : Nat) : Nat :=
     return `
       :host {
         color-scheme: dark;
-        --bg-base: #09090b;
-        --bg-panel: #0c0c10;
-        --bg-surface: #131318;
-        --bg-elevated: #1b1b22;
-        --bg-hover: #23232c;
-        --border: rgba(255, 255, 255, 0.08);
-        --border-hover: rgba(255, 255, 255, 0.15);
-        --text-1: #f4f4f5;
-        --text-2: #a1a1aa;
-        --text-3: #71717a;
-        --accent: #60a5fa;
-        --accent-soft: rgba(59, 130, 246, 0.16);
-        --mono: "DejaVu Sans Mono", "Droid Sans Mono", "Cascadia Code", Consolas, monospace;
-        --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        --bg-base: #0d0d0f;
+        --bg-panel: #111113;
+        --bg-surface: #161619;
+        --bg-elevated: #1e1e22;
+        --bg-hover: #25252a;
+        --border: rgba(255, 255, 255, 0.085);
+        --border-hover: rgba(255, 255, 255, 0.16);
+        --text-1: #f5f5f7;
+        --text-2: #9a9aa2;
+        --text-3: #6e6e77;
+        --accent: #ffffff;
+        --accent-soft: rgba(255, 255, 255, 0.08);
+        --mono: 'LeanLensMono', 'JetBrains Mono', "DejaVu Sans Mono", Consolas, monospace;
+        --sans: 'LeanLensInter', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         --lsb-scale: 1;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
@@ -2951,6 +2967,7 @@ def double (n : Nat) : Nat :=
       * {
         box-sizing: border-box;
         font-family: var(--sans);
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       }
 
       /* Clean modern dark scrollbars (no legacy OS arrows) */
@@ -2979,17 +2996,17 @@ def double (n : Nat) : Nat :=
       }
       .lsb-dock, .lsb-draw-subbar {
         pointer-events: auto;
-        background: linear-gradient(180deg, rgba(20, 20, 26, 0.94) 0%, rgba(13, 13, 17, 0.96) 100%);
+        background: rgba(18, 18, 21, 0.96);
         backdrop-filter: blur(10px);
-        border: 1px solid rgba(255, 255, 255, 0.11);
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
         border-radius: 14px;
         padding: 5px 6px;
         display: flex; align-items: center; gap: 3px;
       }
       .lsb-dock-wrap.is-dragging .lsb-dock {
-        border-color: rgba(96, 165, 250, 0.42);
-        box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78), 0 0 0 2px rgba(59, 130, 246, 0.18);
+        border-color: rgba(255, 255, 255, 0.32);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.72);
       }
       .lsb-dock-drag {
         width: 18px; height: 32px; border-radius: 7px;
@@ -2999,7 +3016,7 @@ def double (n : Nat) : Nat :=
         transition: color 0.14s ease, background 0.14s ease;
       }
       .lsb-dock-drag:hover { color: #a1a1aa; background: rgba(255, 255, 255, 0.05); }
-      .lsb-dock-wrap.is-dragging .lsb-dock-drag { cursor: grabbing; color: #93c5fd; }
+      .lsb-dock-wrap.is-dragging .lsb-dock-drag { cursor: grabbing; color: #ffffff; }
       .lsb-dock-sep {
         width: 1px; height: 18px; background: rgba(255, 255, 255, 0.09); margin: 0 3px;
       }
@@ -3027,20 +3044,13 @@ def double (n : Nat) : Nat :=
       .lsb-dock-btn:hover, .lsb-sub-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
       .lsb-dock-btn:active, .lsb-sub-btn:active { transform: scale(0.95); }
       .lsb-dock-btn.active, .lsb-sub-btn.active {
-        background: linear-gradient(180deg, rgba(59, 130, 246, 0.22) 0%, rgba(59, 130, 246, 0.11) 100%);
-        color: #93c5fd;
-        border-color: rgba(96, 165, 250, 0.42);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        background: #27272d; color: #ffffff;
+        border-color: rgba(255, 255, 255, 0.22);
       }
       .lsb-dock-ai {
-        color: #ffffff;
-        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-        border-color: rgba(96, 165, 250, 0.45);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(37, 99, 235, 0.32);
+        color: #0b0b0c; background: #ffffff; border-color: #ffffff;
       }
-      .lsb-dock-ai:hover { filter: brightness(1.08); background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%); }
-      .lsb-dock-run { color: var(--text-2); }
-      .lsb-dock-run:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+      .lsb-dock-ai:hover { background: #e4e4e7; color: #0b0b0c; }
       .lsb-dock-power { color: #71717a; }
       .lsb-dock-power:hover {
         background: rgba(244, 63, 94, 0.14);
@@ -3064,36 +3074,33 @@ def double (n : Nat) : Nat :=
       }
       .lsb-size-btn:hover { border-color: var(--border-hover); color: var(--text-1); }
       .lsb-size-btn.active {
-        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-        color: #ffffff; border-color: rgba(96, 165, 250, 0.5);
+        background: #ffffff; color: #0b0b0c; border-color: #ffffff;
       }
 
       /* Highlight Popover */
       .lsb-popover {
         position: fixed; pointer-events: auto; z-index: 30;
         flex-direction: column;
-        background: #0c0c10; color: var(--text-1);
+        background: #111113; color: var(--text-1);
         border: 1px solid rgba(255, 255, 255, 0.11);
         border-radius: 14px;
-        box-shadow: 0 26px 68px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
         overflow: hidden;
       }
       .lsb-pop-head {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
         padding: 10px 12px;
-        background: linear-gradient(180deg, #16161d 0%, #111116 100%);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.075);
+        background: #151518;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         cursor: grab; user-select: none;
       }
       .lsb-pop-head:active { cursor: grabbing; }
       .lsb-pop-term-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
       .lsb-pop-glyph {
-        width: 22px; height: 22px; border-radius: 7px;
-        background: linear-gradient(180deg, rgba(59, 130, 246, 0.22) 0%, rgba(59, 130, 246, 0.1) 100%);
-        border: 1px solid rgba(96, 165, 250, 0.35);
-        color: #93c5fd; font-size: 12.5px; font-weight: 700;
+        width: 22px; height: 22px; border-radius: 50%;
+        background: #202024; border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #ffffff; font-size: 12px; font-weight: 600;
         display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
       }
       .lsb-pop-term {
         font-size: calc(12.5px * var(--lsb-scale, 1)); font-weight: 600; color: var(--text-1);
@@ -3122,10 +3129,9 @@ def double (n : Nat) : Nat :=
       .lsb-hl-swatch.active { outline: 1.5px solid #ffffff; outline-offset: 1.5px; }
 
       .lsb-icon-btn {
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.055) 0%, rgba(255, 255, 255, 0.02) 100%);
+        background: #1b1b1f;
         color: var(--text-2);
-        border: 1px solid rgba(255, 255, 255, 0.09);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.085);
         border-radius: 8px; padding: 4.5px 8px; font-size: 11.5px; font-weight: 500;
         cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
         transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
@@ -3145,12 +3151,12 @@ def double (n : Nat) : Nat :=
       }
       .lsb-pop-edge-l { left: 0; }
       .lsb-pop-edge-r { right: 0; }
-      .lsb-pop-edge-l:hover, .lsb-pop-edge-r:hover { background: rgba(56, 189, 248, 0.35); }
+      .lsb-pop-edge-l:hover, .lsb-pop-edge-r:hover { background: rgba(255, 255, 255, 0.2); }
       .lsb-pop-edge-b {
         position: absolute; left: 10px; right: 16px; bottom: -2px; height: 6px;
         cursor: row-resize; z-index: 34;
       }
-      .lsb-pop-edge-b:hover { background: rgba(56, 189, 248, 0.35); }
+      .lsb-pop-edge-b:hover { background: rgba(255, 255, 255, 0.2); }
       .lsb-pop-resizer {
         position: absolute; right: 2px; bottom: 2px; width: 14px; height: 14px;
         cursor: nwse-resize; opacity: 0.55; z-index: 35;
@@ -3187,16 +3193,13 @@ def double (n : Nat) : Nat :=
 
       .lsb-pop-chips { display: flex; flex-wrap: wrap; gap: 6px; }
       .lsb-chip {
-        background: linear-gradient(180deg, #1b1b22 0%, #14141a 100%);
-        color: #e4e4e7;
-        border: 1px solid rgba(255, 255, 255, 0.095);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.28);
+        background: #1a1a1e; color: #e4e4e7;
+        border: 1px solid rgba(255, 255, 255, 0.085);
         border-radius: 8px; padding: 5.5px 11px; font-size: calc(12px * var(--lsb-scale, 1)); font-weight: 500; cursor: pointer;
-        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
       }
       .lsb-chip:hover {
-        background: linear-gradient(180deg, #25252f 0%, #1c1c25 100%);
-        border-color: rgba(96, 165, 250, 0.36); color: #ffffff;
+        background: #25252b; border-color: rgba(255, 255, 255, 0.22); color: #ffffff;
       }
       .lsb-chip:active { transform: scale(0.97); }
 
@@ -3222,10 +3225,9 @@ def double (n : Nat) : Nat :=
         display: flex; gap: 6px; margin-top: 10px;
       }
       .lsb-mini-act {
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.015) 100%);
+        background: #1b1b1f;
         color: var(--text-2);
         border: 1px solid rgba(255, 255, 255, 0.085);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
         border-radius: 999px;
         padding: 4.5px 11px; font-size: 11.5px; font-weight: 500; cursor: pointer;
         display: inline-flex; align-items: center; gap: 5px;
@@ -3233,7 +3235,7 @@ def double (n : Nat) : Nat :=
       }
       .lsb-mini-act:hover { background: var(--bg-hover); color: #ffffff; border-color: var(--border-hover); }
       .lsb-mini-act:active { transform: scale(0.97); }
-      .lsb-mini-act.active { background: var(--accent-soft); color: #eff6ff; border-color: rgba(96, 165, 250, 0.42); }
+      .lsb-mini-act.active { background: #ffffff; color: #0b0b0c; border-color: #ffffff; }
 
       /* Modern Rounded Pill Composer */
       .lsb-pop-foot, .lsb-drawer-form {
@@ -3248,13 +3250,13 @@ def double (n : Nat) : Nat :=
       .lsb-sym-hint {
         align-self: flex-start;
         display: inline-flex; align-items: center; gap: 6px;
-        background: #17171f; border: 1px solid rgba(96, 165, 250, 0.42);
+        background: #18181c; border: 1px solid rgba(255, 255, 255, 0.24);
         border-radius: 8px; padding: 3.5px 9px; font-size: 11.5px; color: #e4e4e7;
         cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
       }
       .lsb-sym-hint-code { font-family: var(--mono); color: #a1a1aa; }
       .lsb-sym-hint-arr { color: #52525b; }
-      .lsb-sym-hint-char { font-family: var(--mono); font-size: 13px; color: #60a5fa; }
+      .lsb-sym-hint-char { font-family: var(--mono); font-size: 13px; color: #ffffff; font-weight: 600; }
       .lsb-sym-hint-key {
         font-size: 10px; color: #71717a; background: rgba(255,255,255,0.06);
         border: 1px solid rgba(255,255,255,0.08); border-radius: 4px; padding: 1px 5px;
@@ -3262,52 +3264,47 @@ def double (n : Nat) : Nat :=
       .lsb-sym-palette {
         display: flex; flex-wrap: wrap; gap: 4px;
         padding: 6px; border-radius: 10px;
-        background: #131319; border: 1px solid rgba(255, 255, 255, 0.09);
+        background: #141417; border: 1px solid rgba(255, 255, 255, 0.09);
       }
       .lsb-sym-key {
         min-width: 26px; height: 24px; padding: 0 5px; border-radius: 6px;
-        background: #1c1c24; color: #e4e4e7; border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #1c1c20; color: #e4e4e7; border: 1px solid rgba(255, 255, 255, 0.08);
         font-family: var(--mono); font-size: 12.5px; cursor: pointer;
         display: inline-flex; align-items: center; justify-content: center;
         transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
       }
-      .lsb-sym-key:hover { background: rgba(59, 130, 246, 0.2); border-color: rgba(96, 165, 250, 0.45); color: #ffffff; }
+      .lsb-sym-key:hover { background: #ffffff; border-color: #ffffff; color: #0b0b0c; }
       .lsb-sym-toggle {
-        width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
-        background: transparent; border: 1px solid transparent; color: #71717a;
-        font-family: var(--mono); font-size: 13px; font-weight: 600; cursor: pointer;
+        width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
+        background: transparent; border: 1px solid transparent; color: #a1a1aa;
+        font-family: var(--mono); font-size: 14px; font-weight: 500; cursor: pointer;
         display: inline-flex; align-items: center; justify-content: center;
         transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
       }
-      .lsb-sym-toggle:hover { background: rgba(255,255,255,0.07); color: #e4e4e7; }
-      .lsb-sym-toggle.active { background: rgba(59, 130, 246, 0.18); border-color: rgba(96, 165, 250, 0.42); color: #93c5fd; }
+      .lsb-sym-toggle:hover { background: rgba(255,255,255,0.08); color: #ffffff; }
+      .lsb-sym-toggle.active { background: #ffffff; border-color: #ffffff; color: #0b0b0c; }
       .lsb-composer-pill {
-        display: flex; flex-direction: column; gap: 6px; width: 100%;
-        background: #14141a;
+        display: flex; align-items: flex-end; gap: 6px; width: 100%;
+        background: #1a1a1e;
         border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 18px;
-        padding: 10px 9px 7px 13px;
-        box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 4px 18px rgba(0, 0, 0, 0.35);
-        transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+        border-radius: 26px;
+        padding: 5px 6px 5px 7px;
+        transition: border-color 0.15s ease, background 0.15s ease;
       }
       .lsb-composer-pill:focus-within {
-        border-color: rgba(96, 165, 250, 0.52);
-        background: #17171f;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+        border-color: rgba(255, 255, 255, 0.28);
+        background: #1d1d22;
       }
       .lsb-pop-input, .lsb-drawer-input {
-        width: 100%; background: transparent; color: var(--text-1);
-        border: none; padding: 1px 4px 0 0; margin: 0;
-        font-size: calc(13.5px * var(--lsb-scale, 1)); line-height: 1.5;
-        outline: none; min-width: 0;
+        flex: 1; background: transparent; color: var(--text-1);
+        border: none; padding: 6px 2px; margin: 0;
+        font-size: calc(13.5px * var(--lsb-scale, 1)); line-height: 1.48;
+        min-height: 32px; outline: none; min-width: 0;
         resize: none; overflow-y: hidden; max-height: 128px;
         white-space: pre-wrap; overflow-wrap: break-word; word-break: break-word;
       }
-      .lsb-composer-bar {
-        display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      }
-      .lsb-composer-left, .lsb-composer-right {
-        display: inline-flex; align-items: center; gap: 6px;
+      .lsb-composer-actions {
+        display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
       }
       .lsb-mic-btn {
         width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0;
@@ -3329,6 +3326,7 @@ def double (n : Nat) : Nat :=
         color: #ffe4e6;
       }
       .lsb-voice-status {
+        align-self: flex-start;
         display: inline-flex; align-items: center; gap: 6px;
         font-size: 11.4px; font-weight: 500; color: #fda4af;
         padding: 2px 8px; border-radius: 999px;
@@ -3349,20 +3347,17 @@ def double (n : Nat) : Nat :=
         padding: 7px 13px; font-size: 12.8px; outline: none;
         transition: border-color 0.14s ease;
       }
-      .lsb-search-input:focus { border-color: rgba(96, 165, 250, 0.5); }
+      .lsb-search-input:focus { border-color: rgba(255, 255, 255, 0.35); }
       .lsb-pop-input::placeholder, .lsb-drawer-input::placeholder, .lsb-search-input::placeholder { color: var(--text-3); }
       .lsb-send-btn {
-        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-        color: #ffffff;
-        border: 1px solid rgba(96, 165, 250, 0.45);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(37, 99, 235, 0.32);
+        background: #ffffff; color: #0b0b0c; border: none;
         border-radius: 50%; width: 32px; height: 32px;
         display: inline-flex; align-items: center; justify-content: center;
         cursor: pointer; flex-shrink: 0;
-        transition: transform 0.12s ease, filter 0.14s ease;
+        transition: background 0.14s ease, transform 0.1s ease;
       }
-      .lsb-send-btn:hover { filter: brightness(1.08); transform: scale(1.03); }
-      .lsb-send-btn:active { transform: scale(0.96); }
+      .lsb-send-btn:hover { background: #e4e4e7; }
+      .lsb-send-btn:active { transform: scale(0.95); }
 
       .lsb-pop-links {
         display: flex; align-items: center; justify-content: space-between;
@@ -3526,25 +3521,20 @@ def double (n : Nat) : Nat :=
       }
       .lsb-genui-text-input:focus { border-color: var(--accent); }
       .lsb-genui-primary-btn {
-        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-        color: #ffffff;
-        border: 1px solid rgba(96, 165, 250, 0.45);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 8px rgba(37, 99, 235, 0.28);
-        border-radius: 8px; padding: 6px 13px;
-        font-size: 12px; font-weight: 600; cursor: pointer;
-        transition: filter 0.14s ease, transform 0.1s ease;
+        background: #ffffff; color: #0b0b0c; border: none;
+        border-radius: 999px; padding: 6.5px 14px;
+        font-size: 12px; font-weight: 600; letter-spacing: -0.01em; cursor: pointer;
+        transition: background 0.14s ease, transform 0.1s ease;
       }
-      .lsb-genui-primary-btn:hover:not(:disabled) { filter: brightness(1.08); }
+      .lsb-genui-primary-btn:hover:not(:disabled) { background: #e4e4e7; }
       .lsb-genui-primary-btn:active:not(:disabled) { transform: scale(0.98); }
       .lsb-genui-primary-btn:disabled { opacity: 0.4; cursor: not-allowed; }
       .lsb-genui-mini-btn {
-        background: linear-gradient(180deg, #1d1d24 0%, #15151b 100%);
-        color: #d4d4d8; border: 1px solid rgba(255, 255, 255, 0.09);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        background: #1c1c20; color: #e4e4e7; border: 1px solid rgba(255, 255, 255, 0.09);
         border-radius: 8px; padding: 5px 11px; font-size: 11.8px; font-weight: 500; cursor: pointer;
         transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
       }
-      .lsb-genui-mini-btn:hover:not(:disabled) { color: #ffffff; background: #23232c; border-color: rgba(255, 255, 255, 0.16); }
+      .lsb-genui-mini-btn:hover:not(:disabled) { color: #ffffff; background: #26262c; border-color: rgba(255, 255, 255, 0.18); }
       .lsb-genui-mini-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
       /* Compare tabs */
@@ -3584,9 +3574,7 @@ def double (n : Nat) : Nat :=
       .lsb-step-pill:hover { color: var(--text-1); border-color: var(--border-hover); background: var(--bg-hover); }
       .lsb-step-pill.done { color: var(--text-2); border-color: rgba(255,255,255,0.14); }
       .lsb-step-pill.active {
-        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
-        color: #ffffff; border-color: rgba(96, 165, 250, 0.5);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        background: #ffffff; color: #0b0b0c; border-color: #ffffff;
       }
 
       .lsb-genui-step-label {
@@ -3595,8 +3583,8 @@ def double (n : Nat) : Nat :=
       }
       .lsb-step-num {
         width: 20px; height: 20px; border-radius: 5px;
-        background: rgba(56, 189, 248, 0.14); color: var(--accent);
-        font-family: var(--mono); font-size: 11px; font-weight: 700;
+        background: #232328; color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.1);
+        font-family: var(--mono); font-size: 11px; font-weight: 600;
         display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
       }
       .lsb-genui-step-explain {
@@ -3630,9 +3618,9 @@ def double (n : Nat) : Nat :=
       }
       .lsb-genui-quiz-opt:hover { border-color: rgba(255,255,255,0.34); background: var(--bg-hover); }
       .lsb-genui-quiz-opt.selected {
-        border-color: rgba(96, 165, 250, 0.52);
-        background: rgba(59, 130, 246, 0.15);
-        color: #eff6ff; font-weight: 500;
+        border-color: rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff; font-weight: 500;
       }
       .lsb-genui-quiz-opt.correct { background: rgba(34,197,94,0.14); border-color: #22c55e; color: #dcfce7; }
       .lsb-genui-quiz-opt.wrong { background: rgba(244,63,94,0.14); border-color: #f43f5e; color: #ffe4e6; }
@@ -3670,7 +3658,7 @@ def double (n : Nat) : Nat :=
         transition: border-color 0.14s ease, background 0.14s ease;
       }
       .lsb-hint-item.locked { cursor: pointer; opacity: 0.72; }
-      .lsb-hint-item.locked:hover { opacity: 1; border-color: rgba(96, 165, 250, 0.36); background: #14141b; }
+      .lsb-hint-item.locked:hover { opacity: 1; border-color: rgba(255, 255, 255, 0.24); background: #17171b; }
       .lsb-hint-item-head { display: flex; align-items: center; gap: 8px; }
       .lsb-hint-label { font-size: calc(12.6px * var(--lsb-scale, 1)); font-weight: 600; color: var(--text-1); flex: 1; }
       .lsb-hint-lock-tag {
@@ -3685,9 +3673,9 @@ def double (n : Nat) : Nat :=
       /* Tactic Coach Widget */
       .lsb-tactic-goal {
         margin: 0 0 9px 0; padding: 7px 10px; border-radius: 8px;
-        background: #0b0b10; border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #0a0a0c; border: 1px solid rgba(255, 255, 255, 0.085);
         font-family: var(--mono); font-size: calc(11.8px * var(--lsb-scale, 1)); line-height: 1.48;
-        color: #93c5fd; white-space: pre-wrap; overflow-x: auto;
+        color: #e4e4e7; white-space: pre-wrap; overflow-x: auto;
       }
       .lsb-tactic-list { display: flex; flex-direction: column; gap: 7px; }
       .lsb-tactic-row {
