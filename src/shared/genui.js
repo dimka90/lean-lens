@@ -1887,6 +1887,70 @@
     return { status: 'unchanged', before, after, error: '' };
   }
 
+  /**
+   * Anti-cheat guard for Compiler-in-the-Loop Fix:
+   * Rejects patches where an LLM tries to silence a compiler error by deleting
+   * or commenting out the user's failing `#command` / declaration (e.g. deleting
+   * `#eva main` instead of fixing it to `#eval main`) or sneaking in a new `sorry`.
+   */
+  function checkFixPreservesIntent(originalCode, fixedCode) {
+    const stripComments = (src) =>
+      String(src || '')
+        .replace(/\/-[\s\S]*?-\//g, '')
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((line) => line.replace(/--.*$/, ''));
+
+    const origLines = stripComments(originalCode);
+    const fixedLines = stripComments(fixedCode);
+
+    const origText = origLines.join('\n');
+    const fixedText = fixedLines.join('\n');
+
+    // 1. Block introducing new `sorry` or `axiom` cheats
+    const countSorry = (t) => (t.match(/\bsorry\b/g) || []).length;
+    if (countSorry(fixedText) > countSorry(origText)) {
+      return {
+        ok: false,
+        reason: 'Rejected: do not introduce `sorry` to silence a compiler or proof error. Fix the actual error instead.'
+      };
+    }
+
+    // 2. Block deleting or commenting out `#...` commands (including typos like `#eva`, `#chek`, `#prnt`)
+    const hashCmds = (lines) => lines.map((l) => l.trim()).filter((l) => /^#[A-Za-z_]/.test(l));
+    const origHash = hashCmds(origLines);
+    const fixedHash = hashCmds(fixedLines);
+    if (origHash.length > 0 && fixedHash.length < origHash.length) {
+      const missing = origHash.find((cmd) => !fixedHash.includes(cmd)) || origHash[origHash.length - 1];
+      return {
+        ok: false,
+        reason: `Rejected: you removed or commented out \`${missing}\` instead of repairing it in place (for example fixing a typo like \`#eva\` → \`#eval\`). Keep every command and fix it in place.`
+      };
+    }
+
+    // 3. Block deleting top-level declarations (def, theorem, lemma, structure, inductive, class, instance, abbrev, example)
+    const declRe = /^\s*(?:(?:private|protected|noncomputable|partial|unsafe|local|scoped)\s+)*(def|theorem|lemma|structure|inductive|class|instance|abbrev|example)\b(?:\s+([A-Za-z_][A-Za-z0-9_']*))?/;
+    const extractDecls = (lines) => {
+      const list = [];
+      for (const l of lines) {
+        const m = declRe.exec(l);
+        if (m) list.push(m[2] ? `${m[1]} ${m[2]}` : m[1]);
+      }
+      return list;
+    };
+    const origDecls = extractDecls(origLines);
+    const fixedDecls = extractDecls(fixedLines);
+    if (origDecls.length > 0 && fixedDecls.length < origDecls.length) {
+      const missing = origDecls.find((d) => !fixedDecls.includes(d)) || origDecls[origDecls.length - 1];
+      return {
+        ok: false,
+        reason: `Rejected: you deleted \`${missing}\` instead of fixing the error inside it. Preserve every declaration.`
+      };
+    }
+
+    return { ok: true, reason: '' };
+  }
+
   // ---- Widget 7: Interactive Tactic Coach (`tactics`) ----
   function buildTacticsWidget(spec, callbacks = {}) {
     const rawList = Array.isArray(spec.suggestions)
@@ -2556,7 +2620,8 @@
     hasLeanSorry,
     extractGoalState,
     analyzeLeanInspection,
-    buildGoalDiff
+    buildGoalDiff,
+    checkFixPreservesIntent
   };
 
   if (typeof module !== 'undefined' && module.exports) {

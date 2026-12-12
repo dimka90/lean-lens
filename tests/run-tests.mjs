@@ -874,4 +874,35 @@ test('bundled Inter & JetBrains Mono fonts and Matte Studio Monochrome surfaces 
   assert.ok(!contentJs.includes('lsb-dock-run'), 'Expected redundant Run button removed from floating dock');
 });
 
+test('auto-fix anti-cheat guard rejects deleted commands/declarations and new sorry, accepts in-place typo fixes', () => {
+  const broken = 'def main : IO Unit := IO.println "Hello, world!"\n\n#eva main';
+
+  const deleted = 'def main : IO Unit := IO.println "Hello, world!"';
+  const rDel = genui.checkFixPreservesIntent(broken, deleted);
+  assert.equal(rDel.ok, false);
+  assert.ok(rDel.reason.includes('#eva main'));
+
+  const commented = 'def main : IO Unit := IO.println "Hello, world!"\n\n-- #eva main';
+  const rCom = genui.checkFixPreservesIntent(broken, commented);
+  assert.equal(rCom.ok, false);
+
+  const repaired = 'def main : IO Unit := IO.println "Hello, world!"\n\n#eval main';
+  const rOk = genui.checkFixPreservesIntent(broken, repaired);
+  assert.equal(rOk.ok, true);
+
+  const theoremBroken = 'theorem foo (n : Nat) : n + 0 = n := by\n  intro x';
+  const theoremSorryCheat = 'theorem foo (n : Nat) : n + 0 = n := by\n  sorry';
+  assert.equal(genui.checkFixPreservesIntent(theoremBroken, theoremSorryCheat).ok, false);
+
+  const theoremDeleted = '-- removed';
+  assert.equal(genui.checkFixPreservesIntent(theoremBroken, theoremDeleted).ok, false);
+
+  const theoremFixed = 'theorem foo (n : Nat) : n + 0 = n := by\n  rfl';
+  assert.equal(genui.checkFixPreservesIntent(theoremBroken, theoremFixed).ok, true);
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('checkFixPreservesIntent'), 'Expected anti-cheat guard wired into autoFixSandboxCode');
+  assert.ok(spJs.includes('NEVER delete, drop, or comment out'), 'Expected explicit anti-deletion rule in Fix prompt');
+});
+
 console.log(`\nAll ${passed} tests passed!`);

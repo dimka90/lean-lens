@@ -1286,7 +1286,15 @@ def double (n : Nat) : Nat :=
         undoBtn.type = 'button';
         undoBtn.className = 'lsb-genui-mini-btn';
         undoBtn.textContent = 'Undo Patch';
-        undoBtn.addEventListener('click', () => undoSandboxEdit());
+        undoBtn.addEventListener('click', async () => {
+          const undone = await undoSandboxEdit();
+          if (undone) {
+            undoBtn.disabled = true;
+            undoBtn.textContent = 'Reverted';
+            card.classList.remove('is-ok');
+            b.textContent = 'Patch reverted';
+          }
+        });
         acts.appendChild(undoBtn);
       }
       if (showExplainBtn) {
@@ -1326,20 +1334,32 @@ def double (n : Nat) : Nat :=
     if (ui.coachOpenTutorBtn) ui.coachOpenTutorBtn.style.display = 'none';
 
     let lastFixNote = '';
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    let guardFeedback = '';
+    let patchedEditor = false;
+    let compilerPasses = 0;
+    const totalBudget = maxAttempts + 2;
+
+    for (let attempt = 1; attempt <= totalBudget; attempt++) {
       if (runId !== coachState.fixRunId) return { ok: false, aborted: true };
 
       const currentCode = (inspected?.ok && typeof inspected.code === 'string' ? inspected.code : active.code || '').trim();
       if (!currentCode) break;
 
+      const displayPass = Math.min(compilerPasses + 1, maxAttempts);
       if (ui.coachSheetTitle) {
-        ui.coachSheetTitle.textContent = `${sourceLabel} · ${active.name} (attempt ${attempt}/${maxAttempts})`;
+        ui.coachSheetTitle.textContent = `${sourceLabel} · ${active.name} (attempt ${displayPass}/${maxAttempts})`;
       }
-      ui.coachSheetBody.innerHTML = `<div class="lsb-thinking"><span class="lsb-spinner"></span><span>Fixing Lean 4 compiler error (attempt ${attempt}/${maxAttempts})...</span></div>`;
+      ui.coachSheetBody.innerHTML = `<div class="lsb-thinking"><span class="lsb-spinner"></span><span>${guardFeedback ? 'Retrying in-place fix without deleting code...' : `Fixing Lean 4 compiler error (attempt ${displayPass}/${maxAttempts})...`}</span></div>`;
 
       const fixPrompt = [
-        `Fix the Lean 4 compiler error in the file below using the smallest clean change while preserving the user's intent.`,
-        `Reply with a single complete runnable \`\`\`lean code block followed by ONE short sentence explaining what you fixed.`,
+        `Fix the Lean 4 compiler error in the file below using the smallest clean IN-PLACE change while preserving the user's full intent.`,
+        `STRICT RULES:`,
+        `- NEVER delete, drop, or comment out the user's failing line, command, definition, or theorem just to silence the error.`,
+        `- Repair typos and syntax mistakes IN PLACE (for example: \`#eva main\` -> \`#eval main\`, \`#chek\` -> \`#check\`, \`#prnt\` -> \`#print\`, misspelled identifiers/tactics, or missing arguments/types).`,
+        `- NEVER introduce \`sorry\` or \`axiom\` to hide an error.`,
+        `- Keep every existing declaration, \`#\` command, and comment intact; edit ONLY the broken part.`,
+        `- Reply with a single complete runnable \`\`\`lean code block followed by ONE short sentence explaining the exact fix.`,
+        guardFeedback ? `\nIMPORTANT CORRECTION FROM PREVIOUS ATTEMPT:\n${guardFeedback}` : '',
         '',
         '```lean',
         currentCode.slice(0, 3200),
@@ -1369,8 +1389,29 @@ def double (n : Nat) : Nat :=
         return { ok: false };
       }
 
+      // Guard against lazy LLM fixes that delete/comment out the failing line or sneak in `sorry`
+      const intentCheck = window.LSB_GENUI.checkFixPreservesIntent(currentCode, fixedCode);
+      if (!intentCheck.ok) {
+        guardFeedback = intentCheck.reason;
+        if (attempt < totalBudget) continue;
+        if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
+        if (ui.coachSheetTitle) ui.coachSheetTitle.textContent = `Fix Blocked · ${active.name}`;
+        renderVerifyStatusCard({
+          ok: false,
+          badge: 'Kept your code unchanged (model tried to delete a line)',
+          note: intentCheck.reason,
+          errorDetail: analysis.errorSummary,
+          showUndoBtn: patchedEditor,
+          showExplainBtn: true
+        });
+        return { ok: false, verified: false };
+      }
+      guardFeedback = '';
+
       ui.coachSheetBody.innerHTML = '<div class="lsb-thinking"><span class="lsb-spinner"></span><span>Patching editor &amp; verifying with Lean 4 compiler...</span></div>';
       await replaceSandboxTabContent(active, fixedCode);
+      patchedEditor = true;
+      compilerPasses++;
 
       const check = await waitForLeanDiagnostics(active, { runId, initialDelayMs: 650, stepMs: 480, maxWaitMs: 2600 });
       if (runId !== coachState.fixRunId) return { ok: false, aborted: true };
@@ -1382,13 +1423,14 @@ def double (n : Nat) : Nat :=
         if (ui.coachSheetTitle) ui.coachSheetTitle.textContent = `Verified · ${active.name}`;
         renderVerifyStatusCard({
           ok: true,
-          badge: `✓ Verified by Lean 4 (0 errors${attempt > 1 ? ` · ${attempt} passes` : ''})`,
+          badge: `✓ Verified by Lean 4 (0 errors${compilerPasses > 1 ? ` · ${compilerPasses} passes` : ''})`,
           note: lastFixNote || 'Patched the compiler error and confirmed clean elaboration with the live Lean 4 server.',
           showUndoBtn: true
         });
         showToast(`✓ Fixed & verified by Lean 4 in ${active.name}`);
-        return { ok: true, verified: true, attempts: attempt };
+        return { ok: true, verified: true, attempts: compilerPasses };
       }
+      if (compilerPasses >= maxAttempts) break;
     }
 
     if (ui.coachStopBtn) ui.coachStopBtn.style.display = 'none';
@@ -1398,7 +1440,7 @@ def double (n : Nat) : Nat :=
       badge: `Lean 4 still reports an error after ${maxAttempts} ${maxAttempts === 1 ? 'pass' : 'passes'}`,
       note: lastFixNote || 'Lean 4 returned a remaining error below.',
       errorDetail: analysis.errorSummary,
-      showUndoBtn: true,
+      showUndoBtn: patchedEditor,
       showExplainBtn: true
     });
     return { ok: false, verified: false };

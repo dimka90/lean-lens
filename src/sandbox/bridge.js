@@ -484,6 +484,23 @@
     const model = editor.getModel();
     if (!model) return null;
 
+    const prevText = String(model.getValue() || '').replace(/\r\n/g, '\n');
+    const normalizedNext = String(nextText || '').replace(/\r\n/g, '\n');
+
+    // Locate the first line that changed so Replace/Fix keeps the patched line in view & evaluated in Infoview
+    let firstChangedLine = 1;
+    if (!focusEnd && prevText.trim() && normalizedNext.trim()) {
+      const prevLines = prevText.split('\n');
+      const nextLines = normalizedNext.split('\n');
+      const maxLen = Math.max(prevLines.length, nextLines.length);
+      for (let i = 0; i < maxLen; i++) {
+        if ((prevLines[i] ?? '') !== (nextLines[i] ?? '')) {
+          firstChangedLine = Math.min(i + 1, nextLines.length);
+          break;
+        }
+      }
+    }
+
     const fullRange = model.getFullModelRange();
     editor.pushUndoStop();
     const ok = editor.executeEdits('lean-lens', [
@@ -507,9 +524,13 @@
         editor.revealLineInCenter(targetLine);
       }
     } else if (lineCount >= 1) {
-      editor.setPosition({ lineNumber: 1, column: 1 });
-      if (typeof editor.revealLine === 'function') {
-        editor.revealLine(1);
+      const targetLine = Math.max(1, Math.min(lineCount, firstChangedLine));
+      const col = targetLine > 1 ? model.getLineMaxColumn(targetLine) : 1;
+      editor.setPosition({ lineNumber: targetLine, column: col });
+      if (typeof editor.revealLineInCenter === 'function') {
+        editor.revealLineInCenter(targetLine);
+      } else if (typeof editor.revealLine === 'function') {
+        editor.revealLine(targetLine);
       }
     }
 
