@@ -469,11 +469,20 @@ def double (n : Nat) : Nat :=
     const data = ev.data;
     if (!data || data.channel !== SANDBOX_BRIDGE_CHANNEL) return;
     if (data.type === 'contentChanged') {
+      const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === ev.source);
+      if (tab) {
+        tab.bridgeReady = true;
+        tab.iframeLoaded = true;
+      }
       handleSandboxContentChanged(ev.source, data);
       return;
     }
     if (data.type === 'bridgeReady') {
       const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === ev.source);
+      if (tab) {
+        tab.bridgeReady = true;
+        tab.iframeLoaded = true;
+      }
       if (tab && clampFontScale(state.settings.fontScale) !== 100) {
         pushFontSizeToSandboxTab(tab);
       }
@@ -495,8 +504,14 @@ def double (n : Nat) : Nat :=
 
   function sendSandboxBridgeCommand(tab, payload, timeoutMs = 450) {
     return new Promise((resolve) => {
-      if (!tab?.loaded || !tab?.iframeEl?.contentWindow) {
-        resolve({ ok: false, reason: 'no_window' });
+      const src = tab?.iframeEl?.getAttribute?.('src') || '';
+      if (
+        !tab?.loaded ||
+        (!tab.bridgeReady && !tab.iframeLoaded) ||
+        !src.startsWith('https://live.lean-lang.org/') ||
+        !tab?.iframeEl?.contentWindow
+      ) {
+        resolve({ ok: false, reason: 'iframe_not_ready' });
         return;
       }
       const reqId = uid('sbxreq');
@@ -548,6 +563,8 @@ def double (n : Nat) : Nat :=
     tab.code = code;
     tab.url = url;
     tab.loaded = true;
+    tab.bridgeReady = false;
+    tab.iframeLoaded = false;
     tab.loadSeq = (tab.loadSeq || 0) + 1;
     const seq = tab.loadSeq;
     updateSandboxStartOverlay();
@@ -772,8 +789,14 @@ def double (n : Nat) : Nat :=
       url: '',
       iframeEl: iframe,
       loadSeq: 0,
-      loaded: false
+      loaded: false,
+      bridgeReady: false,
+      iframeLoaded: false
     };
+    iframe.addEventListener('load', () => {
+      const src = iframe.getAttribute('src') || '';
+      tab.iframeLoaded = Boolean(tab.loaded && src.startsWith('https://live.lean-lang.org/'));
+    });
     state.sandbox.tabs.push(tab);
     if (deferLoad) {
       tab.code = String(code || '').replace(/\r\n/g, '\n');
