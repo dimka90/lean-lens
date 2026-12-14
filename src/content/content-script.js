@@ -1675,13 +1675,13 @@
       term.length >= 240 ||
       /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
     if (isBig) {
-      return `Explain this highlighted section calmly using 1 small complete example per code box, with only 1–3 short conversational lines between boxes:\n\n${term}`;
+      return `Walk through this highlighted section clearly and concisely using small runnable Lean 4 examples where helpful (no unexplained extra helper methods):\n\n${term}`;
     }
-    return `Explain this highlighted text smoothly using 1–3 short conversational lines between small 1–2 line Lean 4 example boxes (never cram multiple examples into one big box):\n\n${term}`;
+    return `Explain this highlighted text plainly and concisely with a tiny runnable Lean 4 example if helpful (stick to basic syntax):\n\n${term}`;
   }
 
   function buildDeepDivePrompt(term) {
-    return `Teach me this highlighted text slowly from first principles (1-line > central idea, feel the problem first, simplest complete Lean solution, 1 tiny example per box with 1–3 short conversational lines between boxes, and concrete substitution):\n\n${term}`;
+    return `Explain this highlighted text thoroughly from first principles using only basic Lean 4 building blocks (no surprise library methods without explaining them) and short runnable examples:\n\n${term}`;
   }
 
   // ---------------- Build Highlight Lookup + Multi-Turn AI Popover ----------------
