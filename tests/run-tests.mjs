@@ -887,7 +887,7 @@ test('pre-store security, postMessage origin lock, URL validation, and performan
   assert.ok(spJs.includes('noopener noreferrer'), 'Expected rel="noopener noreferrer" on external links in sidepanel.js');
   assert.ok(spJs.includes('bgReconnectDelay'), 'Expected exponential backoff on port reconnect in sidepanel.js');
   assert.ok(spJs.includes('if (sender?.id && sender.id !== chrome.runtime.id) return;'), 'Expected runtime sender check in sidepanel.js');
-  assert.ok(spJs.includes('tab.iframeLoaded') && spJs.includes('iframe_not_ready'), 'Expected iframe load/ready guard before sandbox postMessage');
+  assert.ok(spJs.includes('!tab.bridgeReady') && spJs.includes('iframe_not_ready'), 'Expected verified bridgeReady guard before sandbox postMessage');
 
   const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
   assert.ok(contentJs.includes('function escapeAttrValue'), 'Expected CSS attribute escaping for highlight IDs');

@@ -470,19 +470,13 @@ def double (n : Nat) : Nat :=
     if (!data || data.channel !== SANDBOX_BRIDGE_CHANNEL) return;
     if (data.type === 'contentChanged') {
       const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === ev.source);
-      if (tab) {
-        tab.bridgeReady = true;
-        tab.iframeLoaded = true;
-      }
+      if (tab) tab.bridgeReady = true;
       handleSandboxContentChanged(ev.source, data);
       return;
     }
     if (data.type === 'bridgeReady') {
       const tab = state.sandbox.tabs.find((t) => t.iframeEl && t.iframeEl.contentWindow === ev.source);
-      if (tab) {
-        tab.bridgeReady = true;
-        tab.iframeLoaded = true;
-      }
+      if (tab) tab.bridgeReady = true;
       if (tab && clampFontScale(state.settings.fontScale) !== 100) {
         pushFontSizeToSandboxTab(tab);
       }
@@ -507,7 +501,7 @@ def double (n : Nat) : Nat :=
       const src = tab?.iframeEl?.getAttribute?.('src') || '';
       if (
         !tab?.loaded ||
-        (!tab.bridgeReady && !tab.iframeLoaded) ||
+        !tab.bridgeReady ||
         !src.startsWith('https://live.lean-lang.org/') ||
         !tab?.iframeEl?.contentWindow
       ) {
@@ -564,7 +558,6 @@ def double (n : Nat) : Nat :=
     tab.url = url;
     tab.loaded = true;
     tab.bridgeReady = false;
-    tab.iframeLoaded = false;
     tab.loadSeq = (tab.loadSeq || 0) + 1;
     const seq = tab.loadSeq;
     updateSandboxStartOverlay();
@@ -790,13 +783,8 @@ def double (n : Nat) : Nat :=
       iframeEl: iframe,
       loadSeq: 0,
       loaded: false,
-      bridgeReady: false,
-      iframeLoaded: false
+      bridgeReady: false
     };
-    iframe.addEventListener('load', () => {
-      const src = iframe.getAttribute('src') || '';
-      tab.iframeLoaded = Boolean(tab.loaded && src.startsWith('https://live.lean-lang.org/'));
-    });
     state.sandbox.tabs.push(tab);
     if (deferLoad) {
       tab.code = String(code || '').replace(/\r\n/g, '\n');
