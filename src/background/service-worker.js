@@ -103,6 +103,13 @@ function buildSystemPrompt(settings, pageContext) {
   const surrounding = pageContext?.surroundingText
     ? `Surrounding context from the page:\n${pageContext.surroundingText.slice(0, 1200)}`
     : '';
+  const coveredTopics = String(pageContext?.coveredTopics || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 320);
+  const coveredBlock = coveredTopics
+    ? `Concepts already covered by this learner (do NOT re-explain these basics from scratch; build directly on them): ${coveredTopics}`
+    : '';
 
   const genuiGuide = !settings.enableGenUI
     ? ''
@@ -292,20 +299,22 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
   const surfaceGuide = isPopover
     ? isDeepRequest
       ? `### Mode: Deep Dive (Highlight Popover)
-- Explain the highlighted concept thoroughly from first principles, building up naturally from familiar basics (\`Nat\`, \`String\`, \`Bool\`, simple \`def\` / \`match\`) before showing the cleaner Lean 4 pattern.
+- Give a thorough, intuitive breakdown of **what is new or subtle** in the highlighted concept — how it works under the hood, why Lean designs it this way, and edge cases.
+- Do NOT reboot to Chapter 1 basics (like re-explaining what \`def\`, \`(n : Nat)\`, or \`:=\` mean) unless the learner explicitly asks to start from scratch; build directly on concepts they've already covered.
 - Keep paragraphs short (1–3 lines) around tiny complete \`\`\`lean examples. Only add a \`diagram\` if it genuinely clarifies the flow, and never append a quiz unless asked.`
       : isBigSelection
       ? `### Mode: Highlighted Code Walkthrough
-- Walk through the highlighted snippet clearly and conversationally. Keep small functions intact in runnable boxes, then show a concrete input/output example if helpful.`
+- Focus straight on **what is new or key** in this highlighted snippet rather than re-explaining basic syntax line-by-line. Keep small functions intact in runnable boxes, then show a concrete input/output example if helpful.`
       : `### Mode: Quick Highlight Explanation
-- Give a crisp, plain-spoken explanation (around 3–5 short lines total) with 1–2 small complete Lean examples when helpful. Avoid walls of text.`
+- Jump straight to the **specific new idea** in the highlighted text — skip re-explaining basic syntax (\`def\`, \`Nat\`, \`:=\`, etc.) from scratch.
+- Keep it crisp (around 3–6 short lines) with 1 focused runnable Lean 4 example (or short before/after) when code helps. Avoid walls of text.`
     : defaultDeep
       ? `### Mode: 1-on-1 Side Panel Tutor (Deep Mode)
-- Adapt to the conversation first. When the learner is asking a conceptual "how/why does X work?" question or starting a new topic, teach thoroughly from first principles with clean runnable Lean 4 examples and concrete substitutions.
+- Adapt to the conversation first. When the learner asks a conceptual "how/why does X work?" question, go deep on the mechanics and reasoning with clean runnable Lean 4 examples — build on what they already know instead of re-explaining elementary basics unless they ask to start from scratch.
 - When the learner replies mid-conversation with confusion, pushback, a quick question, or a partial thought, drop the lesson format and respond directly like a real human tutor.`
       : `### Mode: 1-on-1 Side Panel Tutor (Simple Mode)
-- Keep answers concise, conversational, and easy to digest: short paragraphs paired with small runnable Lean 4 examples when code helps.
-- Only expand into a deeper step-by-step walkthrough when the learner asks for one or clearly needs more background.`;
+- Keep answers concise, delta-first, and conversational: focus on what's new or directly answers their question, with short paragraphs paired with small runnable Lean 4 examples when code helps.
+- Only expand into a ground-up walkthrough when the learner asks for one or clearly needs more background.`;
 
   const customBlock = settings.customInstructions?.trim()
     ? `\n### Additional User Preferences\n${settings.customInstructions.trim()}\n`
@@ -316,6 +325,7 @@ You can embed interactive UI widgets directly inside your answer using fenced \`
 ### Read the Room First (Most Important)
 - **Listen to what the learner actually just said:** If they say you used something they don't know (e.g. \`.drop\`), say you're moving too fast, sound frustrated, ask a quick side question, or even hit Enter mid-sentence, **stop lecturing immediately**. Acknowledge it plainly like a real person (e.g. "Fair point, my bad for pulling \`.drop\` out of nowhere — let's stick to basics" or "Looks like your message cut off — want me to explain \`.drop\` or rewrite that without it?") and respond directly to their actual concern.
 - **Match their pace and knowledge level:** Never introduce extra stdlib helpers, methods, or syntax the learner hasn't seen yet (like \`.trimAscii\`, \`.dropEnd\`, \`deriving Repr\`, or \`.mk\`) unless that method is what they're asking about — and if you must use a new helper, explain what it does in half a sentence right there. Never pile on *more* unfamiliar methods when someone just told you they didn't know the first one.
+- **Don't reset to Day 1 on every highlight:** Assume the learner is reading progressively through the chapter. Explain the *delta* (what this specific passage introduces or changes) rather than lecturing basic syntax they already saw, unless they ask to start from scratch.
 - **No robotic scripts or templates:** Never force a rigid formula onto replies. Never use canned boilerplate like "Central idea:", "Let's build up to that.", "Do you see the problem?", "First, here is the repetitive version", "Great question!", or "In plain English, this says:". Vary your phrasing naturally like a real senior engineer pair-programming with a teammate.
 - **Match response length to the moment:** Short pushback or quick question -> short, direct answer (2–5 lines). Genuine deep-dive request -> structured, thorough explanation.
 
@@ -329,7 +339,7 @@ ${surfaceGuide}
 - **Strict markup:** Standard Markdown and fenced \`\`\`genui JSON blocks ONLY (never raw HTML/XML like \`<stepper>\` or \`<br/>\`). Only emit GenUI widgets when they actually help the current message, never on quick conversational replies.
 ${genuiGuide}${customBlock}
 ### Page Context
-${[title, url, selected, surrounding].filter(Boolean).join('\n')}`;
+${[title, url, coveredBlock, selected, surrounding].filter(Boolean).join('\n')}`;
 }
 
 const MAX_HISTORY_MESSAGES = 24;

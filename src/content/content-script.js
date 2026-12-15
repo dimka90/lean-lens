@@ -36,6 +36,7 @@
     panel: svgIcon('<rect x="3" y="4" width="18" height="16" rx="3" fill="currentColor" fill-opacity="0.1"/><path d="M15 4v16"/>', 15),
     settings: svgIcon('<line x1="21" x2="14" y1="6" y2="6"/><line x1="10" x2="3" y1="6" y2="6"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="18" y2="18"/><line x1="12" x2="3" y1="18" y2="18"/><circle cx="12" cy="6" r="2" fill="currentColor" fill-opacity="0.2"/><circle cx="10" cy="12" r="2" fill="currentColor" fill-opacity="0.2"/><circle cx="14" cy="18" r="2" fill="currentColor" fill-opacity="0.2"/>', 14),
     close: svgIcon('<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>', 14),
+    minimize: svgIcon('<line x1="5" y1="12" x2="19" y2="12"/>', 14),
     expand: svgIcon('<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>', 14),
     shrink: svgIcon('<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>', 14),
     copy: svgIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>', 13),
@@ -90,8 +91,10 @@
     highlights: [],
     vocab: [],
     completed: {},
+    pageExplainedTopics: [],
     popover: {
       open: false,
+      minimized: false,
       interacted: false,
       selectedText: '',
       surroundingText: '',
@@ -1516,6 +1519,18 @@
     drawerBtn.title = 'Open Lean 4 Lens Side Panel (Alt+S)';
     drawerBtn.addEventListener('click', () => openSidePanel('sandbox'));
 
+    ui.popDockBtn = document.createElement('button');
+    ui.popDockBtn.type = 'button';
+    ui.popDockBtn.className = 'lsb-dock-pop-btn';
+    ui.popDockBtn.innerHTML = `<span class="lsb-dock-pop-dot" aria-hidden="true"></span><span class="lsb-dock-pop-glyph" aria-hidden="true">∀</span><span class="lsb-dock-pop-lbl"></span>`;
+    ui.popDockLbl = ui.popDockBtn.querySelector('.lsb-dock-pop-lbl');
+    ui.popDockBtn.title = 'Toggle minimized explanation';
+    ui.popDockBtn.addEventListener('click', () => {
+      if (!state.popover.open) return;
+      if (state.popover.minimized) restoreHighlightPopover();
+      else minimizeHighlightPopover();
+    });
+
     const powerDivider = document.createElement('span');
     powerDivider.className = 'lsb-dock-sep';
 
@@ -1538,6 +1553,7 @@
       divider,
       aiDockBtn,
       drawerBtn,
+      ui.popDockBtn,
       powerDivider,
       powerBtn
     );
@@ -1670,18 +1686,78 @@
   }, { passive: true });
 
   // ---------------- Shared Highlight Prompt Builders ----------------
+  function extractShortTopicLabel(text) {
+    const flat = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!flat) return '';
+    if (flat.length <= 36) return flat;
+    const declMatch = flat.match(/\b(?:def|theorem|lemma|inductive|structure|class|abbrev|instance)\s+([A-Za-z_][A-Za-z0-9_'.]*)/);
+    if (declMatch) return `${declMatch[0]}`;
+    return trimAtWordBoundary(flat, 36);
+  }
+
+  function recordExplainedTopic(text) {
+    const label = extractShortTopicLabel(text);
+    if (!label) return;
+    const key = label.toLowerCase();
+    state.pageExplainedTopics = [
+      label,
+      ...state.pageExplainedTopics.filter((t) => t.toLowerCase() !== key)
+    ].slice(0, 10);
+  }
+
+  function buildCoveredTopicsContext(excludeText = '') {
+    const excludeFlat = String(excludeText || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    const excludeShort = extractShortTopicLabel(excludeText).toLowerCase();
+    const seen = new Set();
+    const items = [];
+
+    const addItem = (raw) => {
+      const label = extractShortTopicLabel(raw);
+      if (!label) return;
+      const key = label.toLowerCase();
+      if (key === excludeFlat || key === excludeShort || (excludeFlat && excludeFlat.includes(key) && key.length >= 6)) {
+        return;
+      }
+      if (seen.has(key)) return;
+      seen.add(key);
+      items.push(label);
+    };
+
+    // 1. Green (Mastered) highlights on this page
+    for (const hl of state.highlights || []) {
+      if (hl?.color === 'mint' && hl.quote) addItem(hl.quote);
+    }
+    // 2. Saved Vocab Deck terms (most recent first)
+    for (const v of (state.vocab || []).slice(0, 10)) {
+      if (v?.term) addItem(v.term);
+    }
+    // 3. Earlier explained highlights on this page
+    for (const topic of (state.pageExplainedTopics || []).slice(0, 6)) {
+      addItem(topic);
+    }
+
+    if (!items.length) return '';
+    let out = '';
+    for (const item of items.slice(0, 14)) {
+      const next = out ? `${out}, ${item}` : item;
+      if (next.length > 260) break;
+      out = next;
+    }
+    return out;
+  }
+
   function buildExplainPrompt(term) {
     const isBig =
       term.length >= 240 ||
       /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
     if (isBig) {
-      return `Walk through this highlighted section clearly and concisely using small runnable Lean 4 examples where helpful (no unexplained extra helper methods):\n\n${term}`;
+      return `Focus on what is new or key in this highlighted section — skip re-explaining basic Lean syntax from scratch, and use a small focused runnable example where helpful:\n\n${term}`;
     }
-    return `Explain this highlighted text plainly and concisely with a tiny runnable Lean 4 example if helpful (stick to basic syntax):\n\n${term}`;
+    return `Jump straight to what is new or key in this highlighted text (don't re-explain basic syntax from scratch) with a tiny focused Lean 4 example if helpful:\n\n${term}`;
   }
 
   function buildDeepDivePrompt(term) {
-    return `Explain this highlighted text thoroughly from first principles using only basic Lean 4 building blocks (no surprise library methods without explaining them) and short runnable examples:\n\n${term}`;
+    return `Give a deep breakdown of this highlighted text — focus on how it works under the hood, why Lean designs it this way, subtle details, and crisp runnable examples (build on basics I already know instead of re-explaining elementary syntax unless needed):\n\n${term}`;
   }
 
   // ---------------- Build Highlight Lookup + Multi-Turn AI Popover ----------------
@@ -1705,6 +1781,7 @@
           </div>
           <button type="button" class="lsb-icon-btn lsb-pop-del-hl" title="Clear highlight" style="display:none">${ICONS.trash}<span>Clear</span></button>
           <button type="button" class="lsb-icon-btn lsb-pop-save" title="Save to Vocab Deck">${ICONS.plus}<span>Deck</span></button>
+          <button type="button" class="lsb-icon-btn lsb-pop-min" title="Minimize to dock (keep explanation)">${ICONS.minimize}</button>
           <button type="button" class="lsb-icon-btn lsb-pop-expand" title="Expand / Compact width">${ICONS.expand}</button>
           <button type="button" class="lsb-icon-btn lsb-pop-close" title="Close (Esc)">${ICONS.close}</button>
         </div>
@@ -1764,6 +1841,7 @@
     ui.popSendBtn = pop.querySelector('.lsb-send-btn');
     ui.popDelHl = pop.querySelector('.lsb-pop-del-hl');
     ui.popSaveBtn = pop.querySelector('.lsb-pop-save');
+    ui.popMinBtn = pop.querySelector('.lsb-pop-min');
     ui.popExpandBtn = pop.querySelector('.lsb-pop-expand');
     ui.popLinkLean = pop.querySelector('.lsb-link-lean');
     ui.popLinkGoogle = pop.querySelector('.lsb-link-google');
@@ -1876,6 +1954,7 @@
       saveGlobal('lsb_popover_width', targetW);
     });
 
+    ui.popMinBtn?.addEventListener('click', minimizeHighlightPopover);
     pop.querySelector('.lsb-pop-close').addEventListener('click', closeHighlightPopover);
     pop.querySelector('.lsb-pop-open-settings').addEventListener('click', () => openDrawer('settings'));
 
@@ -2042,11 +2121,76 @@
     });
   }
 
+  function updatePopoverDockButton() {
+    if (!ui.popDockBtn) return;
+    const isOpen = Boolean(state.popover.open);
+    const isMin = Boolean(isOpen && state.popover.minimized);
+    const isStreaming = Boolean(isOpen && state.popover.streaming);
+    ui.popDockBtn.classList.toggle('visible', isOpen);
+    ui.popDockBtn.classList.toggle('is-minimized', isMin);
+    ui.popDockBtn.classList.toggle('is-streaming', isStreaming);
+    ui.popDockBtn.setAttribute('aria-pressed', String(!isMin));
+    if (isOpen) {
+      const flat = String(state.popover.selectedText || '').replace(/\s+/g, ' ').trim();
+      const shortLbl = flat.length > 13 ? flat.slice(0, 12).trimEnd() + '…' : (flat || 'Card');
+      if (ui.popDockLbl) ui.popDockLbl.textContent = shortLbl;
+      const preview = flat.length > 64 ? flat.slice(0, 61) + '...' : flat;
+      ui.popDockBtn.title = isMin
+        ? `Restore explanation: "${preview}"`
+        : `Minimize explanation to dock: "${preview}"`;
+    }
+    if (state.dockPos) {
+      applyDockPosition(state.dockPos);
+    }
+  }
+
+  function minimizeHighlightPopover() {
+    if (!state.popover.open) return;
+    ui.popVoice?.cancel?.();
+    state.popover.minimized = true;
+    state.popover.interacted = true;
+    if (ui.popover) ui.popover.style.display = 'none';
+    updatePopoverDockButton();
+  }
+
+  function restoreHighlightPopover() {
+    if (!state.popover.open) return;
+    state.popover.minimized = false;
+    state.popover.interacted = true;
+    if (ui.popover) {
+      ui.popover.style.display = 'flex';
+      const rect = ui.popover.getBoundingClientRect();
+      const popW = rect.width || Math.min(state.popoverWidth || 480, window.innerWidth - 20);
+      const curLeft = Number.parseFloat(ui.popover.style.left);
+      const curTop = Number.parseFloat(ui.popover.style.top);
+      const clampedLeft = Math.max(10, Math.min(window.innerWidth - popW - 10, Number.isFinite(curLeft) ? curLeft : 20));
+      const clampedTop = Math.max(10, Math.min(window.innerHeight - 120, Number.isFinite(curTop) ? curTop : 40));
+      ui.popover.style.left = `${Math.round(clampedLeft)}px`;
+      ui.popover.style.top = `${Math.round(clampedTop)}px`;
+    }
+    updatePopoverDockButton();
+  }
+
   function openHighlightPopover(selectedText, surroundingText, range, rect, existingHighlightId = null) {
-    abortPopoverStream();
     const resolvedHlId = existingHighlightId || findHighlightIdInRange(range);
+    // Clicking the same minimized highlight restores its existing explanation instead of wiping it
+    if (
+      state.popover.open &&
+      state.popover.minimized &&
+      ((resolvedHlId && state.popover.existingHighlightId === resolvedHlId) ||
+        (!resolvedHlId && state.popover.selectedText === selectedText && state.popover.messages.length > 0))
+    ) {
+      restoreHighlightPopover();
+      return;
+    }
+
+    if (state.popover.messages.length > 0 && state.popover.selectedText) {
+      recordExplainedTopic(state.popover.selectedText);
+    }
+    abortPopoverStream();
     state.popover = {
       open: true,
+      minimized: false,
       interacted: false,
       selectedText,
       surroundingText,
@@ -2094,6 +2238,7 @@
     }
     ui.popover.style.left = `${Math.round(left)}px`;
     ui.popover.style.top = `${Math.round(top)}px`;
+    updatePopoverDockButton();
 
     const gloss = window.LSB_GLOSSARY ? window.LSB_GLOSSARY.lookup(selectedText) : null;
     state.popover.glossaryEntry = gloss;
@@ -2137,10 +2282,15 @@
   }
 
   function closeHighlightPopover() {
+    if (state.popover.messages.length > 0 && state.popover.selectedText) {
+      recordExplainedTopic(state.popover.selectedText);
+    }
     ui.popVoice?.cancel?.();
     abortPopoverStream();
     state.popover.open = false;
+    state.popover.minimized = false;
     if (ui.popover) ui.popover.style.display = 'none';
+    updatePopoverDockButton();
   }
 
   function renderGlossaryCard(container, g) {
@@ -2201,6 +2351,7 @@
       ui.popSendBtn.innerHTML = ICONS.send;
       ui.popSendBtn.title = 'Send';
     }
+    updatePopoverDockButton();
   }
 
   function sendPopoverAiMessage(promptText, displayLabel, opts = {}) {
@@ -2208,7 +2359,7 @@
     const explicitDepth = opts.depth === 'deep' || opts.depth === 'simple' ? opts.depth : null;
     const rawMsg = String(displayLabel || promptText || '');
     const regexWantsDeep =
-      /\b(deep\s*dive|go\s+deeper|more\s+detail|in\s+detail|explain\s+more|don'?t\s+understand|elaborate|break\s+it\s+down)\b/i.test(rawMsg);
+      /\b(deep\s*dive|go\s+deeper|more\s+detail|in\s+detail|explain\s+more|don'?t\s+understand|elaborate|break\s+it\s+down|from\s+scratch)\b/i.test(rawMsg);
     const regexWantsSimple =
       /\b(simply|simple|briefly|short|quick|tldr|tl;dr|summarize|summary)\b/i.test(rawMsg);
     const depth =
@@ -2255,6 +2406,7 @@
     state.popover.streaming = true;
     ui.popSendBtn.innerHTML = ICONS.stop;
     ui.popSendBtn.title = 'Stop generating';
+    updatePopoverDockButton();
 
     const retryFn = () => {
       // Remove the failed user+assistant pair and re-send cleanly
@@ -2266,6 +2418,7 @@
       state.popover.streaming = false;
       ui.popSendBtn.innerHTML = ICONS.send;
       ui.popSendBtn.title = 'Send';
+      updatePopoverDockButton();
     }
 
     let port;
@@ -2379,7 +2532,8 @@
           title: getPageTitle(),
           url: location.href,
           selectedText: state.popover.selectedText,
-          surroundingText: state.popover.surroundingText
+          surroundingText: state.popover.surroundingText,
+          coveredTopics: buildCoveredTopicsContext(state.popover.selectedText)
         }
       });
     } catch (err) {
@@ -2697,7 +2851,7 @@
   });
 
   document.addEventListener("mousedown", (e) => {
-    if (!state.popover.open) return;
+    if (!state.popover.open || state.popover.minimized) return;
     // Never dismiss while the user is actively using or reading the popover — only × or Esc closes it
     if (state.popover.interacted || state.popover.messages.length > 0 || state.popover.streaming) return;
     const path = e.composedPath ? e.composedPath() : [];
@@ -2714,7 +2868,7 @@
       (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
 
     if (e.key === "Escape") {
-      if (state.popover.open) closeHighlightPopover();
+      if (state.popover.open && !state.popover.minimized) closeHighlightPopover();
       else if (state.mode !== "read") setMode("read");
       return;
     }
@@ -3018,6 +3172,39 @@
         color: #0b0b0c; background: #ffffff; border-color: #ffffff;
       }
       .lsb-dock-ai:hover { background: #e4e4e7; color: #0b0b0c; }
+      .lsb-dock-pop-btn {
+        display: none; align-items: center; gap: 5px;
+        height: 26px; max-width: 126px; padding: 0 8px;
+        border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #202025; color: #e4e4e7;
+        font-size: 11px; font-weight: 500; font-family: inherit;
+        cursor: pointer; white-space: nowrap; overflow: hidden;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+      }
+      .lsb-dock-pop-btn.visible { display: inline-flex; }
+      .lsb-dock-pop-btn:hover { background: #2a2a31; color: #ffffff; border-color: rgba(255, 255, 255, 0.28); }
+      .lsb-dock-pop-btn:active { transform: scale(0.96); }
+      .lsb-dock-pop-btn.is-minimized {
+        background: #ffffff; color: #0b0b0c; border-color: #ffffff;
+      }
+      .lsb-dock-pop-btn.is-minimized:hover { background: #e4e4e7; color: #0b0b0c; }
+      .lsb-dock-pop-dot {
+        width: 5px; height: 5px; border-radius: 50%;
+        background: currentColor; opacity: 0.7; flex-shrink: 0;
+      }
+      .lsb-dock-pop-btn.is-minimized .lsb-dock-pop-dot { background: #16a34a; opacity: 1; }
+      .lsb-dock-pop-btn.is-streaming .lsb-dock-pop-dot {
+        background: #38bdf8; opacity: 1;
+        animation: lsbDotPulse 1.1s ease-in-out infinite;
+      }
+      .lsb-dock-pop-glyph { font-size: 11px; font-weight: 700; flex-shrink: 0; }
+      .lsb-dock-pop-lbl {
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      @keyframes lsbDotPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.35; transform: scale(0.75); }
+      }
       .lsb-dock-power { color: #71717a; }
       .lsb-dock-power:hover {
         background: rgba(244, 63, 94, 0.14);
