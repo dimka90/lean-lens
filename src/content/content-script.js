@@ -91,7 +91,6 @@
     highlights: [],
     vocab: [],
     completed: {},
-    pageExplainedTopics: [],
     popover: {
       open: false,
       minimized: false,
@@ -1686,78 +1685,18 @@
   }, { passive: true });
 
   // ---------------- Shared Highlight Prompt Builders ----------------
-  function extractShortTopicLabel(text) {
-    const flat = String(text || '').replace(/\s+/g, ' ').trim();
-    if (!flat) return '';
-    if (flat.length <= 36) return flat;
-    const declMatch = flat.match(/\b(?:def|theorem|lemma|inductive|structure|class|abbrev|instance)\s+([A-Za-z_][A-Za-z0-9_'.]*)/);
-    if (declMatch) return `${declMatch[0]}`;
-    return trimAtWordBoundary(flat, 36);
-  }
-
-  function recordExplainedTopic(text) {
-    const label = extractShortTopicLabel(text);
-    if (!label) return;
-    const key = label.toLowerCase();
-    state.pageExplainedTopics = [
-      label,
-      ...state.pageExplainedTopics.filter((t) => t.toLowerCase() !== key)
-    ].slice(0, 10);
-  }
-
-  function buildCoveredTopicsContext(excludeText = '') {
-    const excludeFlat = String(excludeText || '').replace(/\s+/g, ' ').trim().toLowerCase();
-    const excludeShort = extractShortTopicLabel(excludeText).toLowerCase();
-    const seen = new Set();
-    const items = [];
-
-    const addItem = (raw) => {
-      const label = extractShortTopicLabel(raw);
-      if (!label) return;
-      const key = label.toLowerCase();
-      if (key === excludeFlat || key === excludeShort || (excludeFlat && excludeFlat.includes(key) && key.length >= 6)) {
-        return;
-      }
-      if (seen.has(key)) return;
-      seen.add(key);
-      items.push(label);
-    };
-
-    // 1. Green (Mastered) highlights on this page
-    for (const hl of state.highlights || []) {
-      if (hl?.color === 'mint' && hl.quote) addItem(hl.quote);
-    }
-    // 2. Saved Vocab Deck terms (most recent first)
-    for (const v of (state.vocab || []).slice(0, 10)) {
-      if (v?.term) addItem(v.term);
-    }
-    // 3. Earlier explained highlights on this page
-    for (const topic of (state.pageExplainedTopics || []).slice(0, 6)) {
-      addItem(topic);
-    }
-
-    if (!items.length) return '';
-    let out = '';
-    for (const item of items.slice(0, 14)) {
-      const next = out ? `${out}, ${item}` : item;
-      if (next.length > 260) break;
-      out = next;
-    }
-    return out;
-  }
-
   function buildExplainPrompt(term) {
     const isBig =
       term.length >= 240 ||
       /\b(def|inductive|structure|match|theorem|example|#eval|#check)\b|=>|⇒|⟹|==>/.test(term);
     if (isBig) {
-      return `Focus on what is new or key in this highlighted section — skip re-explaining basic Lean syntax from scratch, and use a small focused runnable example where helpful:\n\n${term}`;
+      return `Walk through this highlighted section clearly and concisely using small runnable Lean 4 examples where helpful (no unexplained extra helper methods):\n\n${term}`;
     }
-    return `Jump straight to what is new or key in this highlighted text (don't re-explain basic syntax from scratch) with a tiny focused Lean 4 example if helpful:\n\n${term}`;
+    return `Explain this highlighted text plainly and concisely with a tiny runnable Lean 4 example if helpful (stick to basic syntax):\n\n${term}`;
   }
 
   function buildDeepDivePrompt(term) {
-    return `Give a deep breakdown of this highlighted text — focus on how it works under the hood, why Lean designs it this way, subtle details, and crisp runnable examples (build on basics I already know instead of re-explaining elementary syntax unless needed):\n\n${term}`;
+    return `Explain this highlighted text thoroughly from first principles using only basic Lean 4 building blocks (no surprise library methods without explaining them) and short runnable examples:\n\n${term}`;
   }
 
   // ---------------- Build Highlight Lookup + Multi-Turn AI Popover ----------------
@@ -2184,9 +2123,6 @@
       return;
     }
 
-    if (state.popover.messages.length > 0 && state.popover.selectedText) {
-      recordExplainedTopic(state.popover.selectedText);
-    }
     abortPopoverStream();
     state.popover = {
       open: true,
@@ -2282,9 +2218,6 @@
   }
 
   function closeHighlightPopover() {
-    if (state.popover.messages.length > 0 && state.popover.selectedText) {
-      recordExplainedTopic(state.popover.selectedText);
-    }
     ui.popVoice?.cancel?.();
     abortPopoverStream();
     state.popover.open = false;
@@ -2532,8 +2465,7 @@
           title: getPageTitle(),
           url: location.href,
           selectedText: state.popover.selectedText,
-          surroundingText: state.popover.surroundingText,
-          coveredTopics: buildCoveredTopicsContext(state.popover.selectedText)
+          surroundingText: state.popover.surroundingText
         }
       });
     } catch (err) {

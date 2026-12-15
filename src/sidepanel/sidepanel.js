@@ -1955,30 +1955,6 @@ def double (n : Nat) : Nat :=
       }
     });
 
-    const coveredItems = [];
-    const coveredSeen = new Set();
-    const pushCovered = (raw) => {
-      const flat = String(raw || '').replace(/\s+/g, ' ').trim();
-      if (!flat) return;
-      const label = flat.length <= 36 ? flat : flat.slice(0, 36).replace(/\s+\S*$/, '').trim();
-      const key = label.toLowerCase();
-      if (!label || coveredSeen.has(key)) return;
-      coveredSeen.add(key);
-      coveredItems.push(label);
-    };
-    for (const hl of state.activePage.highlights || []) {
-      if (hl?.color === 'mint' && hl.quote) pushCovered(hl.quote);
-    }
-    for (const v of (state.vocab || []).slice(0, 10)) {
-      if (v?.term) pushCovered(v.term);
-    }
-    let coveredTopics = '';
-    for (const item of coveredItems.slice(0, 12)) {
-      const next = coveredTopics ? `${coveredTopics}, ${item}` : item;
-      if (next.length > 260) break;
-      coveredTopics = next;
-    }
-
     port.postMessage({
       type: 'chat',
       messages: state.chat.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
@@ -1986,8 +1962,7 @@ def double (n : Nat) : Nat :=
         surface: 'sidepanel',
         title: state.activePage.title,
         url: state.activePage.url,
-        surroundingText: state.activePage.excerpt,
-        coveredTopics
+        surroundingText: state.activePage.excerpt
       }
     });
   }

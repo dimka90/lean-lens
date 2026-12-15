@@ -1174,7 +1174,7 @@ test('sandbox bridge smart Lean 4 auto-indent handles defs, match, blocks, comme
   assert.equal(simulateEnter(['def f :='], 1, 9, { rawInsertText: '\n  \n' }).lines[1], '  ');
 });
 
-test('popover minimize-to-dock and delta-first covered-topics context are wired cleanly', () => {
+test('popover minimize-to-dock is wired cleanly while preserving ground-up Deep Dive explanations', () => {
   const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
   assert.ok(contentJs.includes('lsb-pop-min'), 'Expected minimize button in highlight popover header');
   assert.ok(contentJs.includes('lsb-dock-pop-btn'), 'Expected minimized explanation toggle pill on floating dock');
@@ -1183,16 +1183,9 @@ test('popover minimize-to-dock and delta-first covered-topics context are wired 
   assert.ok(contentJs.includes('function updatePopoverDockButton'), 'Expected updatePopoverDockButton helper');
   assert.ok(contentJs.includes('if (!state.popover.open || state.popover.minimized) return;'), 'Expected mousedown outside to preserve minimized popover');
   assert.ok(contentJs.includes('if (state.popover.open && !state.popover.minimized) closeHighlightPopover();'), 'Expected Escape not to destroy a minimized popover');
-  assert.ok(contentJs.includes('function buildCoveredTopicsContext'), 'Expected buildCoveredTopicsContext in content-script.js');
-  assert.ok(contentJs.includes('coveredTopics: buildCoveredTopicsContext('), 'Expected coveredTopics passed in popover AI context');
 
   const swJs = fs.readFileSync(path.join(ROOT, 'src/background/service-worker.js'), 'utf8');
-  assert.ok(swJs.includes('pageContext?.coveredTopics'), 'Expected service-worker to read coveredTopics');
-  assert.ok(swJs.includes("Don't reset to Day 1 on every highlight"), 'Expected delta-first continuity rule in service-worker.js');
-  assert.ok(!swJs.includes('building up naturally from familiar basics'), 'Expected old Chapter-1 reboot prompt removed from service-worker.js');
-
-  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
-  assert.ok(spJs.includes('coveredTopics'), 'Expected Side Panel Tutor to pass coveredTopics too');
+  assert.ok(swJs.includes('building up naturally from familiar basics'), 'Expected ground-up first-principles Deep Dive prompt preserved in service-worker.js');
 });
 
 console.log(`\nAll ${passed} tests passed!`);
