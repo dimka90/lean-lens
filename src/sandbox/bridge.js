@@ -35,6 +35,248 @@
   const styledInstances = new WeakSet();
   const tunedEditors = new WeakSet();
   const watchedEditors = new WeakSet();
+  const autoIndentBoundEditors = new WeakSet();
+
+  // ---------------- Smart Lean 4 Auto-Indent on Enter ----------------
+  // Scans a single Lean 4 line while respecting strings, Char literals, line comments (--),
+  // and nested block comments (/- ... -/). Returns code outside comments plus ending block-comment depth.
+  function scanLeanLine(line, startBlockDepth = 0) {
+    let out = '';
+    let inString = false;
+    let escaped = false;
+    let blockDepth = startBlockDepth;
+    const s = String(line || '');
+
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      const next = s[i + 1];
+
+      if (inString) {
+        out += ch;
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (blockDepth > 0) {
+        if (ch === '/' && next === '-') {
+          blockDepth++;
+          i++;
+        } else if (ch === '-' && next === '/') {
+          blockDepth--;
+          i++;
+        }
+        continue;
+      }
+
+      if (ch === '"') {
+        inString = true;
+        out += ch;
+        continue;
+      }
+
+      // Skip Lean Char literals ('a', '"', '\'') without mistaking identifier primes (n', foo')
+      if (ch === "'" && (i === 0 || !/[A-Za-z0-9_']/.test(s[i - 1]))) {
+        if (next === '\\' && i + 3 < s.length && s[i + 3] === "'") {
+          out += s.slice(i, i + 4);
+          i += 3;
+          continue;
+        }
+        if (next && next !== "'" && i + 2 < s.length && s[i + 2] === "'") {
+          out += s.slice(i, i + 3);
+          i += 2;
+          continue;
+        }
+      }
+
+      if (ch === '/' && next === '-') {
+        blockDepth++;
+        i++;
+        continue;
+      }
+
+      if (ch === '-' && next === '-') {
+        break;
+      }
+
+      out += ch;
+    }
+
+    return { code: out, endBlockDepth: blockDepth };
+  }
+
+  function getBlockCommentDepthBeforeLine(model, lineNum) {
+    let depth = 0;
+    const start = Math.max(1, lineNum - 250);
+    for (let ln = start; ln < lineNum; ln++) {
+      const text = model.getLineContent(ln);
+      if (depth === 0 && !text.includes('/-')) continue;
+      depth = scanLeanLine(text, depth).endBlockDepth;
+    }
+    return depth;
+  }
+
+  const LEAN_INDENT_KEYWORD_END_RE =
+    /(?:^|[\s()[\]{}])(?:by|where|with|do|then|else|calc|try|finally|repeat|mutual|fun)$/;
+  const LEAN_DECL_HEADER_RE =
+    /^(?:@\[[^\]]*\]\s+)*(?:(?:private|protected|partial|noncomputable|unsafe|local|scoped|nonrec)\s+)*(?:def|theorem|lemma|abbrev|instance|inductive|coinductive|structure|class|example|macro_rules)\b/;
+
+  function shouldIncreaseLeanIndent(rawLine, startBlockDepth = 0) {
+    const code = scanLeanLine(rawLine, startBlockDepth).code.trim();
+    if (!code) return false;
+    // Block-opening operators, tactic bullet, or unclosed opening delimiters
+    if (/:=$|=>$|^·$|[(\[{]$/.test(code)) return true;
+    // Block-opening Lean 4 keywords (match ... with, := by, structure ... where, do, if ... then, else, etc.)
+    if (LEAN_INDENT_KEYWORD_END_RE.test(code)) return true;
+    // Function/type declaration header without inline body (e.g. pattern-matching `def f : Nat → Nat` or `inductive T`)
+    if (
+      LEAN_DECL_HEADER_RE.test(code) &&
+      !code.includes(':=') &&
+      !/\b(?:where|deriving)\b/.test(code) &&
+      !/\bend$/.test(code)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function bindLeanAutoIndent(editor) {
+    if (!editor || autoIndentBoundEditors.has(editor)) return;
+    if (typeof editor.onDidChangeModelContent !== 'function') return;
+    autoIndentBoundEditors.add(editor);
+
+    let lastPlainEnterAt = 0;
+    let applyingIndent = false;
+
+    const markIfPlainEnter = (ev) => {
+      const raw = ev?.browserEvent || ev;
+      if (!raw) return;
+      const isEnter =
+        raw.key === 'Enter' ||
+        raw.code === 'Enter' ||
+        raw.code === 'NumpadEnter' ||
+        raw.keyCode === 13;
+      if (!isEnter) {
+        lastPlainEnterAt = 0;
+        return;
+      }
+      if (raw.ctrlKey || raw.metaKey || raw.altKey || raw.shiftKey || raw.isComposing) {
+        lastPlainEnterAt = 0;
+        return;
+      }
+      // Never interfere when Monaco's autocomplete suggest popup is accepting a completion
+      try {
+        if (document.querySelector('.monaco-editor .suggest-widget.visible')) {
+          lastPlainEnterAt = 0;
+          return;
+        }
+      } catch (_) {}
+      lastPlainEnterAt = Date.now();
+    };
+
+    if (typeof editor.onKeyDown === 'function') {
+      editor.onKeyDown(markIfPlainEnter);
+    } else if (typeof editor.getDomNode === 'function') {
+      const dom = editor.getDomNode();
+      if (dom && typeof dom.addEventListener === 'function') {
+        dom.addEventListener('keydown', markIfPlainEnter, true);
+      }
+    }
+
+    const enforceLeanTabOptions = () => {
+      try {
+        const model = editor.getModel();
+        if (model && typeof model.updateOptions === 'function') {
+          model.updateOptions({ tabSize: 2, insertSpaces: true });
+        }
+      } catch (_) {}
+    };
+    enforceLeanTabOptions();
+    if (typeof editor.onDidChangeModel === 'function') {
+      editor.onDidChangeModel(enforceLeanTabOptions);
+    }
+
+    editor.onDidChangeModelContent((ev) => {
+      if (applyingIndent) return;
+      if (!lastPlainEnterAt || Date.now() - lastPlainEnterAt > 250) return;
+      lastPlainEnterAt = 0;
+
+      if (!ev || ev.isUndoing || ev.isRedoing || ev.isFlush) return;
+      const changes = Array.isArray(ev.changes) ? ev.changes : [];
+      if (changes.length !== 1) return;
+
+      const change = changes[0];
+      if (!change || typeof change.text !== 'string') return;
+      // Only trigger on a single plain newline edit (never paste, autocomplete, or brace-pair "\n  \n")
+      if (!/^\r?\n[ \t]*$/.test(change.text)) return;
+
+      const prevLineNum = change.range?.startLineNumber;
+      if (!prevLineNum || prevLineNum < 1) return;
+      const newLineNum = prevLineNum + 1;
+
+      const model = editor.getModel();
+      if (!model || newLineNum > model.getLineCount()) return;
+
+      const prevLine = model.getLineContent(prevLineNum);
+      const startBlockDepth = getBlockCommentDepthBeforeLine(model, prevLineNum);
+      if (!shouldIncreaseLeanIndent(prevLine, startBlockDepth)) return;
+
+      const opts = typeof model.getOptions === 'function' ? model.getOptions() : null;
+      const insertSpaces = opts ? opts.insertSpaces !== false : true;
+      const indentSize = opts && Number.isFinite(opts.indentSize) && opts.indentSize > 0 ? opts.indentSize : 2;
+      const indentUnit = insertSpaces ? ' '.repeat(indentSize) : '\t';
+      const prevLeading = (prevLine.match(/^[ \t]*/) || [''])[0];
+      const desiredIndent = prevLeading + indentUnit;
+
+      const applyIndent = () => {
+        try {
+          const liveModel = editor.getModel();
+          if (!liveModel || liveModel !== model || newLineNum > liveModel.getLineCount()) return;
+          const pos = typeof editor.getPosition === 'function' ? editor.getPosition() : null;
+          if (pos && pos.lineNumber !== newLineNum) return;
+
+          const newLineText = liveModel.getLineContent(newLineNum);
+          const curLeading = (newLineText.match(/^[ \t]*/) || [''])[0];
+          if (curLeading.length >= desiredIndent.length) return;
+
+          applyingIndent = true;
+          try {
+            editor.executeEdits('lean-lens-autoindent', [
+              {
+                range: {
+                  startLineNumber: newLineNum,
+                  startColumn: 1,
+                  endLineNumber: newLineNum,
+                  endColumn: curLeading.length + 1
+                },
+                text: desiredIndent,
+                forceMoveMarkers: true
+              }
+            ]);
+            editor.setPosition({
+              lineNumber: newLineNum,
+              column: desiredIndent.length + 1
+            });
+          } finally {
+            applyingIndent = false;
+          }
+        } catch (_) {
+          applyingIndent = false;
+        }
+      };
+
+      if (typeof queueMicrotask === 'function') {
+        queueMicrotask(applyIndent);
+      } else {
+        setTimeout(applyIndent, 0);
+      }
+    });
+  }
 
   // Push live editor edits up to the Side Panel (debounced, with flush on hide/unload)
   function bindContentSync(editor) {
@@ -436,6 +678,9 @@
         'editor.fontFamily': "'DejaVu Sans Mono', 'JuliaMono', 'Noto Color Emoji', monospace",
         'editor.fontSize': desiredFontSize,
         'editor.fontLigatures': false,
+        'editor.tabSize': 2,
+        'editor.insertSpaces': true,
+        'editor.detectIndentation': false,
         'editor.semanticHighlighting.enabled': true,
         // Trim heavy Monaco visual features that cause typing/scroll lag inside a narrow Side Panel
         'editor.minimap.enabled': false,
@@ -474,7 +719,10 @@
       if (editor && !tunedEditors.has(editor)) {
         applyMonacoPerfOptions(editor);
       }
-      if (editor) bindContentSync(editor);
+      if (editor) {
+        bindContentSync(editor);
+        bindLeanAutoIndent(editor);
+      }
       polishInfoviewIframe(desiredMode);
       const hasInfoviewStyle = Array.from(document.querySelectorAll('.infoview iframe, #infopane iframe')).every((ifr) => {
         try {
@@ -483,7 +731,7 @@
           return true;
         }
       });
-      if (leanMonaco && editor && styledInstances.has(leanMonaco) && tunedEditors.has(editor) && watchedEditors.has(editor) && hasInfoviewStyle && attempts >= 3) {
+      if (leanMonaco && editor && styledInstances.has(leanMonaco) && tunedEditors.has(editor) && watchedEditors.has(editor) && autoIndentBoundEditors.has(editor) && hasInfoviewStyle && attempts >= 3) {
         return;
       }
       if (attempts < 60) {
@@ -806,6 +1054,7 @@
       applyMonacoPerfOptions(editor);
     }
     bindContentSync(editor);
+    bindLeanAutoIndent(editor);
 
     if (msg.action === 'ping') {
       reply({ ok: true });

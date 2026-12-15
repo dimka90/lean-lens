@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -899,6 +900,278 @@ test('pre-store security, postMessage origin lock, URL validation, and performan
   const warMatches = (manifest.web_accessible_resources || []).flatMap((e) => e.matches || []);
   assert.ok(!warMatches.includes('<all_urls>'), 'Expected tighter http/https web_accessible_resources matches instead of <all_urls>');
   assert.ok(warMatches.includes('https://*/*') && warMatches.includes('http://*/*'));
+});
+
+test('sandbox bridge smart Lean 4 auto-indent handles defs, match, blocks, comments, and autocomplete safely', () => {
+  const bridgeSrc = fs.readFileSync(path.join(ROOT, 'src/sandbox/bridge.js'), 'utf8');
+
+  let lines = [''];
+  let cursor = { lineNumber: 1, column: 1 };
+  let modelOpts = { tabSize: 4, indentSize: 4, insertSpaces: true };
+  let suggestVisible = false;
+  const keyListeners = [];
+  const changeListeners = [];
+  const microtasks = [];
+  const windowListeners = new Map();
+
+  const model = {
+    getValue: () => lines.join('\n'),
+    setValue: (txt) => { lines = String(txt).split('\n'); },
+    getLineCount: () => lines.length,
+    getLineContent: (ln) => lines[ln - 1] ?? '',
+    getLineMaxColumn: (ln) => (lines[ln - 1] ?? '').length + 1,
+    getFullModelRange: () => ({
+      startLineNumber: 1,
+      startColumn: 1,
+      endLineNumber: lines.length,
+      endColumn: (lines[lines.length - 1] ?? '').length + 1
+    }),
+    getOptions: () => ({ ...modelOpts }),
+    updateOptions: (opts) => {
+      if (typeof opts.tabSize === 'number') {
+        modelOpts.tabSize = opts.tabSize;
+        modelOpts.indentSize = opts.tabSize;
+      }
+      if (typeof opts.insertSpaces === 'boolean') modelOpts.insertSpaces = opts.insertSpaces;
+    }
+  };
+
+  const editor = {
+    getModel: () => model,
+    getValue: () => model.getValue(),
+    getPosition: () => ({ ...cursor }),
+    setPosition: (pos) => { cursor = { ...pos }; },
+    pushUndoStop: () => {},
+    updateOptions: () => {},
+    getDomNode: () => ({ isConnected: true }),
+    onKeyDown: (cb) => { keyListeners.push(cb); },
+    onDidChangeModelContent: (cb) => { changeListeners.push(cb); },
+    executeEdits: (_src, edits) => {
+      for (const e of edits) {
+        const r = e.range;
+        const before = (lines[r.startLineNumber - 1] ?? '').slice(0, r.startColumn - 1);
+        const after = (lines[r.endLineNumber - 1] ?? '').slice(r.endColumn - 1);
+        const inserted = (before + e.text + after).split('\n');
+        lines.splice(r.startLineNumber - 1, r.endLineNumber - r.startLineNumber + 1, ...inserted);
+        const endLine = r.startLineNumber + inserted.length - 1;
+        const lastPart = inserted[inserted.length - 1];
+        cursor = { lineNumber: endLine, column: lastPart.length - after.length + 1 };
+      }
+      return true;
+    }
+  };
+
+  const leanMonaco = {
+    updateVSCodeOptions: () => {},
+    restart: () => {}
+  };
+
+  const codeviewEl = {
+    __reactFiber$mock: {
+      memoizedState: {
+        memoizedState: editor,
+        next: { memoizedState: leanMonaco, next: null }
+      },
+      return: null
+    }
+  };
+
+  const mockParent = { postMessage: () => {} };
+  const mockWindow = {
+    parent: mockParent,
+    location: {
+      search: '?theme=dark',
+      ancestorOrigins: ['chrome-extension://abcdefghijklmnop']
+    },
+    addEventListener: (type, fn) => {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(fn);
+    },
+    scrollTo: () => {}
+  };
+
+  const mockDoc = {
+    documentElement: {
+      classList: { toggle: () => {} },
+      appendChild: () => {}
+    },
+    head: { appendChild: () => {} },
+    body: null,
+    getElementById: () => null,
+    createElement: () => ({ id: '', textContent: '' }),
+    querySelector: (sel) => {
+      if (sel.includes('.codeview')) return codeviewEl;
+      if (sel.includes('.suggest-widget.visible')) return suggestVisible ? {} : null;
+      return null;
+    },
+    querySelectorAll: () => [],
+    addEventListener: () => {}
+  };
+
+  const ctx = vm.createContext({
+    window: mockWindow,
+    document: mockDoc,
+    location: mockWindow.location,
+    URLSearchParams,
+    Date,
+    WeakSet,
+    Set,
+    Map,
+    Array,
+    RegExp,
+    String,
+    Number,
+    Boolean,
+    Math,
+    Object,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    requestAnimationFrame: () => 1,
+    queueMicrotask: (cb) => microtasks.push(cb)
+  });
+
+  vm.runInContext(bridgeSrc, ctx);
+
+  // Trigger message handler 'ping' so bridge attaches bindLeanAutoIndent synchronously
+  const msgHandlers = windowListeners.get('message') || [];
+  assert.ok(msgHandlers.length >= 1, 'Expected bridge message listener');
+  msgHandlers[0]({
+    source: mockParent,
+    origin: 'chrome-extension://abcdefghijklmnop',
+    data: { channel: 'lean-lens-sandbox', reqId: 'r1', action: 'ping' }
+  });
+
+  // Model tabSize should be normalized to Lean 4 standard 2 spaces
+  assert.equal(modelOpts.tabSize, 2);
+  assert.equal(modelOpts.insertSpaces, true);
+
+  function flushMicrotasks() {
+    while (microtasks.length) {
+      const fn = microtasks.shift();
+      fn();
+    }
+  }
+
+  function simulateEnter(initialLines, lineNum, colNum, opts = {}) {
+    lines = [...initialLines];
+    cursor = { lineNumber: lineNum, column: colNum };
+    suggestVisible = Boolean(opts.suggestVisible);
+
+    // 1. Keydown (unless testing paste/non-Enter edit)
+    if (!opts.skipKeyDown) {
+      const keyEvent = {
+        browserEvent: {
+          key: opts.key || 'Enter',
+          code: opts.key === 'Tab' ? 'Tab' : 'Enter',
+          keyCode: opts.key === 'Tab' ? 9 : 13,
+          ctrlKey: Boolean(opts.ctrlKey),
+          metaKey: Boolean(opts.metaKey),
+          altKey: Boolean(opts.altKey),
+          shiftKey: Boolean(opts.shiftKey),
+          isComposing: Boolean(opts.isComposing)
+        }
+      };
+      for (const fn of keyListeners) fn(keyEvent);
+    }
+
+    // 2. Simulate Monaco native Enter (preserves previous line leading whitespace)
+    const curText = lines[lineNum - 1] ?? '';
+    const prevLeading = (curText.match(/^[ \t]*/) || [''])[0];
+    const insertText = opts.rawInsertText !== undefined ? opts.rawInsertText : `\n${prevLeading}`;
+    const before = curText.slice(0, colNum - 1);
+    const after = curText.slice(colNum - 1);
+    const replacement = (before + insertText + after).split('\n');
+    lines.splice(lineNum - 1, 1, ...replacement);
+    cursor = {
+      lineNumber: lineNum + replacement.length - 1,
+      column: prevLeading.length + 1
+    };
+
+    // 3. Emit onDidChangeModelContent
+    const changeEv = {
+      isUndoing: Boolean(opts.isUndoing),
+      isRedoing: Boolean(opts.isRedoing),
+      isFlush: Boolean(opts.isFlush),
+      changes: [
+        {
+          range: {
+            startLineNumber: lineNum,
+            startColumn: colNum,
+            endLineNumber: lineNum,
+            endColumn: colNum
+          },
+          text: insertText
+        }
+      ]
+    };
+    for (const fn of changeListeners) fn(changeEv);
+    flushMicrotasks();
+    return { lines: [...lines], cursor: { ...cursor } };
+  }
+
+  // Exact screenshot case: `def add1 (n : Nat) : Nat :=` + Enter -> 2-space indent
+  let res = simulateEnter(['def add1 (n : Nat) : Nat :='], 1, 28);
+  assert.deepEqual(res.lines, ['def add1 (n : Nat) : Nat :=', '  ']);
+  assert.deepEqual(res.cursor, { lineNumber: 2, column: 3 });
+
+  // Nested `match n with` + Enter -> 4-space indent
+  res = simulateEnter(['def isZero (n : Nat) : Bool :=', '  match n with'], 2, 15);
+  assert.deepEqual(res.lines, ['def isZero (n : Nat) : Bool :=', '  match n with', '    ']);
+  assert.deepEqual(res.cursor, { lineNumber: 3, column: 5 });
+
+  // Match arm `    | 0 =>` + Enter -> 6-space indent
+  res = simulateEnter(['    | 0 =>'], 1, 11);
+  assert.deepEqual(res.lines, ['    | 0 =>', '      ']);
+  assert.deepEqual(res.cursor, { lineNumber: 2, column: 7 });
+
+  // Complete single-line match arm `    | 0 => true` + Enter -> keeps 4 spaces (no extra indent)
+  res = simulateEnter(['    | 0 => true'], 1, 16);
+  assert.deepEqual(res.lines, ['    | 0 => true', '    ']);
+
+  // Complete one-line def `def add1 (n : Nat) : Nat := n + 1` -> no extra indent
+  res = simulateEnter(['def add1 (n : Nat) : Nat := n + 1'], 1, 34);
+  assert.deepEqual(res.lines, ['def add1 (n : Nat) : Nat := n + 1', '']);
+
+  // Pattern-matching def header without `:=` -> indents 2 spaces for `| ...`
+  res = simulateEnter(['def isZero : Nat → Bool'], 1, 24);
+  assert.deepEqual(res.lines, ['def isZero : Nat → Bool', '  ']);
+
+  // `structure Point where`, `theorem ... := by`, `do`, `if ... then`, `else`, `inductive Color`
+  assert.equal(simulateEnter(['structure Point where'], 1, 22).lines[1], '  ');
+  assert.equal(simulateEnter(['theorem t : True := by'], 1, 23).lines[1], '  ');
+  assert.equal(simulateEnter(['def main : IO Unit := do'], 1, 25).lines[1], '  ');
+  assert.equal(simulateEnter(['  if n == 0 then'], 1, 17).lines[1], '    ');
+  assert.equal(simulateEnter(['  else'], 1, 7).lines[1], '    ');
+  assert.equal(simulateEnter(['inductive Color'], 1, 16).lines[1], '  ');
+
+  // Finished `inductive Color deriving Repr` -> no extra indent
+  assert.equal(simulateEnter(['inductive Color deriving Repr'], 1, 30).lines[1], '');
+
+  // Line split right after `:=` moves body cleanly onto indented next line
+  res = simulateEnter(['def add1 (n : Nat) : Nat := n + 1'], 1, 28);
+  assert.deepEqual(res.lines, ['def add1 (n : Nat) : Nat :=', '  n + 1']);
+  assert.deepEqual(res.cursor, { lineNumber: 2, column: 3 });
+
+  // Trailing comment after `:=` still indents
+  assert.equal(simulateEnter(['def add1 (n : Nat) : Nat := -- body'], 1, 36).lines[1], '  ');
+
+  // Commented-out def and multi-line block comment must NOT indent
+  assert.equal(simulateEnter(['-- def add1 (n : Nat) : Nat :='], 1, 31).lines[1], '');
+  assert.equal(
+    simulateEnter(['/- block comment', 'def add1 (n : Nat) : Nat :='], 2, 28).lines[2],
+    ''
+  );
+
+  // Char literal `'"'` must not confuse comment/string scanner
+  assert.equal(simulateEnter(["def isQuote (c : Char) : Bool := c == '\"'"], 1, 42).lines[1], '');
+
+  // Safety guards: autocomplete open, Shift+Enter, Ctrl+Enter, undo, and paste must NOT auto-indent
+  assert.equal(simulateEnter(['def f :='], 1, 9, { suggestVisible: true }).lines[1], '');
+  assert.equal(simulateEnter(['def f :='], 1, 9, { shiftKey: true }).lines[1], '');
+  assert.equal(simulateEnter(['def f :='], 1, 9, { ctrlKey: true }).lines[1], '');
+  assert.equal(simulateEnter(['def f :='], 1, 9, { isUndoing: true }).lines[1], '');
+  assert.equal(simulateEnter(['def f :='], 1, 9, { skipKeyDown: true }).lines[1], '');
+  assert.equal(simulateEnter(['def f :='], 1, 9, { rawInsertText: '\n  \n' }).lines[1], '  ');
 });
 
 console.log(`\nAll ${passed} tests passed!`);
