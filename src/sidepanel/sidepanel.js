@@ -3065,20 +3065,26 @@ def double (n : Nat) : Nat :=
 
   async function requestProviderHostPermission(baseUrl) {
     const origin = buildOriginPattern(baseUrl);
-    if (!origin || !chrome?.permissions?.request) return true;
+    if (!origin || !chrome?.permissions?.request) return { granted: true, origin };
     try {
       const has = await chrome.permissions.contains({ origins: [origin] });
-      if (has) return true;
-      return await chrome.permissions.request({ origins: [origin] });
+      if (has) return { granted: true, origin };
+      const granted = await chrome.permissions.request({ origins: [origin] });
+      return { granted: Boolean(granted), origin };
     } catch (_) {
-      return true;
+      return { granted: true, origin, unsupported: true };
     }
   }
 
   document.querySelector('.lsb-settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const nextSettings = readSettingsForm();
-    await requestProviderHostPermission(nextSettings.baseUrl);
+    const perm = await requestProviderHostPermission(nextSettings.baseUrl);
+    if (!perm.granted) {
+      ui.connStatus.textContent = `✗ Host permission denied for ${perm.origin || nextSettings.baseUrl}. Allow access to connect.`;
+      ui.connStatus.className = 'lsb-conn-status err';
+      return;
+    }
     state.settings = nextSettings;
     lastSavedSettingsJson = JSON.stringify(state.settings);
     await saveGlobal('lsb_settings', state.settings);
@@ -3089,13 +3095,23 @@ def double (n : Nat) : Nat :=
 
   document.querySelector('.lsb-test-conn').addEventListener('click', async () => {
     const tempSettings = readSettingsForm();
-    await requestProviderHostPermission(tempSettings.baseUrl);
+    const perm = await requestProviderHostPermission(tempSettings.baseUrl);
+    if (!perm.granted) {
+      ui.connStatus.textContent = `✗ Host permission denied for ${perm.origin || tempSettings.baseUrl}. Allow access to test connection.`;
+      ui.connStatus.className = 'lsb-conn-status err';
+      return;
+    }
     state.settings = tempSettings;
     lastSavedSettingsJson = JSON.stringify(state.settings);
     await saveGlobal('lsb_settings', state.settings);
     ui.connStatus.textContent = 'Testing connection...';
     ui.connStatus.className = 'lsb-conn-status';
     chrome.runtime.sendMessage({ type: 'TEST_AI_CONNECTION', settings: tempSettings }, (res) => {
+      if (chrome.runtime.lastError) {
+        ui.connStatus.textContent = `✗ ${chrome.runtime.lastError.message}`;
+        ui.connStatus.className = 'lsb-conn-status err';
+        return;
+      }
       if (res?.ok) {
         ui.connStatus.textContent = `✓ ${res.message}`;
         ui.connStatus.className = 'lsb-conn-status ok';

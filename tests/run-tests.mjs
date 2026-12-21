@@ -1218,4 +1218,19 @@ test('v1.0.1 onboarding welcome page, onInstalled trigger, and on-demand provide
   assert.ok(popupJs.includes('src/welcome/welcome.html'), 'Expected popup to open welcome.html');
 });
 
+test('v1.0.1 council hardening: scoped popup theme selector, provider key isolation, permission denial & lastError guards', () => {
+  const popupJs = fs.readFileSync(path.join(ROOT, 'src/popup/popup.js'), 'utf8');
+  assert.ok(!popupJs.includes("querySelectorAll('[data-theme]')"), 'popup.js must not match <html data-theme> with unscoped [data-theme]');
+  assert.ok(popupJs.includes("querySelectorAll('button[data-theme]')"), 'popup.js must scope theme queries to button[data-theme]');
+
+  const welcomeJs = fs.readFileSync(path.join(ROOT, 'src/welcome/welcome.js'), 'utf8');
+  assert.ok(welcomeJs.includes("if (apiKeyEl) apiKeyEl.value = '';"), 'welcome.js must clear API key on provider switch');
+  assert.ok(welcomeJs.includes("const apiKey = isLocal ? '' : apiKeyEl.value.trim();"), 'welcome.js must not persist cloud keys for local providers');
+  assert.ok(welcomeJs.includes('if (!perm.granted)'), 'welcome.js must gate save/test on host permission grant');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('if (!perm.granted)'), 'sidepanel.js must gate save/test on host permission grant');
+  assert.ok(spJs.includes("if (chrome.runtime.lastError)"), 'sidepanel.js must handle chrome.runtime.lastError in TEST_AI_CONNECTION');
+});
+
 console.log(`\nAll ${passed} tests passed!`);

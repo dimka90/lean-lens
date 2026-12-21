@@ -214,13 +214,14 @@
 
   async function requestProviderPermission(baseUrl) {
     const origin = buildOriginPattern(baseUrl);
-    if (!origin || !chrome?.permissions?.request) return true;
+    if (!origin || !chrome?.permissions?.request) return { granted: true, origin };
     try {
       const already = await chrome.permissions.contains({ origins: [origin] });
-      if (already) return true;
-      return await chrome.permissions.request({ origins: [origin] });
+      if (already) return { granted: true, origin };
+      const granted = await chrome.permissions.request({ origins: [origin] });
+      return { granted: Boolean(granted), origin };
     } catch (_) {
-      return true;
+      return { granted: true, origin, unsupported: true };
     }
   }
 
@@ -228,8 +229,8 @@
     const provider = providerEl.value;
     const preset = PRESETS[provider] || PRESETS.gemini;
     const model = modelEl.value.trim() || preset.model;
-    const apiKey = apiKeyEl.value.trim();
     const isLocal = provider === 'ollama' || provider === 'lmstudio';
+    const apiKey = isLocal ? '' : apiKeyEl.value.trim();
 
     if (!isLocal && !apiKey) {
       setStatus('Paste your API key first (or choose Ollama / LM Studio for local models).', 'err');
@@ -241,7 +242,11 @@
     if (saveOnlyBtn) saveOnlyBtn.disabled = true;
 
     try {
-      await requestProviderPermission(preset.baseUrl);
+      const perm = await requestProviderPermission(preset.baseUrl);
+      if (!perm.granted) {
+        setStatus(`✗ Host permission denied for ${perm.origin || preset.baseUrl}. Allow access when prompted so Lean 4 Lens can reach this provider.`, 'err');
+        return;
+      }
       const stored = await chrome.storage.local.get(['lsb_settings']);
       const merged = {
         ...(stored.lsb_settings || {}),
@@ -297,6 +302,7 @@
   }
 
   providerEl?.addEventListener('change', () => {
+    if (apiKeyEl) apiKeyEl.value = '';
     applyPreset(providerEl.value, false);
     setStatus('', '');
   });

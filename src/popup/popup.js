@@ -76,7 +76,7 @@
   function setThemeButtons(theme) {
     const valid = theme === 'light' || theme === 'sepia' ? theme : 'dark';
     document.documentElement.setAttribute('data-theme', valid);
-    document.querySelectorAll('[data-theme]').forEach((btn) => {
+    document.querySelectorAll('button[data-theme]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.theme === valid);
     });
   }
@@ -196,7 +196,7 @@
     });
   });
 
-  document.querySelectorAll('[data-theme]').forEach((btn) => {
+  document.querySelectorAll('button[data-theme]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const theme = btn.dataset.theme;
       setThemeButtons(theme);
