@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Welcome to Lean 4 Lens — Quick Start &amp; Setup</title>
+  <link rel="stylesheet" href="welcome.css" />
+</head>
+<body>
+  <main class="page">
+    <header class="topbar">
+      <div class="brand">
+        <div class="glyph" aria-hidden="true">∀</div>
+        <span class="brand-name">Lean 4 Lens</span>
+      </div>
+      <span class="ver-pill" id="versionPill">v1.0.1</span>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">
+        <span class="eyebrow-dot" aria-hidden="true"></span>
+        <span>Installed &amp; ready on lean-lang.org</span>
+      </div>
+      <h1>Welcome to Lean 4 Lens</h1>
+      <p class="hero-sub">
+        Turn Lean 4 documentation into an interactive study workspace — live sandbox in Chrome's Side Panel, instant symbol explanations, highlights, and an optional BYOK AI tutor.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://lean-lang.org/functional_programming_in_lean/" target="_blank" rel="noopener noreferrer">
+          Open Functional Programming in Lean →
+        </a>
+        <a class="btn" href="#ai-setup">Connect an AI Key (Optional)</a>
+      </div>
+      <div class="offline-banner">
+        <strong>Works right away with no API key:</strong>
+        <span>Live Sandbox, Offline Glossary, Highlights, Sticky Notes, Themes, and Auto-Indent are 100% free &amp; local.</span>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-head">
+        <h2>3-Step Quick Start</h2>
+        <span class="section-sub">Takes under a minute</span>
+      </div>
+      <div class="steps-grid">
+        <article class="card">
+          <div class="step-num">1</div>
+          <h3>Pin Lean 4 Lens</h3>
+          <p>Click Chrome's puzzle icon (🧩) in the top-right toolbar and pin <strong>Lean 4 Lens</strong> so you can switch themes, resize text, or enable it on any technical docs site.</p>
+        </article>
+        <article class="card">
+          <div class="step-num">2</div>
+          <h3>Run &amp; Solve Snippets</h3>
+          <p>On any <code>lean-lang.org</code> chapter, click <strong>Run</strong> on a code block (or <strong>Solve</strong> on a <code>sorry</code> exercise) to open it live in Chrome's Side Panel with smart Lean 4 auto-indent.</p>
+        </article>
+        <article class="card">
+          <div class="step-num">3</div>
+          <h3>Highlight Any Term</h3>
+          <p>Select any symbol (<code>∀</code>, <code>→</code>, <code>⊢</code>, <code>:=</code>) or paragraph for an instant glossary card or AI deep dive. Click <strong>−</strong> to minimize the card into the dock while reading.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="ai-setup">
+      <div class="section-head">
+        <h2>Optional: Connect Your AI Tutor (BYOK)</h2>
+        <span class="section-sub">Unlock Deep Dives, Tactic Coach &amp; Language Translator</span>
+      </div>
+      <div class="card setup-card">
+        <div class="setup-grid">
+          <div class="setup-info">
+            <p>
+              Lean 4 Lens is <strong>Bring Your Own Key</strong> — no account, no subscription, and no middleman. Pick a free-tier cloud provider below or use a local model on your machine:
+            </p>
+            <div class="key-links">
+              <a class="key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">
+                <span>Google Gemini API Key</span>
+                <span class="badge">Free Tier</span>
+              </a>
+              <a class="key-link" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">
+                <span>Groq API Key</span>
+                <span class="badge">Free Tier · Fast</span>
+              </a>
+              <a class="key-link" href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer">
+                <span>OpenRouter API Key</span>
+                <span class="badge badge-muted">Multi-Model</span>
+              </a>
+            </div>
+            <p class="privacy-note">
+              Your API key is stored locally inside Chrome storage on your device. When you click Save, Chrome asks permission <strong>only</strong> for the single AI provider you select.
+            </p>
+          </div>
+
+          <form class="form-stack" id="welcomeSetupForm">
+            <div class="field">
+              <label for="wProvider">
+                <span>AI Provider</span>
+                <span id="wProviderBadge">Free Tier</span>
+              </label>
+              <select id="wProvider" class="sel">
+                <option value="gemini">Google Gemini (Free Tier)</option>
+                <option value="groq">Groq (Free Tier)</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="openai">OpenAI (ChatGPT API)</option>
+                <option value="anthropic">Claude (Anthropic API)</option>
+                <option value="openserv">SERV Reasoning (openserv.ai)</option>
+                <option value="ollama">Ollama (Local · Free)</option>
+                <option value="lmstudio">LM Studio (Local · Free)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="wModel"><span>Model</span></label>
+              <input id="wModel" class="inp" type="text" autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div class="field">
+              <label for="wApiKey"><span>API Key</span></label>
+              <div class="key-wrap">
+                <input id="wApiKey" class="inp" type="password" placeholder="Paste your API key..." autocomplete="off" spellcheck="false" />
+                <button type="button" id="wToggleKey" class="eye-btn">Show</button>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="wSaveBtn" class="btn btn-primary btn-sm">Save &amp; Test</button>
+              <button type="button" id="wSaveOnlyBtn" class="btn btn-sm">Save Only</button>
+            </div>
+            <div id="wStatus" class="conn-status" role="status" aria-live="polite"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="ref-grid">
+        <article class="card">
+          <h3>Keyboard Shortcuts</h3>
+          <p>Work across any active Lean 4 Lens docs tab.</p>
+          <div class="kv-list">
+            <div class="kv-row"><span>Open AI Tutor</span><kbd>Alt + A</kbd></div>
+            <div class="kv-row"><span>Open Lean 4 Sandbox</span><kbd>Alt + R</kbd></div>
+            <div class="kv-row"><span>Open Side Panel</span><kbd>Alt + S</kbd></div>
+            <div class="kv-row"><span>Toggle Pen Board</span><kbd>Alt + D</kbd></div>
+            <div class="kv-row"><span>Drop Sticky Note</span><kbd>Alt + N</kbd></div>
+            <div class="kv-row"><span>Hide / Show Marks</span><kbd>Alt + H</kbd></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <h3>Type Lean 4 Symbols Quickly</h3>
+          <p>Type a backslash shortcut + Space inside the Tutor or Sandbox.</p>
+          <div class="sym-grid">
+            <div class="sym-pill"><code>\a</code><span class="sym-char">α</span></div>
+            <div class="sym-pill"><code>\b</code><span class="sym-char">β</span></div>
+            <div class="sym-pill"><code>\-&gt;</code><span class="sym-char">→</span></div>
+            <div class="sym-pill"><code>\forall</code><span class="sym-char">∀</span></div>
+            <div class="sym-pill"><code>\exists</code><span class="sym-char">∃</span></div>
+            <div class="sym-pill"><code>\vdash</code><span class="sym-char">⊢</span></div>
+            <div class="sym-pill"><code>\N</code><span class="sym-char">ℕ</span></div>
+            <div class="sym-pill"><code>\l</code><span class="sym-char">λ</span></div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>Lean 4 Lens — 100% Free &amp; Open Source</span>
+      <div>
+        <a href="https://lean-lang.org/theorem_proving_in_lean4/" target="_blank" rel="noopener noreferrer">Theorem Proving in Lean 4</a>
+        &nbsp;·&nbsp;
+        <a href="https://github.com/dimka90/lean-lens" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </footer>
+  </main>
+
+  <script src="welcome.js"></script>
+</body>
+</html>

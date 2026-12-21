@@ -2,6 +2,8 @@
 
 **Read Lean 4 docs, run the code right next to the page, and actually understand what you're looking at — without juggling five tabs.**
 
+👉 **[Install Lean 4 Lens from the Chrome Web Store](https://chromewebstore.google.com/detail/lean-4-lens/bacomleohamlkodjmfalpfiglpfajfjh)**
+
 Lean 4 Lens is a Chrome extension built for software engineers (especially those coming from **Rust, Go, or TypeScript**) who are learning Lean 4. Open any chapter on [`lean-lang.org`](https://lean-lang.org/functional_programming_in_lean/), and Lean 4 Lens turns it into a calm, interactive study workspace with a live Lean 4 editor, an AI tutor, and persistent study notes right alongside the text.
 
 ---

@@ -3053,9 +3053,33 @@ def double (n : Nat) : Nat :=
     });
   }
 
+  function buildOriginPattern(rawUrl) {
+    try {
+      const u = new URL(String(rawUrl || '').trim());
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+      return `${u.protocol}//${u.hostname}/*`;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function requestProviderHostPermission(baseUrl) {
+    const origin = buildOriginPattern(baseUrl);
+    if (!origin || !chrome?.permissions?.request) return true;
+    try {
+      const has = await chrome.permissions.contains({ origins: [origin] });
+      if (has) return true;
+      return await chrome.permissions.request({ origins: [origin] });
+    } catch (_) {
+      return true;
+    }
+  }
+
   document.querySelector('.lsb-settings-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    state.settings = readSettingsForm();
+    const nextSettings = readSettingsForm();
+    await requestProviderHostPermission(nextSettings.baseUrl);
+    state.settings = nextSettings;
     lastSavedSettingsJson = JSON.stringify(state.settings);
     await saveGlobal('lsb_settings', state.settings);
     showToast('Settings saved locally');
@@ -3065,6 +3089,7 @@ def double (n : Nat) : Nat :=
 
   document.querySelector('.lsb-test-conn').addEventListener('click', async () => {
     const tempSettings = readSettingsForm();
+    await requestProviderHostPermission(tempSettings.baseUrl);
     state.settings = tempSettings;
     lastSavedSettingsJson = JSON.stringify(state.settings);
     await saveGlobal('lsb_settings', state.settings);

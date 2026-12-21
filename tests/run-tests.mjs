@@ -39,9 +39,10 @@ test('manifest.json is valid MV3 and all referenced assets exist', () => {
   assert.equal(bridge.all_frames, true);
   assert.equal(bridge.world, 'MAIN');
   assert.ok(manifest.permissions.includes('sidePanel'), 'Expected sidePanel permission in manifest');
-  assert.ok(manifest.host_permissions.includes('https://api.anthropic.com/*'), 'Expected Anthropic host permission');
-  assert.ok(manifest.host_permissions.includes('https://generativelanguage.googleapis.com/*'), 'Expected Gemini host permission');
-  assert.ok(manifest.host_permissions.includes('https://api.groq.com/*'), 'Expected Groq host permission');
+  assert.equal(manifest.host_permissions, undefined, 'API hosts should live in optional_host_permissions for minimal install prompt');
+  assert.ok(manifest.optional_host_permissions.includes('https://api.anthropic.com/*'), 'Expected Anthropic optional host permission');
+  assert.ok(manifest.optional_host_permissions.includes('https://generativelanguage.googleapis.com/*'), 'Expected Gemini optional host permission');
+  assert.ok(manifest.optional_host_permissions.includes('https://api.groq.com/*'), 'Expected Groq optional host permission');
   assert.equal(manifest.side_panel?.default_path, 'src/sidepanel/sidepanel.html');
   assert.ok(fs.existsSync(path.join(ROOT, 'src/sidepanel/sidepanel.html')));
   assert.ok(fs.existsSync(path.join(ROOT, 'src/sidepanel/sidepanel.css')));
@@ -684,7 +685,10 @@ test('sandbox eliminates duplicate scrollbars and overlays resizable collapsible
 test('Chrome Web Store compliance, Delete All Data integrity, and sender hardening', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.json'), 'utf8'));
   assert.ok(manifest.description.length <= 132, `manifest.description exceeds CWS 132-char limit (${manifest.description.length})`);
-  assert.equal(manifest.optional_host_permissions, undefined, 'Unused broad optional_host_permissions should be omitted');
+  assert.ok(
+    !(manifest.optional_host_permissions || []).some((p) => p === '*://*/*' || p === '<all_urls>' || p === 'https://*/*' || p === 'http://*/*'),
+    'Broad wildcard optional_host_permissions must be omitted'
+  );
   assert.ok(fs.existsSync(path.join(ROOT, 'PRIVACY.md')), 'Expected PRIVACY.md in repo root');
 
   const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
@@ -1186,6 +1190,28 @@ test('popover minimize-to-dock is wired cleanly while preserving ground-up Deep 
 
   const swJs = fs.readFileSync(path.join(ROOT, 'src/background/service-worker.js'), 'utf8');
   assert.ok(swJs.includes('building up naturally from familiar basics'), 'Expected ground-up first-principles Deep Dive prompt preserved in service-worker.js');
+});
+
+test('v1.0.1 onboarding welcome page, onInstalled trigger, and on-demand provider permissions are wired cleanly', () => {
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/welcome/welcome.html')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/welcome/welcome.css')));
+  assert.ok(fs.existsSync(path.join(ROOT, 'src/welcome/welcome.js')));
+
+  const swJs = fs.readFileSync(path.join(ROOT, 'src/background/service-worker.js'), 'utf8');
+  assert.ok(swJs.includes("details?.reason === 'install'"), 'Expected fresh-install check in onInstalled');
+  assert.ok(swJs.includes('src/welcome/welcome.html'), 'Expected onInstalled to open welcome.html');
+
+  const welcomeJs = fs.readFileSync(path.join(ROOT, 'src/welcome/welcome.js'), 'utf8');
+  assert.ok(welcomeJs.includes('chrome.permissions.request'), 'Expected on-demand provider host permission request in welcome.js');
+  assert.ok(!welcomeJs.includes('innerHTML'), 'Expected zero innerHTML sinks in welcome.js');
+
+  const spJs = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.js'), 'utf8');
+  assert.ok(spJs.includes('requestProviderHostPermission'), 'Expected on-demand provider host permission request in sidepanel.js');
+
+  const popupHtml = fs.readFileSync(path.join(ROOT, 'src/popup/popup.html'), 'utf8');
+  const popupJs = fs.readFileSync(path.join(ROOT, 'src/popup/popup.js'), 'utf8');
+  assert.ok(popupHtml.includes('id="openGuideBtn"'), 'Expected Quick Start & API Guide button in popup.html');
+  assert.ok(popupJs.includes('src/welcome/welcome.html'), 'Expected popup to open welcome.html');
 });
 
 console.log(`\nAll ${passed} tests passed!`);

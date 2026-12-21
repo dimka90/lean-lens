@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lean 4 Lens",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Interactive Lean 4 study board, live sandbox & AI tutor with Rust/Go/TS analogies for lean-lang.org and technical docs.",
   "permissions": [
     "storage",
@@ -12,7 +12,7 @@
   "side_panel": {
     "default_path": "src/sidepanel/sidepanel.html"
   },
-  "host_permissions": [
+  "optional_host_permissions": [
     "https://inference-api.openserv.ai/*",
     "https://api.openai.com/*",
     "https://api.anthropic.com/*",

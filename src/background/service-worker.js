@@ -1031,3 +1031,9 @@ async function injectIntoTab(tabId) {
   });
   return { ok: true };
 }
+
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details?.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') }).catch?.(() => {});
+  }
+});

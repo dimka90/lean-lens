@@ -1,0 +1,201 @@
+/* ==========================================================================
+   Lean 4 Lens — Welcome & Quick Setup Controller
+   ========================================================================== */
+(async function () {
+  'use strict';
+
+  const PRESETS = {
+    gemini: {
+      badge: 'Free Tier',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      model: 'gemini-2.5-flash',
+      keyPlaceholder: 'AIza...'
+    },
+    groq: {
+      badge: 'Free Tier · Fast',
+      baseUrl: 'https://api.groq.com/openai/v1',
+      model: 'llama-3.3-70b-versatile',
+      keyPlaceholder: 'gsk_...'
+    },
+    openrouter: {
+      badge: 'Multi-Model',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      model: 'anthropic/claude-sonnet-4-6',
+      keyPlaceholder: 'sk-or-...'
+    },
+    openai: {
+      badge: 'Direct API',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      keyPlaceholder: 'sk-...'
+    },
+    anthropic: {
+      badge: 'Direct API',
+      baseUrl: 'https://api.anthropic.com/v1',
+      model: 'claude-sonnet-4-6',
+      keyPlaceholder: 'sk-ant-...'
+    },
+    openserv: {
+      badge: 'Managed API',
+      baseUrl: 'https://inference-api.openserv.ai/v1',
+      model: 'gpt-5.4-mini',
+      keyPlaceholder: 'Paste your SERV API key...'
+    },
+    ollama: {
+      badge: 'Local · Free',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5-coder:7b',
+      keyPlaceholder: 'Not needed for local Ollama'
+    },
+    lmstudio: {
+      badge: 'Local · Free',
+      baseUrl: 'http://localhost:1234/v1',
+      model: 'local-model',
+      keyPlaceholder: 'Not needed for LM Studio'
+    }
+  };
+
+  const versionPill = document.getElementById('versionPill');
+  const form = document.getElementById('welcomeSetupForm');
+  const providerEl = document.getElementById('wProvider');
+  const providerBadge = document.getElementById('wProviderBadge');
+  const modelEl = document.getElementById('wModel');
+  const apiKeyEl = document.getElementById('wApiKey');
+  const toggleKeyBtn = document.getElementById('wToggleKey');
+  const saveBtn = document.getElementById('wSaveBtn');
+  const saveOnlyBtn = document.getElementById('wSaveOnlyBtn');
+  const statusEl = document.getElementById('wStatus');
+
+  if (versionPill && chrome?.runtime?.getManifest) {
+    versionPill.textContent = `v${chrome.runtime.getManifest().version}`;
+  }
+
+  function setStatus(text, kind) {
+    if (!statusEl) return;
+    statusEl.textContent = text || '';
+    statusEl.className = 'conn-status' + (kind ? ` ${kind}` : '');
+  }
+
+  function applyPreset(providerId, preserveModel) {
+    const preset = PRESETS[providerId] || PRESETS.gemini;
+    if (providerBadge) providerBadge.textContent = preset.badge;
+    if (apiKeyEl) apiKeyEl.placeholder = preset.keyPlaceholder;
+    if (modelEl && (!preserveModel || !modelEl.value.trim())) {
+      modelEl.value = preset.model;
+    }
+  }
+
+  function buildOriginPattern(rawUrl) {
+    try {
+      const u = new URL(String(rawUrl || '').trim());
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+      return `${u.protocol}//${u.hostname}/*`;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  async function requestProviderPermission(baseUrl) {
+    const origin = buildOriginPattern(baseUrl);
+    if (!origin || !chrome?.permissions?.request) return true;
+    try {
+      const already = await chrome.permissions.contains({ origins: [origin] });
+      if (already) return true;
+      return await chrome.permissions.request({ origins: [origin] });
+    } catch (_) {
+      return true;
+    }
+  }
+
+  async function saveSettings(andTest) {
+    const provider = providerEl.value;
+    const preset = PRESETS[provider] || PRESETS.gemini;
+    const model = modelEl.value.trim() || preset.model;
+    const apiKey = apiKeyEl.value.trim();
+    const isLocal = provider === 'ollama' || provider === 'lmstudio';
+
+    if (!isLocal && !apiKey) {
+      setStatus('Paste your API key first (or choose Ollama / LM Studio for local models).', 'err');
+      apiKeyEl.focus();
+      return;
+    }
+
+    if (saveBtn) saveBtn.disabled = true;
+    if (saveOnlyBtn) saveOnlyBtn.disabled = true;
+
+    try {
+      await requestProviderPermission(preset.baseUrl);
+      const stored = await chrome.storage.local.get(['lsb_settings']);
+      const merged = {
+        ...(stored.lsb_settings || {}),
+        provider,
+        baseUrl: preset.baseUrl,
+        model,
+        apiKey
+      };
+      await chrome.storage.local.set({ lsb_settings: merged });
+
+      if (!andTest) {
+        setStatus('✓ Saved locally in Chrome storage. You are ready to study!', 'ok');
+        return;
+      }
+
+      setStatus('Testing connection...', '');
+      const res = await new Promise((resolve) => {
+        chrome.runtime.sendMessage({ type: 'TEST_AI_CONNECTION', settings: merged }, (reply) => {
+          if (chrome.runtime.lastError) {
+            resolve({ ok: false, message: chrome.runtime.lastError.message });
+          } else {
+            resolve(reply || { ok: false, message: 'No response from background worker.' });
+          }
+        });
+      });
+
+      if (res?.ok) {
+        setStatus(`✓ ${res.message}`, 'ok');
+      } else {
+        setStatus(`✗ ${res?.message || 'Connection test failed.'}`, 'err');
+      }
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+      if (saveOnlyBtn) saveOnlyBtn.disabled = false;
+    }
+  }
+
+  // Load any previously saved settings
+  try {
+    const data = await chrome.storage.local.get(['lsb_settings']);
+    const saved = data.lsb_settings || {};
+    if (saved.provider && PRESETS[saved.provider]) {
+      providerEl.value = saved.provider;
+      if (saved.model) modelEl.value = saved.model;
+      if (saved.apiKey) apiKeyEl.value = saved.apiKey;
+      applyPreset(saved.provider, true);
+    } else {
+      providerEl.value = 'gemini';
+      applyPreset('gemini', false);
+    }
+  } catch (_) {
+    applyPreset('gemini', false);
+  }
+
+  providerEl?.addEventListener('change', () => {
+    applyPreset(providerEl.value, false);
+    setStatus('', '');
+  });
+
+  toggleKeyBtn?.addEventListener('click', () => {
+    const isPw = apiKeyEl.type === 'password';
+    apiKeyEl.type = isPw ? 'text' : 'password';
+    toggleKeyBtn.textContent = isPw ? 'Hide' : 'Show';
+  });
+
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveSettings(true);
+  });
+
+  saveOnlyBtn?.addEventListener('click', () => {
+    saveSettings(false);
+  });
+})();

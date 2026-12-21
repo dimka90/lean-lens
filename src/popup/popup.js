@@ -228,5 +228,13 @@
   if (fontResetBtn) fontResetBtn.addEventListener('click', () => updateFontScale(100));
   if (fontIncBtn) fontIncBtn.addEventListener('click', () => updateFontScale(currentFontScale + 10));
 
+  const openGuideBtn = document.getElementById('openGuideBtn');
+  if (openGuideBtn) {
+    openGuideBtn.addEventListener('click', () => {
+      chrome.tabs.create({ url: chrome.runtime.getURL('src/welcome/welcome.html') });
+      window.close();
+    });
+  }
+
   await refresh();
 })();
