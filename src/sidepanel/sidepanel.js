@@ -123,7 +123,7 @@ def double (n : Nat) : Nat :=
     apiKey: '',
     analogyLanguages: 'Rust, Go, TypeScript',
     enableGenUI: true,
-    autoExplainOnSelect: false,
+    autoExplainOnSelect: true,
     explainDepth: 'simple',
     fontScale: 100,
     customInstructions: ''
