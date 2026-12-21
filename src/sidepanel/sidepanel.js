@@ -3190,6 +3190,9 @@ def double (n : Nat) : Nat :=
     if (state.activeTab === 'notes' && state.notesView === 'mastery' && Object.keys(changes).some((k) => k.startsWith('lsb_page:'))) {
       scheduleMasteryRender();
     }
+    if (changes.lsb_theme) {
+      applyPanelTheme(changes.lsb_theme.newValue || 'light');
+    }
     if (changes.lsb_settings) {
       const next = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
       const prevScale = clampFontScale(state.settings.fontScale);
@@ -3203,10 +3206,16 @@ def double (n : Nat) : Nat :=
     }
   });
 
+  function applyPanelTheme(theme) {
+    const valid = theme === 'sepia' || theme === 'dark' ? theme : 'light';
+    document.documentElement.setAttribute('data-theme', valid);
+  }
+
   // ---------------- Boot ----------------
   (async function init() {
     const data = await chrome.storage.local.get([
       'lsb_settings',
+      'lsb_theme',
       'lsb_vocab',
       'lsb_completed',
       'lsb_chat_history',
@@ -3214,6 +3223,7 @@ def double (n : Nat) : Nat :=
       'lsb_sandbox_state',
       'lsb_active_tab'
     ]);
+    applyPanelTheme(data.lsb_theme || 'light');
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
     state.completed = data.lsb_completed && typeof data.lsb_completed === 'object' ? data.lsb_completed : {};

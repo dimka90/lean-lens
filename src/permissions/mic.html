@@ -6,62 +6,73 @@
   <title>Lean 4 Lens — Enable Microphone</title>
   <style>
     @font-face {
-      font-family: 'Inter';
+      font-family: 'Newsreader';
       font-style: normal;
-      font-weight: 100 900;
+      font-weight: 200 800;
       font-display: swap;
-      src: url('../../assets/fonts/inter-latin.woff2') format('woff2');
+      src: url('../../assets/fonts/newsreader-latin.woff2') format('woff2');
     }
-    :root { color-scheme: dark; }
+    @font-face {
+      font-family: 'IBM Plex Sans';
+      font-style: normal;
+      font-weight: 100 700;
+      font-display: swap;
+      src: url('../../assets/fonts/ibm-plex-sans-latin.woff2') format('woff2');
+    }
+    :root { color-scheme: light; }
     * {
       box-sizing: border-box;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     html, body {
       margin: 0; padding: 0; width: 100%; min-height: 100vh;
-      background: #0d0d0f; color: #f5f5f7;
+      background: #f8fafc; color: #0f172a;
       display: flex; align-items: center; justify-content: center;
       -webkit-font-smoothing: antialiased;
     }
     .card {
-      width: 100%; max-width: 388px; margin: 24px;
-      background: #141416;
-      border: 1px solid rgba(255, 255, 255, 0.085);
-      border-radius: 16px; padding: 30px 26px 26px 26px;
+      width: 100%; max-width: 400px; margin: 24px;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.07);
+      border-radius: 16px; padding: 32px 28px 28px;
       display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px;
     }
     .orb {
       width: 48px; height: 48px; border-radius: 50%;
-      background: #1f1f23;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #f5f5f7;
+      background: #eef2f7;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      color: #1d4ed8;
       display: flex; align-items: center; justify-content: center;
       margin-bottom: 4px;
     }
     .orb.ok {
-      background: rgba(34, 197, 94, 0.14);
-      border-color: rgba(74, 222, 128, 0.36);
-      color: #4ade80;
+      background: rgba(11, 93, 86, 0.12);
+      border-color: rgba(11, 93, 86, 0.32);
+      color: #0b5d56;
     }
     .orb.err {
-      background: rgba(244, 63, 94, 0.14);
-      border-color: rgba(251, 113, 133, 0.36);
-      color: #fb7185;
+      background: rgba(190, 18, 60, 0.12);
+      border-color: rgba(190, 18, 60, 0.32);
+      color: #be123c;
     }
-    h1 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.025em; color: #ffffff; }
-    p { margin: 0; font-size: 13.2px; color: #9a9aa2; line-height: 1.58; max-width: 316px; }
+    h1 {
+      margin: 0;
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 24px; font-weight: 500; letter-spacing: -0.02em; color: #0f172a;
+    }
+    p { margin: 0; font-size: 13.5px; color: #475569; line-height: 1.6; max-width: 320px; }
     .btn {
-      margin-top: 8px; width: 100%; height: 42px; border-radius: 999px;
-      background: #ffffff; color: #0b0b0c; border: none;
-      font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; cursor: pointer;
+      margin-top: 8px; width: 100%; height: 44px; border-radius: 999px;
+      background: #0f172a; color: #f8fafc; border: none;
+      font-size: 14px; font-weight: 600; cursor: pointer;
       display: inline-flex; align-items: center; justify-content: center; gap: 7px;
       transition: background 0.14s ease, transform 0.1s ease;
     }
-    .btn:hover { background: #e4e4e7; }
+    .btn:hover { background: #1e293b; }
     .btn:active { transform: scale(0.985); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .hint { font-size: 11.6px; color: #6e6e77; line-height: 1.5; margin-top: 2px; }
+    .hint { font-size: 12px; color: #64748b; line-height: 1.5; margin-top: 2px; }
   </style>
 </head>
 <body>

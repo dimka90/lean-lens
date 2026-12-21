@@ -108,26 +108,28 @@
     versionPill.textContent = `v${chrome.runtime.getManifest().version}`;
   }
 
-  // Light / Sepia / Dark theme toggle (defaults to warm Light paper)
-  function applyPageTheme(theme) {
+  // Light / Sepia / Dark theme toggle (defaults to Light and syncs with extension storage)
+  function applyPageTheme(theme, persist = false) {
     const valid = theme === 'sepia' || theme === 'dark' ? theme : 'light';
     document.documentElement.setAttribute('data-theme', valid);
     document.querySelectorAll('[data-page-theme]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.pageTheme === valid);
     });
-    try {
-      localStorage.setItem('lsb_welcome_theme', valid);
-    } catch (_) {}
+    if (persist) {
+      try { localStorage.setItem('lsb_welcome_theme', valid); } catch (_) {}
+      try { chrome?.storage?.local?.set({ lsb_theme: valid }); } catch (_) {}
+    }
   }
 
   try {
-    applyPageTheme(localStorage.getItem('lsb_welcome_theme') || 'light');
+    const extData = chrome?.storage?.local ? await chrome.storage.local.get(['lsb_theme']) : null;
+    applyPageTheme(extData?.lsb_theme || localStorage.getItem('lsb_welcome_theme') || 'light', false);
   } catch (_) {
-    applyPageTheme('light');
+    applyPageTheme('light', false);
   }
 
   document.querySelectorAll('[data-page-theme]').forEach((btn) => {
-    btn.addEventListener('click', () => applyPageTheme(btn.dataset.pageTheme));
+    btn.addEventListener('click', () => applyPageTheme(btn.dataset.pageTheme, true));
   });
 
   // Interactive Hero Glossary Demo

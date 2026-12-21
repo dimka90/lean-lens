@@ -74,8 +74,10 @@
   }
 
   function setThemeButtons(theme) {
+    const valid = theme === 'sepia' || theme === 'dark' ? theme : 'light';
+    document.documentElement.setAttribute('data-theme', valid);
     document.querySelectorAll('[data-theme]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.theme === theme);
+      btn.classList.toggle('active', btn.dataset.theme === valid);
     });
   }
 
@@ -87,7 +89,7 @@
     if (powerSwitch) powerSwitch.checked = !isPaused;
     statChapters.textContent = String(globalChapters);
     statVocab.textContent = String(globalVocab);
-    setThemeButtons(data.lsb_theme || 'dark');
+    setThemeButtons(data.lsb_theme || 'light');
     renderFontScaleUi(data.lsb_settings?.fontScale);
   }
 
@@ -196,10 +198,14 @@
 
   document.querySelectorAll('[data-theme]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (!activeTab?.id) return;
       const theme = btn.dataset.theme;
       setThemeButtons(theme);
-      chrome.tabs.sendMessage(activeTab.id, { type: 'LSB_SET_THEME', theme });
+      chrome.storage.local.set({ lsb_theme: theme });
+      if (activeTab?.id) {
+        chrome.tabs.sendMessage(activeTab.id, { type: 'LSB_SET_THEME', theme }, () => {
+          void chrome.runtime.lastError;
+        });
+      }
     });
   });
 

@@ -1,20 +1,19 @@
 /* ==========================================================================
-   Lean 4 Lens — Native Chrome Side Panel Styles (Matte Studio Monochrome)
+   Lean 4 Lens — Native Chrome Side Panel Styles (Monograph Light / Sepia / Dark)
    ========================================================================== */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Newsreader';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 200 800;
   font-display: swap;
-  src: url('../../assets/fonts/inter-latin.woff2') format('woff2');
+  src: url('../../assets/fonts/newsreader-latin.woff2') format('woff2');
 }
 @font-face {
-  font-family: 'Inter';
+  font-family: 'IBM Plex Sans';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 100 700;
   font-display: swap;
-  unicode-range: U+0370-03FF, U+1F00-1FFF;
-  src: url('../../assets/fonts/inter-greek.woff2') format('woff2');
+  src: url('../../assets/fonts/ibm-plex-sans-latin.woff2') format('woff2');
 }
 @font-face {
   font-family: 'JetBrains Mono';
@@ -24,31 +23,77 @@
   src: url('../../assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
 }
 
-:root {
+:root,
+[data-theme="dark"] {
   color-scheme: dark;
-  --bg-base: #0d0d0f;
-  --bg-panel: #0d0d0f;
-  --bg-surface: #151518;
-  --bg-elevated: #1c1c20;
-  --bg-hover: #242429;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-hover: rgba(255, 255, 255, 0.16);
-  --text-1: #f5f5f7;
-  --text-2: #9a9aa2;
-  --text-3: #6e6e77;
-  --accent: #ffffff;
-  --accent-solid: #ffffff;
-  --accent-soft: rgba(255, 255, 255, 0.08);
-  --accent-border: rgba(255, 255, 255, 0.24);
+  --bg-base: #161619;
+  --bg-panel: #161619;
+  --bg-surface: #1e1e23;
+  --bg-elevated: #26262c;
+  --bg-hover: #2f2f37;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-hover: rgba(255, 255, 255, 0.18);
+  --text-1: #f3f2ee;
+  --text-2: #a3a199;
+  --text-3: #84827b;
+  --accent: #93c5fd;
+  --accent-solid: #f3f2ee;
+  --accent-soft: rgba(147, 197, 253, 0.12);
+  --accent-border: rgba(147, 197, 253, 0.3);
+  --cta-bg: #f3f2ee;
+  --cta-fg: #161619;
+  --cta-hover: #e2e0d8;
+  --serif: 'Newsreader', Georgia, serif;
   --mono: 'JetBrains Mono', "DejaVu Sans Mono", "Cascadia Code", Consolas, monospace;
-  --sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --lsb-scale: 1;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-base: #f8fafc;
+  --bg-panel: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eef2f7;
+  --bg-hover: #e2e8f0;
+  --border: rgba(15, 23, 42, 0.095);
+  --border-hover: rgba(15, 23, 42, 0.18);
+  --text-1: #0f172a;
+  --text-2: #475569;
+  --text-3: #64748b;
+  --accent: #1d4ed8;
+  --accent-solid: #0f172a;
+  --accent-soft: rgba(29, 78, 216, 0.09);
+  --accent-border: rgba(29, 78, 216, 0.28);
+  --cta-bg: #0f172a;
+  --cta-fg: #f8fafc;
+  --cta-hover: #1e293b;
+}
+
+[data-theme="sepia"] {
+  color-scheme: light;
+  --bg-base: #f1e8d6;
+  --bg-panel: #f1e8d6;
+  --bg-surface: #f8f2e6;
+  --bg-elevated: #e6dac3;
+  --bg-hover: #ddd0b7;
+  --border: rgba(54, 41, 24, 0.13);
+  --border-hover: rgba(54, 41, 24, 0.24);
+  --text-1: #241c12;
+  --text-2: #5c4d3b;
+  --text-3: #6f5f4b;
+  --accent: #1e40af;
+  --accent-solid: #241c12;
+  --accent-soft: rgba(30, 64, 175, 0.1);
+  --accent-border: rgba(30, 64, 175, 0.28);
+  --cta-bg: #241c12;
+  --cta-fg: #f8f2e6;
+  --cta-hover: #3b2f20;
 }
 
 * {
   box-sizing: border-box;
   font-family: var(--sans);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 ::-webkit-scrollbar { width: 8px; height: 7px; }
@@ -1501,3 +1546,233 @@ html, body {
   z-index: 40;
 }
 .lsb-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ==========================================================================
+   Monograph Typography & Light / Sepia Surface System
+   ========================================================================== */
+.lsb-empty-title,
+.lsb-md h1,
+.lsb-md h2,
+.lsb-md h3,
+.lsb-settings-title,
+.lsb-mastery-num {
+  font-family: var(--serif);
+}
+.lsb-empty-title {
+  font-size: calc(26px * var(--lsb-scale, 1));
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  color: var(--text-1);
+}
+
+:is([data-theme="light"], [data-theme="sepia"]) ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.22);
+}
+:is([data-theme="light"], [data-theme="sepia"]) ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.38);
+}
+
+/* Top Tabs */
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-dtab:hover {
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-dtab.active,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-dtab.active svg {
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-dtab.active::after {
+  background: var(--accent);
+}
+
+/* Toolbar buttons & pills */
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-icon-btn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-mini-act,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sb-tab,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sb-act-btn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-coach-chip,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sym-chip,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-qm-chip,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-lang-chip,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-filter-pill {
+  background: var(--bg-surface);
+  color: var(--text-2);
+  border-color: var(--border);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-icon-btn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-mini-act:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sb-act-btn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-coach-chip:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sym-chip:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-qm-chip:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-lang-chip:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-filter-pill:hover {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  border-color: var(--border-hover);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-mini-act.active,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sb-tab.active,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-qm-chip.active,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-lang-chip.active,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-filter-pill.active {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  border-color: var(--cta-bg);
+}
+
+/* Tutor Chat, Starters, History & Composer */
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-history-panel {
+  background: var(--bg-elevated);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-history-item:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-history-item.active {
+  background: var(--bg-surface);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-hist-badge {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-starter-pill {
+  color: var(--text-2);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-starter-pill:hover {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-starter-pill svg {
+  color: var(--accent);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-user-bubble {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  border-color: var(--border);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-ai-bubble,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-md {
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-md strong,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-md h1,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-md h2,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-md h3 {
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-md code:not(pre code) {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+  border-color: var(--border);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-composer-pill {
+  background: var(--bg-surface);
+  border-color: var(--border-hover);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-composer-pill:focus-within {
+  border-color: var(--accent);
+  background: var(--bg-surface);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-send-btn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-primary-btn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-btn-primary {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  border-color: var(--cta-bg);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-send-btn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-primary-btn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-btn-primary:hover {
+  background: var(--cta-hover);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-mic-btn {
+  color: var(--text-2);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-mic-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+}
+
+/* Inputs, Search, Cards, Settings, Vocab, Notes & Mastery */
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-search-input,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-field input,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-field select,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-field textarea,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-rosetta-input,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-rosetta-select {
+  background: var(--bg-surface);
+  color: var(--text-1);
+  border-color: var(--border-hover);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-search-input:focus,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-field input:focus,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-field select:focus,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-field textarea:focus {
+  border-color: var(--accent);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-settings-card,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-settings-adv,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-danger-card,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-vocab-card,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-note-card,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-progress-card,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-mastery-card,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-chapter-row,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-revisit-item,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-genui-card,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-rosetta-box,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-coach-sheet,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sandbox-tabs-bar,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-coach-bar {
+  background: var(--bg-surface);
+  border-color: var(--border);
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-btn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-secondary-btn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-test-conn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-export-btn,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sandbox-btn {
+  background: var(--bg-surface);
+  color: var(--text-1);
+  border-color: var(--border-hover);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-btn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-secondary-btn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-test-conn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-export-btn:hover,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-sandbox-btn:hover {
+  background: var(--bg-elevated);
+  color: var(--text-1);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-provider-badge {
+  font-size: 11px;
+  background: var(--bg-elevated);
+  color: var(--text-2);
+  border-color: var(--border);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-seg-track,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-font-stepper,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-notes-subnav {
+  background: var(--bg-elevated);
+  border-color: var(--border);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-seg-btn.active,
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-subnav-btn.active {
+  background: var(--bg-surface);
+  color: var(--text-1);
+  border-color: var(--border-hover);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-err-box {
+  background: rgba(190, 18, 60, 0.08);
+  border-color: rgba(190, 18, 60, 0.28);
+  color: #9f1239;
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-toast {
+  background: var(--cta-bg);
+  color: var(--cta-fg);
+  border-color: var(--cta-bg);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+}
+:is([data-theme="light"], [data-theme="sepia"]) .lsb-spinner {
+  border-color: rgba(15, 23, 42, 0.16);
+  border-top-color: var(--text-1);
+}

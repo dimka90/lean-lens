@@ -841,10 +841,10 @@ test('genui parses tactics widgets and wires Tactic Insert and Solve across modu
   assert.ok(darkCss.includes('.lsb-page-run-btn.is-solve'), 'Expected Solve pill styles in dark-theme.css');
 });
 
-test('bundled Inter & JetBrains Mono fonts and Matte Studio Monochrome surfaces are wired cleanly', () => {
+test('bundled Newsreader, IBM Plex Sans & JetBrains Mono fonts and Monograph Light/Sepia/Dark surfaces are wired cleanly', () => {
   const fontFiles = [
-    'assets/fonts/inter-latin.woff2',
-    'assets/fonts/inter-greek.woff2',
+    'assets/fonts/newsreader-latin.woff2',
+    'assets/fonts/ibm-plex-sans-latin.woff2',
     'assets/fonts/jetbrains-mono-latin.woff2'
   ];
   for (const rel of fontFiles) {
@@ -861,15 +861,19 @@ test('bundled Inter & JetBrains Mono fonts and Matte Studio Monochrome surfaces 
   );
 
   const spCss = fs.readFileSync(path.join(ROOT, 'src/sidepanel/sidepanel.css'), 'utf8');
-  assert.ok(spCss.includes('../../assets/fonts/inter-latin.woff2'), 'Expected bundled Inter @font-face in sidepanel.css');
+  assert.ok(spCss.includes('../../assets/fonts/newsreader-latin.woff2'), 'Expected bundled Newsreader @font-face in sidepanel.css');
+  assert.ok(spCss.includes('../../assets/fonts/ibm-plex-sans-latin.woff2'), 'Expected bundled IBM Plex Sans @font-face in sidepanel.css');
   assert.ok(spCss.includes('../../assets/fonts/jetbrains-mono-latin.woff2'), 'Expected bundled JetBrains Mono @font-face in sidepanel.css');
+  assert.ok(spCss.includes('[data-theme="light"]') && spCss.includes('[data-theme="sepia"]'), 'Expected Light and Sepia theme tokens in sidepanel.css');
   assert.ok(!spCss.includes('linear-gradient(180deg, #3b82f6'), 'Expected no glossy blue gradient buttons in sidepanel.css');
 
   const popupHtml = fs.readFileSync(path.join(ROOT, 'src/popup/popup.html'), 'utf8');
-  assert.ok(popupHtml.includes('../../assets/fonts/inter-latin.woff2'), 'Expected bundled Inter @font-face in popup.html');
+  assert.ok(popupHtml.includes('../../assets/fonts/newsreader-latin.woff2'), 'Expected bundled Newsreader @font-face in popup.html');
+  assert.ok(popupHtml.includes('../../assets/fonts/ibm-plex-sans-latin.woff2'), 'Expected bundled IBM Plex Sans @font-face in popup.html');
 
   const micHtml = fs.readFileSync(path.join(ROOT, 'src/permissions/mic.html'), 'utf8');
-  assert.ok(micHtml.includes('../../assets/fonts/inter-latin.woff2'), 'Expected bundled Inter @font-face in mic.html');
+  assert.ok(micHtml.includes('../../assets/fonts/newsreader-latin.woff2'), 'Expected bundled Newsreader @font-face in mic.html');
+  assert.ok(micHtml.includes('../../assets/fonts/ibm-plex-sans-latin.woff2'), 'Expected bundled IBM Plex Sans @font-face in mic.html');
 
   const contentJs = fs.readFileSync(path.join(ROOT, 'src/content/content-script.js'), 'utf8');
   assert.ok(contentJs.includes('ensureBundledFonts'), 'Expected ensureBundledFonts() in content-script.js for Shadow DOM typography');
