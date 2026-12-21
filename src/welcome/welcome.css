@@ -112,27 +112,27 @@
   --focus-ring: rgba(30, 64, 175, 0.55);
 }
 
-/* Soft Warm Charcoal (Dark) */
+/* Crisp Obsidian Dark */
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #161619;
-  --surface: #1e1e23;
-  --surface-recessed: #26262c;
-  --surface-hover: #2f2f37;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --fg: #f3f2ee;
-  --fg-soft: #d7d5ce;
-  --muted: #a3a199;
-  --dim: #8b8982;
+  --bg: #0b0c0f;
+  --surface: #131418;
+  --surface-recessed: #1b1d23;
+  --surface-hover: #242730;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --fg: #ffffff;
+  --fg-soft: #e4e6ec;
+  --muted: #a6aab6;
+  --dim: #7f8492;
   --accent: #93c5fd;
   --accent-soft: rgba(147, 197, 253, 0.14);
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.14);
   --err: #fb7185;
-  --cta-bg: #f3f2ee;
-  --cta-fg: #161619;
-  --cta-hover: #e2e0d8;
+  --cta-bg: #ffffff;
+  --cta-fg: #0b0c0f;
+  --cta-hover: #e5e7eb;
   --stage-shadow: 0 20px 48px rgba(0, 0, 0, 0.4);
   --code-bg: #111114;
   --code-chrome: #0d0d10;

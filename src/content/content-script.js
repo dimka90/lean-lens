@@ -2998,18 +2998,18 @@
     return `
       :host {
         color-scheme: dark;
-        --bg-base: #161619;
-        --bg-panel: #161619;
-        --bg-surface: #1e1e23;
-        --bg-elevated: #26262c;
-        --bg-hover: #2f2f37;
-        --border: rgba(255, 255, 255, 0.09);
-        --border-hover: rgba(255, 255, 255, 0.18);
-        --text-1: #f3f2ee;
-        --text-2: #a3a199;
-        --text-3: #84827b;
+        --bg-base: #0b0c0f;
+        --bg-panel: #0f1014;
+        --bg-surface: #14161b;
+        --bg-elevated: #1c1e25;
+        --bg-hover: #252832;
+        --border: rgba(255, 255, 255, 0.1);
+        --border-hover: rgba(255, 255, 255, 0.2);
+        --text-1: #ffffff;
+        --text-2: #b0b4c0;
+        --text-3: #828796;
         --accent: #93c5fd;
-        --accent-soft: rgba(147, 197, 253, 0.12);
+        --accent-soft: rgba(147, 197, 253, 0.14);
         --serif: 'LeanLensSerif', 'Newsreader', Georgia, serif;
         --mono: 'LeanLensMono', 'JetBrains Mono', "DejaVu Sans Mono", Consolas, monospace;
         --sans: 'LeanLensSans', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
