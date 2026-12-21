@@ -2203,11 +2203,17 @@
       }
     }
 
-    if (
-      state.settings.autoExplainOnSelect &&
-      (state.settings.apiKey || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(state.settings.baseUrl))
-    ) {
-      const isDeepDefault = state.settings.explainDepth === 'deep';
+    const isDeepDefault = state.settings.explainDepth === 'deep';
+    const primaryKey = isDeepDefault ? 'deep' : 'explain';
+    const primaryLabel = isDeepDefault ? 'Deep dive' : 'Explain simply';
+    ui.popover.querySelectorAll('.lsb-chip').forEach((chip) => {
+      chip.classList.toggle('lsb-chip-primary', chip.dataset.prompt === primaryKey);
+    });
+
+    const hasAiConfigured = Boolean(
+      state.settings.apiKey || /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(state.settings.baseUrl)
+    );
+    if (state.settings.autoExplainOnSelect && hasAiConfigured) {
       const autoPrompt = isDeepDefault
         ? buildDeepDivePrompt(selectedText)
         : buildExplainPrompt(selectedText);
@@ -2216,6 +2222,51 @@
         isDeepDefault ? 'Auto-explain · Deep' : 'Auto-explain · Simple',
         { depth: isDeepDefault ? 'deep' : 'simple' }
       );
+    } else if (ui.popChat) {
+      ui.popChat.textContent = '';
+      const hint = document.createElement('div');
+      hint.className = 'lsb-pop-idle-hint';
+      if (hasAiConfigured) {
+        const copy = document.createElement('span');
+        copy.textContent = `Click "${primaryLabel}" above or ask below to start`;
+        const sep = document.createElement('span');
+        sep.className = 'lsb-idle-sep';
+        sep.textContent = '·';
+        const autoBtn = document.createElement('button');
+        autoBtn.type = 'button';
+        autoBtn.className = 'lsb-idle-action';
+        autoBtn.textContent = 'Enable Auto-explain';
+        autoBtn.addEventListener('click', () => {
+          state.popover.interacted = true;
+          state.settings.autoExplainOnSelect = true;
+          saveGlobal('lsb_settings', state.settings);
+          showToast('Auto-explain enabled');
+          const prompt = isDeepDefault
+            ? buildDeepDivePrompt(state.popover.selectedText)
+            : buildExplainPrompt(state.popover.selectedText);
+          sendPopoverAiMessage(
+            prompt,
+            isDeepDefault ? 'Auto-explain · Deep' : 'Auto-explain · Simple',
+            { depth: isDeepDefault ? 'deep' : 'simple' }
+          );
+        });
+        hint.append(copy, sep, autoBtn);
+      } else {
+        const copy = document.createElement('span');
+        copy.textContent = 'Add a free API key (or Ollama) for AI explanations';
+        const sep = document.createElement('span');
+        sep.className = 'lsb-idle-sep';
+        sep.textContent = '·';
+        const setupBtn = document.createElement('button');
+        setupBtn.type = 'button';
+        setupBtn.className = 'lsb-idle-action';
+        setupBtn.textContent = 'Open Setup';
+        setupBtn.addEventListener('click', () => {
+          chrome.runtime.sendMessage({ type: 'LSB_OPEN_SIDEPANEL', tab: 'settings' });
+        });
+        hint.append(copy, sep, setupBtn);
+      }
+      ui.popChat.appendChild(hint);
     }
   }
 
@@ -3323,6 +3374,24 @@
         background: #25252b; border-color: rgba(255, 255, 255, 0.22); color: #ffffff;
       }
       .lsb-chip:active { transform: scale(0.97); }
+      .lsb-chip.lsb-chip-primary {
+        background: #ffffff; color: #0b0c0f; border-color: #ffffff; font-weight: 600;
+      }
+      .lsb-chip.lsb-chip-primary:hover {
+        background: #e5e7eb; border-color: #e5e7eb; color: #0b0c0f;
+      }
+      .lsb-pop-idle-hint {
+        display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+        font-size: calc(11.8px * var(--lsb-scale, 1)); color: var(--text-2);
+        padding: 4px 2px 2px 2px; line-height: 1.45;
+      }
+      .lsb-idle-sep { color: var(--text-3); }
+      .lsb-idle-action {
+        background: none; border: none; padding: 0; margin: 0;
+        color: var(--accent); font: inherit; font-weight: 600;
+        cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+      }
+      .lsb-idle-action:hover { opacity: 0.85; }
 
       /* Chat Thread */
       .lsb-pop-chat, .lsb-drawer-chat { display: flex; flex-direction: column; gap: 16px; contain: layout style; }
@@ -3911,13 +3980,23 @@
       }
       :host([data-theme="light"]) .lsb-icon-btn,
       :host([data-theme="sepia"]) .lsb-icon-btn,
-      :host([data-theme="light"]) .lsb-chip,
-      :host([data-theme="sepia"]) .lsb-chip,
+      :host([data-theme="light"]) .lsb-chip:not(.lsb-chip-primary),
+      :host([data-theme="sepia"]) .lsb-chip:not(.lsb-chip-primary),
       :host([data-theme="light"]) .lsb-composer-pill,
       :host([data-theme="sepia"]) .lsb-composer-pill {
         background: var(--bg-elevated);
         color: var(--text-1);
         border-color: var(--border);
+      }
+      :host([data-theme="light"]) .lsb-chip.lsb-chip-primary,
+      :host([data-theme="sepia"]) .lsb-chip.lsb-chip-primary {
+        background: var(--text-1);
+        color: var(--bg-panel);
+        border-color: var(--text-1);
+      }
+      :host([data-theme="light"]) .lsb-chip.lsb-chip-primary:hover,
+      :host([data-theme="sepia"]) .lsb-chip.lsb-chip-primary:hover {
+        opacity: 0.88;
       }
       :host([data-theme="light"]) .lsb-icon-btn:hover,
       :host([data-theme="sepia"]) .lsb-icon-btn:hover,
