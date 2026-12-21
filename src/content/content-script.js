@@ -197,7 +197,7 @@
       PAGE_STORAGE_KEY
     ]);
     state.paused = Boolean(data.lsb_paused);
-    state.theme = data.lsb_theme || 'light';
+    state.theme = data.lsb_theme || 'dark';
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     if (state.settings.analogyLanguages === 'Go, TypeScript, Solidity') {
       state.settings.analogyLanguages = 'Rust, Go, TypeScript';

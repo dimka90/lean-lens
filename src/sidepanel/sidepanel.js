@@ -3191,7 +3191,7 @@ def double (n : Nat) : Nat :=
       scheduleMasteryRender();
     }
     if (changes.lsb_theme) {
-      applyPanelTheme(changes.lsb_theme.newValue || 'light');
+      applyPanelTheme(changes.lsb_theme.newValue || 'dark');
     }
     if (changes.lsb_settings) {
       const next = { ...DEFAULT_SETTINGS, ...(changes.lsb_settings.newValue || {}) };
@@ -3207,7 +3207,7 @@ def double (n : Nat) : Nat :=
   });
 
   function applyPanelTheme(theme) {
-    const valid = theme === 'sepia' || theme === 'dark' ? theme : 'light';
+    const valid = theme === 'light' || theme === 'sepia' ? theme : 'dark';
     document.documentElement.setAttribute('data-theme', valid);
   }
 
@@ -3223,7 +3223,7 @@ def double (n : Nat) : Nat :=
       'lsb_sandbox_state',
       'lsb_active_tab'
     ]);
-    applyPanelTheme(data.lsb_theme || 'light');
+    applyPanelTheme(data.lsb_theme || 'dark');
     state.settings = { ...DEFAULT_SETTINGS, ...(data.lsb_settings || {}) };
     state.vocab = Array.isArray(data.lsb_vocab) ? data.lsb_vocab : [];
     state.completed = data.lsb_completed && typeof data.lsb_completed === 'object' ? data.lsb_completed : {};

@@ -74,7 +74,7 @@
   }
 
   function setThemeButtons(theme) {
-    const valid = theme === 'sepia' || theme === 'dark' ? theme : 'light';
+    const valid = theme === 'light' || theme === 'sepia' ? theme : 'dark';
     document.documentElement.setAttribute('data-theme', valid);
     document.querySelectorAll('[data-theme]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.theme === valid);
@@ -89,7 +89,7 @@
     if (powerSwitch) powerSwitch.checked = !isPaused;
     statChapters.textContent = String(globalChapters);
     statVocab.textContent = String(globalVocab);
-    setThemeButtons(data.lsb_theme || 'light');
+    setThemeButtons(data.lsb_theme || 'dark');
     renderFontScaleUi(data.lsb_settings?.fontScale);
   }
 
