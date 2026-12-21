@@ -55,6 +55,41 @@
     }
   };
 
+  const DEMO_GLOSSARY = {
+    forall: {
+      term: '∀  (Universal Quantifier)',
+      text: 'Means "for every". Think of a generic parameter in Rust or TypeScript: a proof of ∀ n : Nat, P n works for every natural number n you pass in.'
+    },
+    arrow: {
+      term: '→  (Function Type / Implication)',
+      text: 'Builds a function type (α → α takes an α and returns an α). In proofs, P → Q means "if you have a proof of P, you can produce a proof of Q".'
+    },
+    defeq: {
+      term: ':=  (Definition Binding)',
+      text: 'Binds a name or theorem to its body or proof. Unlike = (which is a proposition asserting equality), := introduces the actual implementation.'
+    }
+  };
+
+  const SYMBOL_ABBREVS = {
+    '\\a': 'α',
+    '\\alpha': 'α',
+    '\\b': 'β',
+    '\\beta': 'β',
+    '\\->': '→',
+    '\\to': '→',
+    '\\forall': '∀',
+    '\\exists': '∃',
+    '\\vdash': '⊢',
+    '\\|-': '⊢',
+    '\\N': 'ℕ',
+    '\\nat': 'ℕ',
+    '\\l': 'λ',
+    '\\lambda': 'λ',
+    '\\le': '≤',
+    '\\ge': '≥',
+    '\\ne': '≠'
+  };
+
   const versionPill = document.getElementById('versionPill');
   const form = document.getElementById('welcomeSetupForm');
   const providerEl = document.getElementById('wProvider');
@@ -65,10 +100,70 @@
   const saveBtn = document.getElementById('wSaveBtn');
   const saveOnlyBtn = document.getElementById('wSaveOnlyBtn');
   const statusEl = document.getElementById('wStatus');
+  const demoPopTerm = document.getElementById('demoPopTerm');
+  const demoPopText = document.getElementById('demoPopText');
+  const symTryInput = document.getElementById('symTryInput');
 
   if (versionPill && chrome?.runtime?.getManifest) {
     versionPill.textContent = `v${chrome.runtime.getManifest().version}`;
   }
+
+  // Interactive Hero Glossary Demo
+  function showDemoSymbol(key) {
+    const entry = DEMO_GLOSSARY[key];
+    if (!entry) return;
+    if (demoPopTerm) demoPopTerm.textContent = entry.term;
+    if (demoPopText) demoPopText.textContent = entry.text;
+    document.querySelectorAll('.demo-chip').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.demoSym === key);
+    });
+  }
+
+  document.querySelectorAll('[data-demo-sym]').forEach((el) => {
+    el.addEventListener('click', () => showDemoSymbol(el.dataset.demoSym));
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        showDemoSymbol(el.dataset.demoSym);
+      }
+    });
+  });
+
+  // Live Backslash Symbol Expander Playground
+  if (symTryInput) {
+    symTryInput.addEventListener('keydown', (e) => {
+      if (e.key !== ' ' && e.key !== 'Tab') return;
+      const pos = symTryInput.selectionStart ?? symTryInput.value.length;
+      const before = symTryInput.value.slice(0, pos);
+      const match = before.match(/(\\[A-Za-z>-]+)$/);
+      if (!match) return;
+      const replacement = SYMBOL_ABBREVS[match[1]];
+      if (!replacement) return;
+      e.preventDefault();
+      const start = pos - match[1].length;
+      const suffix = e.key === ' ' ? ' ' : '';
+      symTryInput.value =
+        symTryInput.value.slice(0, start) +
+        replacement +
+        suffix +
+        symTryInput.value.slice(pos);
+      const nextPos = start + replacement.length + suffix.length;
+      symTryInput.setSelectionRange(nextPos, nextPos);
+    });
+  }
+
+  document.querySelectorAll('[data-insert-sym]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!symTryInput) return;
+      const sym = btn.dataset.insertSym || '';
+      const pos = symTryInput.selectionStart ?? symTryInput.value.length;
+      symTryInput.value =
+        symTryInput.value.slice(0, pos) + sym + ' ' + symTryInput.value.slice(pos);
+      const nextPos = pos + sym.length + 1;
+      symTryInput.focus();
+      symTryInput.setSelectionRange(nextPos, nextPos);
+    });
+  });
 
   function setStatus(text, kind) {
     if (!statusEl) return;
