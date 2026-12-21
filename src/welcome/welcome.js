@@ -108,6 +108,28 @@
     versionPill.textContent = `v${chrome.runtime.getManifest().version}`;
   }
 
+  // Light / Sepia / Dark theme toggle (defaults to warm Light paper)
+  function applyPageTheme(theme) {
+    const valid = theme === 'sepia' || theme === 'dark' ? theme : 'light';
+    document.documentElement.setAttribute('data-theme', valid);
+    document.querySelectorAll('[data-page-theme]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.pageTheme === valid);
+    });
+    try {
+      localStorage.setItem('lsb_welcome_theme', valid);
+    } catch (_) {}
+  }
+
+  try {
+    applyPageTheme(localStorage.getItem('lsb_welcome_theme') || 'light');
+  } catch (_) {
+    applyPageTheme('light');
+  }
+
+  document.querySelectorAll('[data-page-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => applyPageTheme(btn.dataset.pageTheme));
+  });
+
   // Interactive Hero Glossary Demo
   function showDemoSymbol(key) {
     const entry = DEMO_GLOSSARY[key];
