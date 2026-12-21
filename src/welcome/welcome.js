@@ -108,24 +108,22 @@
     versionPill.textContent = `v${chrome.runtime.getManifest().version}`;
   }
 
-  // Dark / Sepia / Light theme toggle (defaults to Dark and syncs with extension storage)
+  // Light / Sepia / Dark theme toggle (Welcome page defaults to crisp Light)
   function applyPageTheme(theme, persist = false) {
-    const valid = theme === 'light' || theme === 'sepia' ? theme : 'dark';
+    const valid = theme === 'sepia' || theme === 'dark' ? theme : 'light';
     document.documentElement.setAttribute('data-theme', valid);
     document.querySelectorAll('[data-page-theme]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.pageTheme === valid);
     });
     if (persist) {
       try { localStorage.setItem('lsb_welcome_theme', valid); } catch (_) {}
-      try { chrome?.storage?.local?.set({ lsb_theme: valid }); } catch (_) {}
     }
   }
 
   try {
-    const extData = chrome?.storage?.local ? await chrome.storage.local.get(['lsb_theme']) : null;
-    applyPageTheme(extData?.lsb_theme || localStorage.getItem('lsb_welcome_theme') || 'dark', false);
+    applyPageTheme(localStorage.getItem('lsb_welcome_theme') || 'light', false);
   } catch (_) {
-    applyPageTheme('dark', false);
+    applyPageTheme('light', false);
   }
 
   document.querySelectorAll('[data-page-theme]').forEach((btn) => {

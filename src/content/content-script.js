@@ -232,6 +232,9 @@
 
   function applyTheme(theme, opts = {}) {
     state.theme = theme;
+    if (uiHost) {
+      uiHost.setAttribute('data-theme', theme === 'light' || theme === 'sepia' ? theme : 'dark');
+    }
     if (state.paused) {
       document.documentElement.removeAttribute('data-lsb-theme');
     } else if (theme === 'light') {
@@ -312,7 +315,7 @@
 
   const pinsStyle = document.createElement('style');
   pinsStyle.textContent = `
-    * { box-sizing: border-box; font-family: 'LeanLensInter', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; font-family: 'LeanLensSans', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     .pin-wrap { position: absolute; pointer-events: auto; z-index: 50; }
     .pin-dot {
       width: 26px; height: 26px; border-radius: 50% 50% 50% 4px;
@@ -378,15 +381,14 @@
       st.id = 'lsb-bundled-fonts';
       st.textContent = `
         @font-face {
-          font-family: 'LeanLensInter';
-          font-style: normal; font-weight: 100 900; font-display: swap;
-          src: url('${chrome.runtime.getURL('assets/fonts/inter-latin.woff2')}') format('woff2');
+          font-family: 'LeanLensSerif';
+          font-style: normal; font-weight: 200 800; font-display: swap;
+          src: url('${chrome.runtime.getURL('assets/fonts/newsreader-latin.woff2')}') format('woff2');
         }
         @font-face {
-          font-family: 'LeanLensInter';
-          font-style: normal; font-weight: 100 900; font-display: swap;
-          unicode-range: U+0370-03FF, U+1F00-1FFF;
-          src: url('${chrome.runtime.getURL('assets/fonts/inter-greek.woff2')}') format('woff2');
+          font-family: 'LeanLensSans';
+          font-style: normal; font-weight: 100 700; font-display: swap;
+          src: url('${chrome.runtime.getURL('assets/fonts/ibm-plex-sans-latin.woff2')}') format('woff2');
         }
         @font-face {
           font-family: 'LeanLensMono';
@@ -2996,29 +2998,61 @@
     return `
       :host {
         color-scheme: dark;
-        --bg-base: #0d0d0f;
-        --bg-panel: #111113;
-        --bg-surface: #161619;
-        --bg-elevated: #1e1e22;
-        --bg-hover: #25252a;
-        --border: rgba(255, 255, 255, 0.085);
-        --border-hover: rgba(255, 255, 255, 0.16);
-        --text-1: #f5f5f7;
-        --text-2: #9a9aa2;
-        --text-3: #6e6e77;
-        --accent: #ffffff;
-        --accent-soft: rgba(255, 255, 255, 0.08);
+        --bg-base: #161619;
+        --bg-panel: #161619;
+        --bg-surface: #1e1e23;
+        --bg-elevated: #26262c;
+        --bg-hover: #2f2f37;
+        --border: rgba(255, 255, 255, 0.09);
+        --border-hover: rgba(255, 255, 255, 0.18);
+        --text-1: #f3f2ee;
+        --text-2: #a3a199;
+        --text-3: #84827b;
+        --accent: #93c5fd;
+        --accent-soft: rgba(147, 197, 253, 0.12);
+        --serif: 'LeanLensSerif', 'Newsreader', Georgia, serif;
         --mono: 'LeanLensMono', 'JetBrains Mono', "DejaVu Sans Mono", Consolas, monospace;
-        --sans: 'LeanLensInter', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        --sans: 'LeanLensSans', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         --lsb-scale: 1;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
       }
 
+      :host([data-theme="light"]) {
+        color-scheme: light;
+        --bg-base: #f8fafc;
+        --bg-panel: #ffffff;
+        --bg-surface: #ffffff;
+        --bg-elevated: #eef2f7;
+        --bg-hover: #e2e8f0;
+        --border: rgba(15, 23, 42, 0.11);
+        --border-hover: rgba(15, 23, 42, 0.22);
+        --text-1: #0f172a;
+        --text-2: #475569;
+        --text-3: #64748b;
+        --accent: #1d4ed8;
+        --accent-soft: rgba(29, 78, 216, 0.09);
+      }
+
+      :host([data-theme="sepia"]) {
+        color-scheme: light;
+        --bg-base: #f1e8d6;
+        --bg-panel: #f8f2e6;
+        --bg-surface: #f8f2e6;
+        --bg-elevated: #e6dac3;
+        --bg-hover: #ddd0b7;
+        --border: rgba(54, 41, 24, 0.14);
+        --border-hover: rgba(54, 41, 24, 0.26);
+        --text-1: #241c12;
+        --text-2: #5c4d3b;
+        --text-3: #6f5f4b;
+        --accent: #1e40af;
+        --accent-soft: rgba(30, 64, 175, 0.1);
+      }
+
       * {
         box-sizing: border-box;
         font-family: var(--sans);
-        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       }
 
       /* Clean modern dark scrollbars (no legacy OS arrows) */
@@ -3801,6 +3835,121 @@
         z-index: 40;
       }
       .lsb-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+      /* Monograph Typography & Light / Sepia Deck + Popover Surfaces */
+      .lsb-pop-term,
+      .lsb-pop-glyph,
+      .lsb-dock-pop-glyph,
+      .lsb-md h1,
+      .lsb-md h2,
+      .lsb-md h3 {
+        font-family: var(--serif);
+      }
+      .lsb-pop-term { font-size: calc(15.5px * var(--lsb-scale, 1)); font-weight: 600; letter-spacing: -0.015em; }
+
+      :host([data-theme="light"]) .lsb-dock,
+      :host([data-theme="light"]) .lsb-draw-subbar,
+      :host([data-theme="sepia"]) .lsb-dock,
+      :host([data-theme="sepia"]) .lsb-draw-subbar {
+        background: var(--bg-panel);
+        border-color: var(--border-hover);
+        box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+      }
+      :host([data-theme="light"]) .lsb-dock-sep,
+      :host([data-theme="sepia"]) .lsb-dock-sep {
+        background: var(--border);
+      }
+      :host([data-theme="light"]) .lsb-dock-btn:hover,
+      :host([data-theme="light"]) .lsb-sub-btn:hover,
+      :host([data-theme="sepia"]) .lsb-dock-btn:hover,
+      :host([data-theme="sepia"]) .lsb-sub-btn:hover {
+        background: var(--bg-elevated);
+        color: var(--text-1);
+      }
+      :host([data-theme="light"]) .lsb-dock-btn.active,
+      :host([data-theme="light"]) .lsb-sub-btn.active,
+      :host([data-theme="sepia"]) .lsb-dock-btn.active,
+      :host([data-theme="sepia"]) .lsb-sub-btn.active {
+        background: var(--bg-elevated);
+        color: var(--text-1);
+        border-color: var(--border-hover);
+      }
+      :host([data-theme="light"]) .lsb-dock-ai,
+      :host([data-theme="sepia"]) .lsb-dock-ai,
+      :host([data-theme="light"]) .lsb-dock-pop-btn.is-minimized,
+      :host([data-theme="sepia"]) .lsb-dock-pop-btn.is-minimized {
+        background: var(--text-1);
+        color: var(--bg-panel);
+        border-color: var(--text-1);
+      }
+      :host([data-theme="light"]) .lsb-dock-pop-btn,
+      :host([data-theme="sepia"]) .lsb-dock-pop-btn {
+        background: var(--bg-elevated);
+        color: var(--text-1);
+        border-color: var(--border-hover);
+      }
+      :host([data-theme="light"]) .lsb-popover,
+      :host([data-theme="sepia"]) .lsb-popover {
+        background: var(--bg-panel);
+        border-color: var(--border-hover);
+        box-shadow: 0 20px 48px rgba(15, 23, 42, 0.18);
+        color: var(--text-1);
+      }
+      :host([data-theme="light"]) .lsb-pop-head,
+      :host([data-theme="sepia"]) .lsb-pop-head,
+      :host([data-theme="light"]) .lsb-pop-foot,
+      :host([data-theme="sepia"]) .lsb-pop-foot {
+        background: var(--bg-panel);
+        border-color: var(--border);
+      }
+      :host([data-theme="light"]) .lsb-pop-glyph,
+      :host([data-theme="sepia"]) .lsb-pop-glyph {
+        background: var(--text-1);
+        color: var(--bg-panel);
+        border-color: var(--text-1);
+      }
+      :host([data-theme="light"]) .lsb-icon-btn,
+      :host([data-theme="sepia"]) .lsb-icon-btn,
+      :host([data-theme="light"]) .lsb-chip,
+      :host([data-theme="sepia"]) .lsb-chip,
+      :host([data-theme="light"]) .lsb-composer-pill,
+      :host([data-theme="sepia"]) .lsb-composer-pill {
+        background: var(--bg-elevated);
+        color: var(--text-1);
+        border-color: var(--border);
+      }
+      :host([data-theme="light"]) .lsb-icon-btn:hover,
+      :host([data-theme="sepia"]) .lsb-icon-btn:hover,
+      :host([data-theme="light"]) .lsb-chip:hover,
+      :host([data-theme="sepia"]) .lsb-chip:hover {
+        background: var(--bg-hover);
+        color: var(--text-1);
+        border-color: var(--border-hover);
+      }
+      :host([data-theme="light"]) .lsb-pop-ai-bubble,
+      :host([data-theme="sepia"]) .lsb-pop-ai-bubble,
+      :host([data-theme="light"]) .lsb-md,
+      :host([data-theme="sepia"]) .lsb-md {
+        color: var(--text-1);
+      }
+      :host([data-theme="light"]) .lsb-pop-user-bubble,
+      :host([data-theme="sepia"]) .lsb-pop-user-bubble {
+        background: var(--bg-elevated);
+        color: var(--text-1);
+        border-color: var(--border);
+      }
+      :host([data-theme="light"]) .lsb-pop-send,
+      :host([data-theme="sepia"]) .lsb-pop-send {
+        background: var(--text-1);
+        color: var(--bg-panel);
+      }
+      :host([data-theme="light"]) .lsb-toast,
+      :host([data-theme="sepia"]) .lsb-toast {
+        background: var(--text-1);
+        color: var(--bg-panel);
+        border-color: var(--text-1);
+        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.2);
+      }
     `;
   }
 })();
